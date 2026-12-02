@@ -217,7 +217,7 @@ class Sync:
                 self.cv.wait(left)
                 if sid != self.sid: return {'ok': True, 'reset': True, 'sid': self.sid, 'seq': self.seq}
             news = news[:3000]; head = news[-1]['seq'] if len(news) == 3000 else self.seq
-            return {'ok': True, 'sid': self.sid, 'seq': head, 'more': len(news) == 3000, 'conflicts': len(self.conflicts),
+            return {'ok': True, 'sid': self.sid, 'seq': head, 'head': self.seq, 'more': len(news) == 3000, 'conflicts': len(self.conflicts),   # V4.117: head, for a device's progress bar
                     'ops': [{'store': o['store'], 'id': o['id'], 'rec': o['rec'], 'del': o['del'], 'name': o.get('name')} for o in news]}
 
     def resolve(self, cid, pick, dev, name):

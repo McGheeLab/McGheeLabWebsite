@@ -79,13 +79,13 @@ FEAT.demo("edgepan", { by: "", at: "2026-11-18", use: "In full screen, rest the 
     [16.4,"A quick brush against the edge moves nothing"]] });
 /* /demo:edgepan */
 /* demo:syncdot */
-FEAT.demo("syncdot", { by: "", at: "2026-11-18", use: "One dot tells you whether your devices are in step.",
-  video: "demos/syncdot.mp4", poster: "demos/syncdot.jpg", v: "d7bd8897", w: 1560, h: 975, dur: 29.6, kb: 216,
+FEAT.demo("syncdot", { by: "", at: "2026-12-02", use: "One dot tells you whether your devices are in step.",
+  video: "demos/syncdot.mp4", poster: "demos/syncdot.jpg", v: "e6313b95", w: 1560, h: 975, dur: 31.5, kb: 253,
   steps: [
-    [0,"The dot left of Search is green: all is well. Click it to read how things stand"],
-    [8,"The connection goes: the dot turns red"],
-    [11.9,"You can go on working meanwhile. Click the dot: it says what is wrong, in a word"],
-    [24,"When the connection is back, so is the green"]] });
+    [1.1,"The dot left of Search is green: all is well. Click it to read how things stand"],
+    [8.9,"The connection goes: the dot turns orange — nothing is lost, it catches up on its own"],
+    [12.9,"You can go on working meanwhile. Click the dot: it says what is wrong, in a word"],
+    [25.6,"When the connection is back, so is the green"]] });
 /* /demo:syncdot */
 /* demo:webcap */
 FEAT.demo("webcap", { by: "", at: "2026-11-18", use: "Keep a web page in a note exactly as it was the day you saved it, even if the site later changes or goes.",

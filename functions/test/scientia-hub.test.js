@@ -155,6 +155,8 @@ const dev = (hub, id, conn) => ({
     assert.ok(sizes.every(s => s <= C.PULL_BYTES + 1024 * 1024), 'largest answer ' + Math.max(...sizes));
     assert.strictEqual(B.seq, hub.st.seq);
     for (let i = 0; i < 30; i++) assert.ok(B.shadow.has(C.keyOf('documents', 'd' + i)), 'missing d' + i);
+    const r0 = C.pullResult({ state: hub.st, ops: hub.ops.slice(), since: 0, sid: hub.st.sid, conn: 'kb' });   // V4.117: head, for the device's progress bar
+    assert.strictEqual(r0.more, true); assert.ok(r0.seq < hub.st.seq); assert.strictEqual(r0.head, hub.st.seq);
     assert.strictEqual((await B.pull()).ops.length, 0);
   });
   await test('V4.116: a record changed many times within one answer comes once, as it ended, in the order of its last change', async () => {

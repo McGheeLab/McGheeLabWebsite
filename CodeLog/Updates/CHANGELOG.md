@@ -4,6 +4,55 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.117] — 2026-12-02 — Scientia: the sync dot says how sync stands — green only when it knows it is in step, a ring and a progress bar while it syncs (how far), orange when it cannot reach the cloud and will catch up, red for any error; on the website, a paired device, a phone and the lab app on a computer
+
+Gabe, 2 Dec: "Add a progress bar sync for the user to know when the app is syncing instead of just assuming it is freezing or not syncing properly. If the syncing is failiing, the sync dot should be red, which it isn't showing properly. The sync button should be orange, when you cannot sync to cloud, but will go back to normal. It should go red for any error. Green is when it knows it is on par to cloud data."
+
+The app (13zc, 13zzj, 13ze, 11b, 20a, CSS), the desktop server (`labsync.py`, `sisync.py`) and the lab cloud (`head` in a pull's answer).
+
+### Bug Fixes
+- **The dot was green on the website while sync failed.** `POLISH.poll` showed green whenever the person was signed in, and never asked the sync. So this Dell's tab stayed green while every pull came back 500 (V4.116). It also showed red when offline.
+- **On the lab app, it showed amber while the bridge failed:** between attempts the bridge went back to `aligning`, and the dot showed amber or red depending on when it asked.
+- **An error answer was taken as data:** the app read a pull's 500 as JSON and set `SYNC.seq = j.seq`, which could make its place `undefined`.
+- **"Sync dot" off never hid the dot:** `#hd .syncdot{display:grid}` outweighed `body.f-off-syncdot .syncdot`.
+
+### Added
+- **`SYNC.view()`** (13zc): how it stands, used by every display (the dot beside Search, the old header button, the phone's chip, `/sync status`). Its tones:
+  - **green:** in step — the last answer said nothing more waits, and the outbox is empty;
+  - **sync (teal):** with `prog.frac`, while it syncs;
+  - **orange:** no answer (no connection, the hub out of reach, 408/429/502/503/504). It goes on trying. It turns red after `UNREACH_MS` (5 min) while the browser is online;
+  - **red:** any answer that says it failed (5xx, 4xx, a refusal, a page that is not the notebook's), an unpaired device, or a notebook it would not replace;
+  - **conf:** ⚠, things to decide.
+- **Failures are kept by channel** (`SYNC.faults.pull` / `push` / `load`; `fail`, `good`, `fault`, `say`), and said in plain words ("the lab cloud answered receiving with an error (500)").
+- **Answers are read only when they are answers:** `SYNC.answer(r, on)` throws an error with `status` for a non-OK reply, for a page that is not JSON, and for `ok: false`. `SYNC.readJson` reads the body as it arrives, for the progress.
+- **How far:**
+  - the hub's `head` (new in `pullResult`; `sisync.py` too), and `SYNC.seen()` (where a catch-up started, `pull0`);
+  - the outbox (`prog.pushed`);
+  - a large answer by its bytes (`prog.recv`, over 256 KB);
+  - a whole-notebook load by its bytes (`prog.load`).
+  - `SYNC.progress()` and `progLabel()`: "Receiving changes — 1,240 of 2,518 (49 %)", "Sending 900 changes", "Loading the whole notebook… 12.3 MB (50 %)".
+- **The dot (13zzj `POLISH.paint`):**
+  - `data-tone` green / sync / orange / red / grey / conf;
+  - a ring filling (`.known`, `--sp`), and the bar `.syncbar` along the foot of the header (indeterminate while not known);
+  - a save of under 0.7 s leaves it green;
+  - it mounts on the first thing it has to show, so a new device's first load shows from its first byte.
+  - The menu: Try now (`SYNC.retry`, which wakes the pull loop), and Decide… when there are conflicts.
+- **The lab app on a computer** (`POLISH.labView`): `labsync.py` reports how its bridge stands.
+  - `fails`, `failSince`, `errorKind` and `lastError` are kept across the retries until a pass succeeds (`_fail` / `_ok`);
+  - `progress`: `{pull: [done, total]}` from the cloud's head and where the catch-up started, `{pushing: n}`, recorded in `keep_alive`'s wrapper (no change to the lab's bridge);
+  - the app asks every 1.5 s while it syncs or fails, otherwise every 10 s.
+- **The phone:** the chip says it (a word, or a percentage) with the same tones, and the bar sits under the top line (`MOBILE.paintSync`).
+- **Settings → Features → Sync dot:** the new wording; the setting *A progress bar while it syncs* (`FEAT.tune('syncdot', 'bar')`); a preview with a row for each tone that follows it. Off: green and syncing hide; orange, red and ⚠ still show.
+- **Its demonstration, recorded again:** the connection goes, the dot turns orange.
+
+### Tests
+| Test | Before | After |
+|---|---|---|
+| `v117_t` — the real app (plain build) against a stand-in hub (the hub's own `MemoryHub` and routes) that fails on request | the dot never red on the website; an error answer read as data | **21/21**:<br>- green from the start;<br>- a backlog: the ring and bar fill 28 → 56 % by the hub's head, then green with every record;<br>- one large answer by its MB;<br>- a 500 → red in words; an HTML 500 → red, its place kept;<br>- the connection cut → orange, red after UNREACH_MS;<br>- offline → orange however long;<br>- push 500 → red, the change waiting, sent after; push 503 → orange;<br>- a save of a moment stays green;<br>- 900 changes out 0 → 44 → 89 %;<br>- ⚠;<br>- the feature off: green hidden, red shown;<br>- the bar setting off: ring only;<br>- its page's preview: four tones, the bar following the switch, `FEAT.audit()` `[]`;<br>- a new device's whole-notebook load 0 → 99 %;<br>- a paired device ("your computer");<br>- the lab app: its bridge's report → each tone;<br>- a phone's chip;<br>- no uncaught errors |
+| `v117_labsync_t` (`labsync.py`: progress from hello and pull answers, pushing during the request, failures kept across retries, cleared by a pass) | — | 11/11 |
+| `node functions/test/scientia-hub.test.js` (`head` in an answer) | 77/77 | 77/77 |
+| Lab harnesses v3869 · v3880 | 287/287 · 13/13 | 287/287 · 13/13 |
+
 ## [V4.116] — 2026-12-02 — Scientia: fix — a device that had been away no longer stops receiving: the lab cloud's answer to a pull stays within what it can send (it was over 32 MiB and refused every time), and a record changed many times comes once
 
 Gabe, 2 Dec: "My work on the Surface Pro that I have done from the website itself won't sync to the other devices on the McGhee Lab website. What is going on?"

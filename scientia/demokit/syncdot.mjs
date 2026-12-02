@@ -1,6 +1,7 @@
 // Sync dot (13zzj POLISH.mountDot) — the demonstration on its page in Settings. Record: node scientia/demokit/record.mjs syncdot
 // Recorded on the app by itself, where the dot says whether this device can reach its notebook. On the lab's builds the same
-// dot reports the lab cloud (grey not connected, amber working, green in step, red failed): that needs a computer paired with
+// dot reports the lab cloud (V4.117: green in step, teal with a ring and a bar while syncing, orange no answer, red an error, grey
+// not connected): that needs a computer paired with
 // the lab, which a recording must not use, so it is not shown.
 const dot = '#hd .syncdot';
 export default {
@@ -19,10 +20,10 @@ export default {
       await R.click(dot);
       await R.sleep(3000);
     }],
-    ['The connection goes: the dot turns red', async (R, c) => {
+    ['The connection goes: the dot turns orange — nothing is lost, it catches up on its own', async (R, c) => {
       await R.key('Escape');
       await R.offline(true);
-      await R.until(`document.querySelector(${JSON.stringify(dot)}).dataset.tone === 'red'`, 6000);
+      await R.until(`document.querySelector(${JSON.stringify(dot)}).dataset.tone === 'orange'`, 6000);
       await R.sleep(2400);
     }],
     ['You can go on working meanwhile. Click the dot: it says what is wrong, in a word', async (R, c) => {

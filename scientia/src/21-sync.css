@@ -1,7 +1,18 @@
 /* ---------- 13zc · sync dot and conflicts ---------- */
 #syncdot{position:relative;display:inline-flex;align-items:center;gap:3px}
-.sy-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok,#2a9d8f)}
-.sy-pend .sy-dot{background:var(--teal)} .sy-off .sy-dot{background:var(--ink-4)} .sy-conf{color:var(--bad,#c0392b);font-weight:700}
+/* V4.117: the dot's tones — green in step, teal syncing, orange no answer (it goes on trying), red any error, grey not connected, ⚠ to decide */
+:root{--sd-green:var(--ok);--sd-sync:var(--teal);--sd-or:#D96C00;--sd-red:#C62828;--sd-grey:var(--ink-3)}
+:root[data-theme="dark"]{--sd-or:#FFA23A;--sd-red:#FF5A55} @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sd-or:#FFA23A;--sd-red:#FF5A55}}
+.sy-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sd-green)}
+.sy-sync .sy-dot{background:var(--sd-sync);animation:sdpulse 1.6s ease-in-out infinite} .sy-orange .sy-dot{background:var(--sd-or)} .sy-red .sy-dot{background:var(--sd-red)} .sy-grey .sy-dot{background:var(--sd-grey)} .sy-conf{color:var(--warn);font-weight:700}
+.m-sync.sy-red{color:var(--sd-red);border-color:color-mix(in srgb,var(--sd-red) 45%,var(--rule-2))} .m-sync.sy-orange{color:var(--sd-or);border-color:color-mix(in srgb,var(--sd-or) 45%,var(--rule-2))}
+/* the bar: how far a sync has come, along the foot of the header (and of the phone's top line); indeterminate while not known */
+.syncbar{position:absolute;left:0;right:0;bottom:-1px;height:3px;pointer-events:none;opacity:0;transition:opacity .25s;overflow:hidden;z-index:2}
+.syncbar.on{opacity:1} .syncbar span{display:block;position:relative;height:100%;width:0;background:var(--sd-sync);border-radius:0 2px 2px 0;transition:width .45s ease;overflow:hidden}
+.syncbar.on:not(.ind) span::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--paper) 70%,transparent),transparent);animation:sbshim 1.5s linear infinite}
+.syncbar.ind span{width:28%;animation:sbind 1.3s ease-in-out infinite;border-radius:2px}
+@keyframes sbshim{from{transform:translateX(-100%)}to{transform:translateX(100%)}} @keyframes sbind{from{transform:translateX(-110%)}to{transform:translateX(370%)}}
+.m-top{position:relative}
 .sy-n{font-family:var(--f-m);font-size:9.5px;color:var(--ink-3)}
 .sy-c{border:1px solid var(--rule-2);border-radius:10px;padding:10px 12px;margin:0 0 12px}
 .sy-h{margin-bottom:8px}
@@ -637,8 +648,9 @@ body.mobile .nav{display:none} body:has(.nav:not(.asleep)) #toasts{bottom:34px}
 .box.cmp.kinded{border-left:3px solid var(--ck,var(--teal))} .box.cmp.kinded > .bh > .num{color:var(--ck,var(--teal));font-weight:700;letter-spacing:.06em}
 .ck-settings .pill{font-weight:600}
 /* ---------- 13zzj · the polish (V3.953): the sync dot, the hint's ×, big notes, the reader's chips ---------- */
-#hd .syncdot{width:26px;display:grid;place-items:center} #hd .syncdot i{width:10px;height:10px;border-radius:50%;background:var(--ink-3);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink-3) 25%,transparent);transition:background .3s}
-#hd .syncdot[data-tone=green] i{background:var(--ok);box-shadow:0 0 0 2px color-mix(in srgb,var(--ok) 25%,transparent)} #hd .syncdot[data-tone=amber] i{background:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 25%,transparent);animation:sdpulse 1.6s ease-in-out infinite} #hd .syncdot[data-tone=red] i{background:var(--bad);box-shadow:0 0 0 2px color-mix(in srgb,var(--bad) 25%,transparent)}
+:is(#hd,.pv-sd) .syncdot{width:26px;display:grid;place-items:center} :is(#hd,.pv-sd) .syncdot i{width:10px;height:10px;border-radius:50%;background:var(--ink-3);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink-3) 25%,transparent);transition:background .3s}
+:is(#hd,.pv-sd) .syncdot[data-tone=green] i{background:var(--sd-green);box-shadow:0 0 0 2px color-mix(in srgb,var(--sd-green) 25%,transparent)} :is(#hd,.pv-sd) .syncdot[data-tone=sync] i{background:var(--sd-sync);box-shadow:0 0 0 2px color-mix(in srgb,var(--sd-sync) 25%,transparent);animation:sdpulse 1.6s ease-in-out infinite} :is(#hd,.pv-sd) .syncdot[data-tone=orange] i{background:var(--sd-or);box-shadow:0 0 0 2px color-mix(in srgb,var(--sd-or) 30%,transparent)} :is(#hd,.pv-sd) .syncdot[data-tone=red] i{background:var(--sd-red);box-shadow:0 0 0 2px color-mix(in srgb,var(--sd-red) 30%,transparent)} :is(#hd,.pv-sd) .syncdot[data-tone=grey] i{background:var(--sd-grey)} :is(#hd,.pv-sd) .syncdot[data-tone=conf] i{background:var(--warn);border-radius:2px;transform:rotate(45deg)}
+:is(#hd,.pv-sd) .syncdot.known i{width:12px;height:12px;animation:none;background:conic-gradient(var(--sd-sync) var(--sp,0deg),color-mix(in srgb,var(--sd-sync) 22%,transparent) 0);box-shadow:0 0 0 1.5px var(--sd-sync)}   /* V4.117: how far, as a ring filling */
 @keyframes sdpulse{50%{opacity:.4}}
 .hint{position:relative} .hint .hint-x{position:absolute;right:-18px;top:-2px;border:0;background:transparent;color:inherit;cursor:pointer;font-size:14px;line-height:1;opacity:.6;padding:2px 4px} .hint .hint-x:hover{opacity:1}
 .canvas-host.big > .paper > .world > .box.cmp{content-visibility:auto;contain-intrinsic-size:auto 392px auto 160px}
@@ -658,6 +670,6 @@ body.mobile .nav{display:none} body:has(.nav:not(.asleep)) #toasts{bottom:34px}
 .fbar.ebar.yield{visibility:hidden;pointer-events:none}
 .ink-selbar{width:max-content}
 /* V3.965 · quiet: nobody is at the app (13zzp) — what only moves for the eye stands still; the first touch starts it again */
-body.quiet .tchip.run i,body.quiet .regdot,body.quiet .rt-bar span.c,body.quiet #focusframe .ff-dot,body.quiet .td-dot,body.quiet .rc-dot,body.quiet #hd .syncdot i{animation-play-state:paused}
+body.quiet .tchip.run i,body.quiet .regdot,body.quiet .rt-bar span.c,body.quiet #focusframe .ff-dot,body.quiet .td-dot,body.quiet .rc-dot,body.quiet :is(#hd,.pv-sd) .syncdot i,body.quiet .syncbar span,body.quiet .syncbar span::after{animation-play-state:paused}
 /* V3.980 · 12 settle measures a big note's boxes whole (content-visibility off for that moment) */
 .canvas-host.big.cv-measure > .paper > .world > .box.cmp{content-visibility:visible}

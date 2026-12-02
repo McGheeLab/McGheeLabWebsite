@@ -65,9 +65,21 @@ def keep_alive(sc, hub):
         headers = dict(self.headers)
         if raw is not None: headers['Content-Type'] = 'application/octet-stream'
         elif body is not None: headers['Content-Type'] = 'application/json'
-        status, out, _ = hub.request(method, path + ('?' + urllib.parse.urlencode(q) if q else ''), data, headers, timeout)
-        try: return status, json.loads(out.decode('utf-8') or '{}')
+        pushing = len(body.get('ops') or []) if path == 'api/sync/push' and isinstance(body, dict) else 0
+        if pushing: self.pushing = pushing                      # V4.117: what is being sent, for the app's progress bar
+        try: status, out, _ = hub.request(method, path + ('?' + urllib.parse.urlencode(q) if q else ''), data, headers, timeout)
+        finally:
+            if pushing: self.pushing = 0
+        try: j = json.loads(out.decode('utf-8') or '{}')
         except Exception: return status, {'ok': False, 'error': 'HTTP %s' % status}
+        if status == 200 and isinstance(j, dict):               # V4.117: where the cloud stands, and where a catch-up started
+            if path == 'api/sync/hello' and j.get('seq') is not None: self.head = int(j['seq'])
+            elif path == 'api/sync/pull' and not j.get('reset'):
+                if j.get('head') is not None: self.head = int(j['head'])
+                if j.get('more') or (getattr(self, 'head', None) or 0) > int(j.get('seq') or 0):
+                    if getattr(self, 'catch0', None) is None: self.catch0 = int((q or {}).get('since') or 0)
+                else: self.catch0 = None
+        return status, j
     sc.Side._req = _req
 
 
@@ -87,7 +99,8 @@ class LabSync(threading.Thread):
         self.port, self.cloud_cfg, self.app_active, self.local_state, self.hub = port, cloud_cfg, app_active, local_state, hub
         self.sc = None; self.bridge = None; self.prefer = None
         self.wake = threading.Event(); self.halt = threading.Event()
-        self.status = {'state': 'starting', 'message': '', 'lastSync': None, 'lastChange': None, 'choice': None}
+        self.status = {'state': 'starting', 'message': '', 'lastSync': None, 'lastChange': None, 'choice': None,
+                       'fails': 0, 'failSince': None, 'errorKind': None, 'lastError': None}   # V4.117: a failure lasts until a pass succeeds
         self.last_change = 0.0
 
     # ---- what the app shows ----
@@ -101,7 +114,21 @@ class LabSync(threading.Thread):
         c = self.cfg(); s = dict(self.status)
         s.update(connected=self.connected(), account=c.get('account') or None, computer=c.get('computer') or None)
         if not s['connected']: s['state'] = 'not-connected'
+        s['progress'] = self.progress()
         return s
+    def progress(self):
+        """V4.117: how far the cloud side has come — {'pull': [done, total]} while catching up, {'pushing': n} while sending."""
+        C = getattr(self.bridge, 'C', None) if self.bridge else None
+        if C is None: return {}
+        out, head, c0, seq = {}, getattr(C, 'head', None), getattr(C, 'catch0', None), int(getattr(C, 'seq', 0) or 0)
+        if head is not None and c0 is not None and head > c0: out['pull'] = [max(0, min(seq, head) - c0), head - c0]
+        if getattr(C, 'pushing', 0): out['pushing'] = C.pushing
+        return out
+    def _fail(self, kind, msg):
+        """V4.117: kept across the retries ('aligning' again), so the app's dot stays red (or orange) until a pass succeeds."""
+        st = self.status; st['fails'] = int(st.get('fails') or 0) + 1; st['errorKind'] = kind; st['lastError'] = msg
+        if not st.get('failSince'): st['failSince'] = time.strftime('%Y-%m-%dT%H:%M:%S')
+    def _ok(self): self.status.update(fails=0, failSince=None, errorKind=None, lastError=None)
     def _set(self, state, message='', **kw):
         self.status.update(state=state, message=message, **kw)
     def _log(self, *a):
@@ -127,12 +154,12 @@ class LabSync(threading.Thread):
                 b = self.bridge = self.sc.Bridge(self.cfg(), prefer=self.prefer, interval=FAST)
                 self.prefer = None
                 self._set('aligning', 'Connecting to the lab cloud…')
-                b.align(); b.sync_media()
+                b.align(); b.sync_media(); self._ok()
                 self._set('syncing', 'In step with the lab cloud', lastSync=time.strftime('%Y-%m-%dT%H:%M:%S'))
                 backoff, n = 5.0, 0
                 while not self.halt.is_set() and self.connected():
                     c0, l0 = b.C.seq, b.L.seq
-                    b.step(); n += 1
+                    b.step(); n += 1; self._ok()
                     if b.C.seq != c0 or b.L.seq != l0: self.last_change = time.time()
                     self.status.update(state='syncing', lastSync=time.strftime('%Y-%m-%dT%H:%M:%S'))
                     if n % 240 == 0: b.sync_media()
@@ -141,20 +168,20 @@ class LabSync(threading.Thread):
                 name = type(e).__name__
                 if name == 'Realign': continue                                   # a side was replaced: align again
                 if isinstance(e, PermissionError):
-                    self._set('key-refused', 'The lab no longer accepts this computer\'s key — connect it again from the lab site'); self._sleep(60); continue
+                    self._set('key-refused', 'The lab no longer accepts this computer\'s key — connect it again from the lab site'); self._fail('error', self.status['message']); self._sleep(60); continue
                 if isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError, OSError)):
-                    self._set('offline', 'Waiting for the lab cloud (%s) — changes are kept here meanwhile' % (getattr(e, 'reason', None) or e))
+                    self._set('offline', 'Waiting for the lab cloud (%s) — changes are kept here meanwhile' % (getattr(e, 'reason', None) or e)); self._fail('offline', self.status['message'])
                     self._sleep(backoff); backoff = min(60.0, backoff * 2); continue
-                self._set('error', '%s: %s' % (name, e)); self._sleep(backoff); backoff = min(60.0, backoff * 2)
+                self._set('error', '%s: %s' % (name, e)); self._fail('error', self.status['message']); self._sleep(backoff); backoff = min(60.0, backoff * 2)
             except SystemExit as e:                                               # the bridge's "decide" and "trimmed" exits
                 msg = str(e)
                 if 'trimmed' in msg or 'sync memory' in msg:
                     try:
                         self._set('realigning', 'Catching up after a long time apart…'); self.realign(); continue
-                    except Exception as x: self._set('error', 'Could not catch up: %s' % x); self._sleep(60); continue
+                    except Exception as x: self._set('error', 'Could not catch up: %s' % x); self._fail('error', self.status['message']); self._sleep(60); continue
                 if 'Both this computer' in msg:
                     self._set('needs-choice', msg, choice=msg); self._wait_choice(); continue
-                self._set('error', msg); self._sleep(60)
+                self._set('error', msg); self._fail('error', msg); self._sleep(60)
 
     def _sleep(self, s):
         self.wake.wait(s); self.wake.clear()

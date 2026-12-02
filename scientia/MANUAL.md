@@ -97,7 +97,7 @@ Switching tabs, the page slides in from the side of the tab you chose and the un
 |---|---|
 | ✎ | Capture: a quick note to today's day note (Ctrl+Shift+Space). |
 | 🔔 | Reminders. The badge counts what's due in the next 24 h, red if something is overdue. |
-| Sync dot | Green = in sync. Blue with a number = sending. Grey = computer unreachable. ⚠ = a conflict to resolve. |
+| Sync dot | Green = in step (nothing waits either way). Teal, with a ring filling and a bar under the header = syncing, and how far. Orange = no answer (offline, or out of reach): it goes on trying and catches up on its own. Red = an error, said in one sentence. ⚠ = a conflict to resolve. |
 | ◎ | Focus session (§11). |
 | ☀/☾ | Light/dark theme. |
 | ⟳ | Reload. |
@@ -106,7 +106,16 @@ Switching tabs, the page slides in from the side of the tab you chose and the un
 ---
 
 ### The sync dot
-A small dot in the header, left of Search, says how the notebook stands with the lab: green in step, amber while it works or waits, grey when this computer is not connected, red with one plain sentence when something failed. Click it for the details, Sync now, and Settings → Notebook & devices → The lab.
+A small dot in the header, left of Search, says how the notebook stands with the lab cloud (or, on a phone or tablet paired with your computer, with the computer):
+
+- **Green:** in step. The last answer said nothing more is waiting, and nothing of yours is waiting to go.
+- **Teal, with a ring filling round the dot and a bar along the foot of the header:** syncing, and how far it has come. It shows when a device catches up after a time away ("Receiving changes — 1,240 of 2,518"), when many changes go out ("Sending 900 changes") and when a new device loads the whole notebook (by its megabytes). A save of a moment leaves the dot green.
+- **Orange:** no answer. You are offline, or the lab cloud can't be reached right now. Nothing is lost: what you write waits here, and it catches up on its own.
+- **Red:** an error, in one plain sentence ("the lab cloud answered receiving with an error (500)"). It keeps trying, and turns green again once it works. Red also when the lab cloud has not answered for five minutes while there is a connection.
+- **⚠:** two devices changed the same thing. Click it to decide.
+- **Grey:** this computer is not connected to the lab.
+
+Click it for the details, **Try now** (the lab app: **Sync now**), and Settings → Notebook & devices → The lab. Settings → Features → Sync dot → *A progress bar while it syncs* turns the bar off; the ring still fills.
 
 ### Working together
 When the lab carries it (the lab's part — the notebook asks and stays quiet until it is there), a row of small avatars left of the sync dot shows who else is in this note or on this project: filled while they work, grey after five minutes away, outlined when they are in another note. Hover for what they are editing; click to go there.

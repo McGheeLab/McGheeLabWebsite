@@ -24,7 +24,9 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (217 changes — ready to push)
+## Pending (218 changes — ready to push)
+
+- **The sync dot (V4.117):** it now tells you how sync stands. Green: in step. Teal, with a ring and a bar along the top: syncing, and how far it has come (so a long catch-up never looks frozen). Orange: it can't reach the lab cloud right now and will catch up on its own. Red: something failed, said in one sentence. It works the same on the website, the lab app on a computer and a phone.
 
 - **Notebook sync (V4.116):** fixed — a device that had been away (a computer, an iPad) could stop receiving notes from your other devices for good, because the lab cloud's answer had grown too big to send. It now comes in parts, and the device catches up on its own.
 
