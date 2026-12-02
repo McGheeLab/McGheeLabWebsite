@@ -66,7 +66,7 @@ async function ownerNameOf(uid) {
 }
 const rowToDoc = w => ({ store: w.store, id: String(w.id), recJson: w.deleted || w.rec == null ? null : JSON.stringify(w.rec), deleted: !!w.deleted || w.rec == null, seq: w.seq || 0, dev: w.dev || null, name: w.name || null, updated: FieldValue.serverTimestamp() });
 const opToDoc = op => ({ seq: op.seq, sid: op.sid, store: op.store, id: String(op.id), recJson: op.rec == null ? null : JSON.stringify(op.rec), del: !!op.del, dev: op.dev || null, conn: op.conn || null, name: op.name || null, ts: op.ts });
-function opFromDoc(d) { let rec = null; if (d.recJson) { try { rec = JSON.parse(d.recJson); } catch (e) { rec = null; } } return { seq: d.seq, sid: d.sid, store: d.store, id: d.id, rec, del: !!d.del, dev: d.dev, conn: d.conn, name: d.name, ts: d.ts }; }
+function opFromDoc(d) { let rec = null; if (d.recJson) { try { rec = JSON.parse(d.recJson); } catch (e) { rec = null; } } return { seq: d.seq, sid: d.sid, store: d.store, id: d.id, rec, del: !!d.del, dev: d.dev, conn: d.conn, name: d.name, ts: d.ts, bytes: d.recJson ? d.recJson.length : 4 }; }
 
 class FirestoreHub {
   constructor(uid) {
@@ -125,8 +125,18 @@ class FirestoreHub {
   async pull({ conn, since, sid }) {
     const st = await this.loadState();
     if (sid !== st.sid || since < st.minSeq) return C.pullResult({ state: st, ops: [], since, sid, conn });
-    const snap = await this.ops.where('seq', '>', since).orderBy('seq').limit(C.PULL_MAX).get();
-    return C.pullResult({ state: st, ops: snap.docs.map(d => opFromDoc(d.data())), since, sid, conn });
+    // V4.116: PULL_PAGE ops at a time, until PULL_BYTES of records or PULL_MAX ops (pullResult cuts the answer at the same
+    // size) — one get() of 3000 ops decoded them all at once, and the answer could be more than Cloud Run sends (32 MiB)
+    const ops = []; let after = since, bytes = 0, partial = false;
+    for (;;) {
+      const room = C.PULL_MAX - ops.length; if (room <= 0) { partial = true; break; }
+      const n = Math.min(C.PULL_PAGE, room), snap = await this.ops.where('seq', '>', after).orderBy('seq').limit(n).get();
+      for (const d of snap.docs) { const o = opFromDoc(d.data()); ops.push(o); bytes += C.opBytes(o); }
+      if (snap.size < n) break;
+      after = ops[ops.length - 1].seq;
+      if (bytes > C.PULL_BYTES) { partial = true; break; }
+    }
+    return C.pullResult({ state: st, ops, since, sid, conn, partial });
   }
   async conflicts() { const st = await this.loadState(); return { ok: true, conflicts: st.conflicts || [] }; }
   async resolve({ cid, pick, dev, name }) {

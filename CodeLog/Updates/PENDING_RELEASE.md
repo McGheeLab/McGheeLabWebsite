@@ -24,7 +24,9 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (216 changes — ready to push)
+## Pending (217 changes — ready to push)
+
+- **Notebook sync (V4.116):** fixed — a device that had been away (a computer, an iPad) could stop receiving notes from your other devices for good, because the lab cloud's answer had grown too big to send. It now comes in parts, and the device catches up on its own.
 
 - **Open on my computer (V4.115):** fixed — on a computer that also has Scientia In Situ (the private app), the lab app opened with no notebook, because the two shared their settings and the private app had locked the lab notebook's folder. The lab app now keeps its own settings and its own folder, which the lab cloud fills.
 

@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.116] — 2026-12-02 — Scientia: fix — a device that had been away no longer stops receiving: the lab cloud's answer to a pull stays within what it can send (it was over 32 MiB and refused every time), and a record changed many times comes once
+
+Gabe, 2 Dec: "My work on the Surface Pro that I have done from the website itself won't sync to the other devices on the McGhee Lab website. What is going on?"
+
+The lab cloud (`functions/scientia-hub*.js`) only; the app, the lab layer and the site are unchanged.
+
+### Bug Fixes
+- **The Surface's work never reached the other devices.**
+  - **What the hub's log showed** (2 Dec, 15:22–16:14 UTC): the Surface Pro's website tab and its lab app were in step at `since=46545`, and their pushes were answered 200. This Dell's website tab (`since=38939`) and its lab app (`since=44027`) got a 500 after 7–14 s on every pull, each with Cloud Run's "Response size was too large" (120 of each in 52 minutes).
+  - **Why:** a pull answered up to `PULL_MAX` (3000) ops, each with its whole record. A device that had been away while a lot was written asked for more than Cloud Run sends (32 MiB). So it never moved on and never received anything, while its own pushes still went through.
+  - **Now (`pullResult`):**
+    - a record changed several times within one answer comes once, as it is at its last op, in the order of each record's last op (each op carries the whole record, so the earlier versions add nothing);
+    - the answer stops at `PULL_BYTES` (8 M JSON characters of records) with `more: true` and `seq` at its last op;
+    - the first op always goes (a Firestore document is at most 1 MiB).
+  - **`FirestoreHub.pull`** reads `PULL_PAGE` (250) ops at a time, until `PULL_BYTES` or `PULL_MAX`, and passes `partial` when it stopped early (the answer then ends at its last op). One `get()` of 3000 ops used to decode them all at once.
+  - **The devices need nothing:**
+    - the app's pull loop (13zc) already asks again from the `seq` it is given;
+    - the lab layer's `waitChange` returns at once while the hub is ahead;
+    - the desktop bridge asks again while `more`.
+
+### Tests
+| Test | Before | After |
+|---|---|---|
+| `node functions/test/scientia-hub.test.js` | 73/73 | 77/77. Four new:<br>- a device far behind (30 records of 0.9 MB) gets all of them over 4 answers, each under the limit;<br>- a record changed ten times comes once, as it ended (a deletion kept);<br>- the device's own last change is not sent back;<br>- `partial` ends the answer at its last op, and a record over the limit still goes, alone |
+| `v116_adapter_t`: `FirestoreHub.pull` against a fake Firestore, with the Dell's backlog replayed (2518 ops of 13 KB across 400 records) | one answer of 32.1 MB (refused) | 4 answers, the largest 5.1 MB; every record at its last version; ends at the head. Also: a few ops (one answer), exactly a page left, 4000 small ops (3000 + 1000), a reset (no reads): 5/5 |
+
 ## [V4.115] — 2026-11-24 — Scientia: the lab app on a computer keeps its own settings, apart from Scientia In Situ (the private app), which had sealed its notebook folder and left Open on my computer with nothing to sync; a sealed folder is now named, with one click to a fresh folder the lab cloud fills
 
 Gabe, 24 Nov: "The button Open my computer does not work. It opens a local window with no lab notebook sync, which is the one I need to download as a local app, since I don't want the full website as the app, just the notebook"
