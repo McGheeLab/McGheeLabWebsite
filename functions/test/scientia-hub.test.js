@@ -144,6 +144,46 @@ const dev = (hub, id, conn) => ({
     const r = C.pullResult({ state: Object.assign(C.emptyState(), { sid: 's', seq: 5000, minSeq: 0 }), ops, since: 0, sid: 's', conn: 'me' });
     assert.strictEqual(r.more, true); assert.strictEqual(r.seq, C.PULL_MAX); assert.strictEqual(r.ops.length, C.PULL_MAX);
   });
+  /* ---- V4.116: an answer within what Cloud Run sends (Gabe, 2 Dec 2026: the Surface's work never reached the other devices) ---- */
+  await test('V4.116: a pull stops at PULL_BYTES — a device far behind gets everything over several answers, each one small enough', async () => {
+    const hub = new C.MemoryHub(), A = dev(hub, 'A', 'ka'), B = dev(hub, 'B', 'kb'); await A.load(); await B.load();
+    const big = n => 'x'.repeat(900 * 1024) + n;   // ~0.9 MB a record: 30 of them are more than three answers
+    for (let i = 0; i < 30; i += 5) await A.push([0, 1, 2, 3, 4].map(j => A.op('documents', 'd' + (i + j), { id: 'd' + (i + j), body: big(i + j) })));
+    const sizes = []; let r, guard = 0;
+    do { r = await B.pull(); sizes.push(JSON.stringify(r).length); } while (r.more && ++guard < 50);
+    assert.ok(sizes.length >= 4, 'answers: ' + sizes.length);
+    assert.ok(sizes.every(s => s <= C.PULL_BYTES + 1024 * 1024), 'largest answer ' + Math.max(...sizes));
+    assert.strictEqual(B.seq, hub.st.seq);
+    for (let i = 0; i < 30; i++) assert.ok(B.shadow.has(C.keyOf('documents', 'd' + i)), 'missing d' + i);
+    assert.strictEqual((await B.pull()).ops.length, 0);
+  });
+  await test('V4.116: a record changed many times within one answer comes once, as it ended, in the order of its last change', async () => {
+    const hub = new C.MemoryHub(), A = dev(hub, 'A', 'ka'), B = dev(hub, 'B', 'kb'); await A.load(); await B.load();
+    for (let i = 1; i <= 5; i++) await A.push([A.op('documents', 'd1', { id: 'd1', title: 'v' + i })]);
+    await A.push([A.op('documents', 'd2', { id: 'd2', title: 'other' })]);
+    for (let i = 6; i <= 10; i++) await A.push([A.op('documents', 'd1', { id: 'd1', title: 'v' + i })]);
+    await A.push([A.op('terms', 't1', { id: 't1' })]); await A.push([A.op('terms', 't1', null, true)]);
+    const r = await B.pull();
+    assert.deepStrictEqual(r.ops.map(o => o.id + ':' + (o.del ? 'del' : o.rec.title)), ['d2:other', 'd1:v10', 't1:del']);
+    assert.strictEqual(r.more, false); assert.strictEqual(r.seq, hub.st.seq); assert.strictEqual(r.seq, 13);
+  });
+  await test('V4.116: a record whose last change in the answer is the device\'s own is not sent back to it (nor the older version under it)', async () => {
+    const st = Object.assign(C.emptyState(), { sid: 's', seq: 2, minSeq: 0 });
+    const ops = [{ seq: 1, store: 'terms', id: 'x', rec: { id: 'x', v: 1 }, conn: 'other' }, { seq: 2, store: 'terms', id: 'x', rec: { id: 'x', v: 2 }, conn: 'me' }];
+    const r = C.pullResult({ state: st, ops, since: 0, sid: 's', conn: 'me' });
+    assert.deepStrictEqual([r.ops.length, r.seq, r.more], [0, 2, false]);
+    assert.deepStrictEqual(C.pullResult({ state: st, ops, since: 0, sid: 's', conn: 'third' }).ops.map(o => o.rec.v), [2]);
+  });
+  await test('V4.116: `partial` (the Firestore adapter stopped reading) ends the answer at its last op, however small', async () => {
+    const st = Object.assign(C.emptyState(), { sid: 's', seq: 100, minSeq: 0 });
+    const ops = [1, 2, 3].map(i => ({ seq: i, store: 'terms', id: 't' + i, rec: { id: 't' + i }, conn: 'other' }));
+    assert.deepStrictEqual((({ seq, more }) => [seq, more])(C.pullResult({ state: st, ops, since: 0, sid: 's', conn: 'me', partial: true })), [3, true]);
+    assert.deepStrictEqual((({ seq, more }) => [seq, more])(C.pullResult({ state: st, ops, since: 0, sid: 's', conn: 'me' })), [100, false]);
+    assert.deepStrictEqual((({ seq, more }) => [seq, more])(C.pullResult({ state: st, ops: [], since: 100, sid: 's', conn: 'me', partial: true })), [100, false]);
+    const one = [{ seq: 1, store: 'documents', id: 'huge', rec: { id: 'huge', body: 'y'.repeat(C.PULL_BYTES + 10) }, conn: 'other' }, ops[1]];
+    const r = C.pullResult({ state: st, ops: one, since: 0, sid: 's', conn: 'me' });
+    assert.deepStrictEqual([r.ops.length, r.seq, r.more], [1, 1, true], 'a record larger than the limit still goes, alone');
+  });
   await test('replace: new sid, NOSYNC stripped, profiles keyed by type, counts verified by the export', async () => {
     const hub = new C.MemoryHub(); const sid0 = hub.st.sid;
     const r = await hub.replace({ app: 'Scientia In Situ', format: 2, epoch: 1, build: 'b1', stores: { documents: [{ id: 'd1' }, { id: 'd2' }], profiles: [{ type: 'note' }], settings: [{ id: 'main' }], journal: [{ seq: 1 }], blobs: [{ id: 'x' }], terms: [{ id: 't' }, { nope: 1 }] }, counts: { documents: 2 } });

@@ -33,6 +33,8 @@ const AUTO_MAX = new Set(['modified', 'heartbeat', 'touched', 'updated', 'lastSe
 const COUNT_SKIP = new Set(['journal', 'settings', 'profiles']);
 const MAX_OPS = 50000;
 const PULL_MAX = 3000;
+const PULL_BYTES = 8 * 1024 * 1024;   // V4.116: an answer's records, at most (JSON characters; Cloud Run refuses an answer over 32 MiB)
+const PULL_PAGE = 250;                // V4.116: ops read from Firestore at a time, until PULL_BYTES or PULL_MAX
 const MISSING = Symbol('missing');
 
 const pad2 = n => String(n).padStart(2, '0');
@@ -159,13 +161,32 @@ function planPush({ state, rows, dev, conn, name, ops, now, ownerName }) {
   return { state: st, writes: [...writes.values()], commits, echo, n, result: { ok: true, sid: st.sid, seq: st.seq, echo, conflicts: st.conflicts.length } };
 }
 
-/** The pull reply. `ops` = ops with seq > since in ascending order, at most PULL_MAX of them. */
-function pullResult({ state, ops, since, sid, conn }) {
+/** An op's size in an answer: its record's JSON (the Firestore adapter knows it from recJson) and the fields around it. */
+const opBytes = o => (o.bytes != null ? o.bytes : (o.rec == null ? 4 : JSON.stringify(o.rec).length)) + 120;
+
+/** The pull reply. `ops` = ops with seq > since in ascending order; `partial`: the adapter stopped reading before the
+ *  newest op (PULL_PAGE at a time, up to PULL_BYTES), so the answer ends at its last op whatever it holds.
+ *  V4.116 (Gabe, 2 Dec 2026: "My work on the Surface Pro that I have done from the website itself won't sync to the other
+ *  devices"): an answer carried up to PULL_MAX ops, each with its whole record, and a device that had been away while a lot
+ *  was written asked for more than Cloud Run sends — "Response size was too large", a 500 every time, the device never
+ *  moving on while its own pushes still went through. Now a record changed several times within the answer comes once, as
+ *  it is at its last op (each op carries the whole record, so the earlier ones add nothing), and the answer stops at
+ *  PULL_BYTES with `more` and `seq` at its last op: the devices already ask again from the seq they are given. */
+function pullResult({ state, ops, since, sid, conn, partial }) {
   if (sid !== state.sid || since < state.minSeq) return { ok: true, reset: true, sid: state.sid, seq: state.seq };
-  const raw = (ops || []).slice(0, PULL_MAX);
-  const news = raw.filter(o => (o.conn || null) !== (conn || null));
-  const head = raw.length === PULL_MAX ? raw[raw.length - 1].seq : state.seq;
-  return { ok: true, sid: state.sid, seq: head, more: raw.length === PULL_MAX, conflicts: (state.conflicts || []).length,
+  const all = ops || [], last = new Map();
+  let used = 0, bytes = 0;
+  for (const o of all) {
+    if (used === PULL_MAX) break;
+    const k = keyOf(o.store, o.id), was = last.get(k), b = opBytes(o), next = bytes - (was ? was.b : 0) + b;
+    if (used && next > PULL_BYTES) break;   // the first op always goes (one Firestore document is at most 1 MiB)
+    if (was) last.delete(k);                // in the order of each record's last op
+    last.set(k, { o, b }); bytes = next; used++;
+  }
+  const more = used < all.length || used === PULL_MAX || (!!partial && used > 0);
+  const head = more ? all[used - 1].seq : Math.max(state.seq, used ? all[used - 1].seq : 0);
+  const news = [...last.values()].map(x => x.o).filter(o => (o.conn || null) !== (conn || null));
+  return { ok: true, sid: state.sid, seq: head, more, conflicts: (state.conflicts || []).length,
     ops: news.map(o => ({ store: o.store, id: o.id, rec: o.rec === undefined ? null : o.rec, del: !!o.del, name: o.name || null })) };
 }
 
@@ -1483,7 +1504,7 @@ MemoryHub.prototype.libraryRows = function () {
   return out;
 };
 
-module.exports = { personOf, route, parseBody, MEDIA_MIME, MEDIA_EXTS, REC_EXTS, MAX_MEDIA_BYTES, NOSYNC, KEYS, AUTO_MAX, COUNT_SKIP, MAX_OPS, PULL_MAX, MISSING, isoLocal, eq, merge3, emptyState, planPush, pullResult, planResolve, planReplace, exportState, helloResult, keyOf, rowKey, MemoryHub, sha, token,
+module.exports = { personOf, route, parseBody, MEDIA_MIME, MEDIA_EXTS, REC_EXTS, MAX_MEDIA_BYTES, NOSYNC, KEYS, AUTO_MAX, COUNT_SKIP, MAX_OPS, PULL_MAX, PULL_BYTES, PULL_PAGE, opBytes, MISSING, isoLocal, eq, merge3, emptyState, planPush, pullResult, planResolve, planReplace, exportState, helloResult, keyOf, rowKey, MemoryHub, sha, token,
   MIRROR_MS, MIRROR_FIELDS, rmItemToLibraryRow, planMirror, EQ_FIELDS, rmEquationRow, visibleEquations, planEquations, INVENTORY_MS, INVENTORY_LIMIT, rmInventoryRow, searchInventory,
   TASKSYNC_MS, PRIO_IMPORTANCE, dueDateOf, taskIdNew, rmTaskFromBlock, rmTaskPatch, planTaskSync,
   UPSYNC_MS, UPSYNC_MAX, normTitle, taskPayload, planTaskPairing, patchOp, libAuthors, paperItemFromRow, libraryUpCandidates, planLibraryUp,
