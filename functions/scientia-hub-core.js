@@ -186,7 +186,8 @@ function pullResult({ state, ops, since, sid, conn, partial }) {
   const more = used < all.length || used === PULL_MAX || (!!partial && used > 0);
   const head = more ? all[used - 1].seq : Math.max(state.seq, used ? all[used - 1].seq : 0);
   const news = [...last.values()].map(x => x.o).filter(o => (o.conn || null) !== (conn || null));
-  return { ok: true, sid: state.sid, seq: head, more, conflicts: (state.conflicts || []).length,
+  // V4.117: `head` — the newest op the hub holds, so a device catching up can show how far it has come (a progress bar)
+  return { ok: true, sid: state.sid, seq: head, head: Math.max(state.seq, head), more, conflicts: (state.conflicts || []).length,
     ops: news.map(o => ({ store: o.store, id: o.id, rec: o.rec === undefined ? null : o.rec, del: !!o.del, name: o.name || null })) };
 }
 

@@ -547,6 +547,7 @@ body.quiet .pv-edge > span{animation:none}
 .pv-pf{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;font-size:12.5px} .pv-pf .pfdots{margin:0}
 .pv-hd{display:flex;align-items:center;gap:10px;font-size:12px;background:var(--paper);border-bottom:1px solid var(--rule);padding:6px 2px} .pv-hd .sp{flex:1}
 .pv-sync{width:9px;height:9px;border-radius:50%;background:var(--ok,#22693D)}
+.pv-sd-r{margin:0 0 6px} .pv-sd{position:relative} .pv-sd .syncdot{pointer-events:none} .pv-sd-t{font-size:11px;color:var(--ink-3);padding:2px 2px 0}   /* V4.117: the Sync dot preview, one row per tone */
 @media (max-width:1100px){ .st-split{grid-template-columns:minmax(0,1fr)} .st-pv{display:none}
   .fp-cols{grid-template-columns:minmax(0,1fr)} .fp-side{position:static;order:-1} .fp-pv .fpv{max-width:520px} }
 @media (max-width:760px){ .fp-head{grid-template-columns:auto minmax(0,1fr)} .fp-sw,.fp-head .ft-lock{grid-column:1/-1;justify-self:start} .fp-nav{display:none} .fd-play span{width:50px;height:50px;font-size:18px} }
@@ -577,7 +578,7 @@ body.f-off-equations .ctools > button[title^="New equation"]{display:none}
 body.f-off-calc .ctools > button[title^="Open a calculator"]{display:none}
 body.f-off-board .fg-wb,body.f-off-board .sf-wb{display:none}
 body.f-off-pfdots .pfdots{display:none}
-body.f-off-syncdot .syncdot:not([data-tone="red"]){display:none}
+body.f-off-syncdot :is(#hd,.pv-sd) .syncdot:not([data-tone="red"]):not([data-tone="orange"]):not([data-tone="conf"]){display:none} body.f-off-syncdot .syncbar{display:none}
 
 /* V3.996 — the previews of where pasted things land, gravity, a region pushing another aside, and Flag for synthesis (20a-features.js) */
 .pv-land{position:relative;height:118px;border:1px dashed var(--rule-2);border-radius:8px}

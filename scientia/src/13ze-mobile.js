@@ -22,11 +22,10 @@ const MOBILE = {
     MOBILE._dirty = false; MOBILE.fromHash(); const v = $('#view'); if (!v) return;
     const tabs = [['today', '◷', 'Today'], ['search', '⌕', 'Search'], ['capture', '＋', 'Capture'], ['timers', '⏱', 'Timers'], ['remind', '🔔', 'Reminders']];
     const body = MOBILE.tab === 'note' ? MOBILE.noteView(MOBILE.note) : MOBILE.tab === 'search' ? MOBILE.search() : MOBILE.tab === 'capture' ? MOBILE.capture() : MOBILE.tab === 'timers' ? MOBILE.timers() : MOBILE.tab === 'remind' ? MOBILE.reminders() : MOBILE.tab === 'more' ? MOBILE.more() : MOBILE.today();
-    const st = SYNC.conflicts ? ['conf', '⚠ ' + SYNC.conflicts] : SYNC.online === false ? ['off', 'offline · ' + SYNC.outbox.size] : SYNC.outbox.size ? ['pend', '↑ ' + SYNC.outbox.size] : SYNC.on ? ['ok', ''] : ['none', ''];
     v.className = 'mview';
     v.replaceChildren(h('div.m-top', h('button.m-brand', { on: { click: () => MOBILE.go('today') } }, 'SiS'), h('span.m-ttl', MOBILE.title || ''), h('span.spacer'),
-        st[0] !== 'none' ? h('button.m-sync.sy-' + st[0], { on: { click: e => SYNC.conflicts ? SYNC.conflictsDialog() : SYNC.menu(e) } }, h('i.sy-dot'), st[1]) : null,
-        h('button.m-more', { on: { click: () => MOBILE.go('more') } }, '⋯')),
+        h('button.m-sync', { on: { click: e => SYNC.conflicts ? SYNC.conflictsDialog() : SYNC.menu(e) } }),   // V4.117: painted by MOBILE.paintSync (SYNC.view)
+        h('button.m-more', { on: { click: () => MOBILE.go('more') } }, '⋯'), h('div.syncbar', { 'aria-hidden': 'true' }, h('span'))),
       h('div.m-body.scrolly', body),
       h('nav.m-nav', tabs.map(([k, ic, lab]) => h('button.m-tab' + (MOBILE.tab === k ? '.on' : '') + (k === 'capture' ? '.cap' : ''), { on: { click: () => MOBILE.go(k) } }, h('span.m-ic', ic), h('span.m-lab', lab)))));
     if (MOBILE.focusAfterRender) { const f = MOBILE.focusAfterRender; MOBILE.focusAfterRender = null; requestAnimationFrame(() => { const ed = $(`.m-card[data-id="${f.id}"] .ed`); if (ed) { ed.focus(); ED.setCaret(ed, f.pos || 0); ed.scrollIntoView({ block: 'center' }); } }); }
@@ -141,5 +140,15 @@ const MOBILE = {
   const refresh = App.refresh; App.refresh = function (...a) { if (MOBILE.decide()) { App.renderDock && App.renderDock(); return MOBILE.refresh(); } document.getElementById('view').classList.remove('mview'); return refresh.apply(this, a); };
   document.addEventListener('focusout', () => setTimeout(() => { if (MOBILE.on && MOBILE._dirty) MOBILE.refresh(); }, 300), true);
   matchMedia('(max-width: 760px) and (pointer: coarse)').addEventListener('change', () => { App._mounted = false; App.refresh(); });
-  const paint = SYNC.paintDot; SYNC.paintDot = function () { paint.call(SYNC); const b = $('.m-sync'); if (MOBILE.on && b) { const st = SYNC.conflicts ? ['conf', '⚠ ' + SYNC.conflicts] : SYNC.online === false ? ['off', 'offline · ' + SYNC.outbox.size] : SYNC.outbox.size ? ['pend', '↑ ' + SYNC.outbox.size] : ['ok', '']; b.className = 'm-sync sy-' + st[0]; b.replaceChildren(h('i.sy-dot'), st[1]); } };
+  // V4.117: the phone's chip — the same tones as the header's dot (SYNC.view), a word or a percentage, and the bar under the top line
+  MOBILE.paintSync = function (v) {
+    const b = $('.m-sync'), bar = $('.m-top .syncbar'); if (!MOBILE.on || !b) return; v = v || SYNC.view();
+    if (v.tone === 'none') { b.hidden = true; return; } b.hidden = false;
+    const f = v.prog && v.prog.frac != null ? Math.round(v.prog.frac * 100) : null, n = SYNC.outbox.size;
+    const word = { conf: '⚠ ' + SYNC.conflicts, orange: navigator.onLine === false ? 'offline' : 'retrying', red: 'failed', sync: f != null ? f + ' %' : SYNC.behind() ? '↓' : n ? '↑ ' + n : '…', green: '' }[v.tone] || '';
+    b.className = 'm-sync sy-' + v.tone; b.title = v.text; b.replaceChildren(v.tone === 'conf' ? '' : h('i.sy-dot'), word);
+    if (bar) { const show = v.tone === 'sync' && FEAT.tune('syncdot', 'bar') !== false; bar.classList.toggle('on', show); bar.classList.toggle('ind', show && f == null); bar.firstChild.style.width = f != null ? f + '%' : ''; }
+  };
+  const paint = SYNC.paintDot; SYNC.paintDot = function () { paint.call(SYNC); if (typeof POLISH === 'undefined' || !POLISH.paint) MOBILE.paintSync(); };
+  { const rf = MOBILE.refresh; MOBILE.refresh = function () { const r = rf.apply(this, arguments); try { MOBILE.paintSync(); } catch (e) { } return r; }; }
 }

@@ -7,10 +7,24 @@
    When two devices changed the same thing before seeing each other's change,
    what can merge merges; the rest is a conflict you decide (header dot → ⚠).
    Journal (undo history), browser blobs and data-folder handles stay local.
+   V4.117 (Gabe, 2 Dec 2026: "Add a progress bar sync for the user to know
+   when the app is syncing instead of just assuming it is freezing or not
+   syncing properly. If the syncing is failing, the sync dot should be red…
+   orange, when you cannot sync to cloud, but will go back to normal. It
+   should go red for any error. Green is when it knows it is on par to cloud
+   data."): SYNC.view() says how it stands — green in step (the last answer
+   said nothing more waits, and nothing of ours waits), sync with how far
+   (the hub's `head`, the outbox, a whole-notebook load by its bytes), orange
+   when no answer comes (it goes on trying; red after UNREACH_MS with a
+   connection), red for any answer that says it failed. An answer is read
+   only when it is one (SYNC.answer): a 500 used to be taken as data, and
+   its missing `seq` became this device's. The dot and its bar: 13zzj.
    ========================================================================== */
 const SYNC = {
   on: false, local: /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), sid: null, seq: 0, conn: uid('k'),
   outbox: new Map(), shadow: new Map(), deferred: new Map(), applying: false, loading: false, online: null, conflicts: 0, lastOk: null, error: null, device: null,
+  // V4.117: how it stands — the hub's newest op, whether this device knows it is in step, what failed (by channel), how far it has come
+  head: null, more: false, caught: false, faults: {}, gone: null, prog: { pull0: null, pushed: 0, load: null, recv: null }, busySince: null, UNREACH_MS: 5 * 60000,
   SKIP: new Set(['journal', 'blobs', 'datasets']),
   K: (store, id) => store + '\u0001' + id,
   dev() { let d = _ls.get('syncDev', null); if (!d) { d = uid('dv'); _ls.set('syncDev', d); } return d; },
@@ -35,6 +49,44 @@ const SYNC = {
   },
   buildShadow() { SYNC.shadow = new Map(); for (const n of AUTHORED) { if (SYNC.SKIP.has(n)) continue; for (const [id, r] of S[n]) SYNC.shadow.set(SYNC.K(n, id), JSON.stringify(r)); } },
 
+  /* ---------- answers and failures (V4.117) ---------- */
+  /** An answer's JSON (`on(fraction|null, bytes)` while it arrives), or an error saying what failed: `status` is the HTTP
+   *  status, none when no answer came (no connection, the hub out of reach, the line cut half way). */
+  async answer(r, on) {
+    let j;
+    try { j = await SYNC.readJson(r, on); }
+    catch (e) { if (e instanceof SyntaxError || !r.ok) throw Object.assign(new Error(r.ok ? 'an answer that was not the notebook’s' : 'HTTP ' + r.status), { status: r.status || 500 }); throw e; }
+    if (!r.ok || !j || j.ok === false) throw Object.assign(new Error((j && j.error) || 'HTTP ' + r.status), { status: r.status || 500 });
+    return j;
+  },
+  async readJson(r, on) {
+    if (!on || !r.body || !r.body.getReader) return r.json();
+    const n = +r.headers.get('content-length') || 0, rd = r.body.getReader(), parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; try { on(n ? Math.min(.99, got / n) : null, got); } catch (e) { } }
+    const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    return JSON.parse(new TextDecoder().decode(all));
+  },
+  /** A failure on one channel ('pull', 'push', 'load'): 'offline' when no answer came (or the hub said it is busy — it comes
+   *  back on its own), 'error' for an answer that says it failed. */
+  fail(where, e) {
+    const st = e && e.status, f = SYNC.faults[where], now = Date.now(), kind = !st || [408, 429, 502, 503, 504].includes(st) ? 'offline' : 'error';
+    SYNC.faults[where] = { kind, where, status: st || null, msg: String((e && e.message) || e || ''), since: f ? f.since : now, at: now, n: (f ? f.n : 0) + 1 };
+    SYNC.online = !Object.values(SYNC.faults).some(x => x.kind === 'offline'); SYNC.error = SYNC.faults[where].msg;
+  },
+  good(where) { delete SYNC.faults[where]; SYNC.online = !Object.values(SYNC.faults).some(x => x.kind === 'offline'); const f = SYNC.fault(); SYNC.error = f ? f.msg : null; },
+  /** The failure to show: an error before no answer; the latest of each. */
+  fault() { const L = Object.values(SYNC.faults); if (!L.length) return null; const e = L.filter(x => x.kind === 'error'); const pick = (e.length ? e : L).sort((a, b) => b.at - a.at)[0]; return e.length ? pick : Object.assign({}, pick, { since: Math.min(...L.map(x => x.since)) }); },
+  place: () => window.__sisCloud ? 'the lab cloud' : SYNC.local ? 'the app on this computer' : 'your computer',
+  /** A failure in a few plain words. */
+  say(f) {
+    const P = SYNC.place(), s = f.status, m = f.msg || '', what = { pull: 'receiving', push: 'sending', load: 'loading the notebook' }[f.where] || 'syncing';
+    if (f.kind === 'offline') return navigator.onLine === false ? 'no internet connection' : s ? P + ' is busy (' + s + ')' : 'no answer from ' + P;
+    if (s && s !== 200) return P + ' answered ' + what + ' with an error (' + s + (m && !/^HTTP \d+$/.test(m) ? ': ' + snippet(m, 70) : '') + ')';
+    return P + ' refused ' + what + (m ? ' (' + snippet(m, 70) + ')' : '');
+  },
+  /** Asked to try again now (the dot's menu, /sync now). */
+  retry() { SYNC._backoff = 2000; SYNC.kick(); if (SYNC._wake) SYNC._wake(); },
+
   /* ---------- sending ---------- */
   _pushT: null, _pushing: false, _backoff: 2000,
   kick() { clearTimeout(SYNC._pushT); SYNC._pushT = setTimeout(() => SYNC.push(), 400); },
@@ -43,16 +95,16 @@ const SYNC = {
     const batch = [...SYNC.outbox.values()].slice(0, 400), sent = batch.map(e => [e, e.v]);
     try {
       const r = await fetch('api/sync/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: SYNC.sid, anySid: !!anySid, dev: SYNC.dev(), conn: SYNC.conn, name: SYNC.name(), ops: batch.map(e => ({ store: e.store, id: e.id, rec: e.rec, del: e.del, prev: e.prev, base: e.base })) }) });
-      if (r.status === 401) { SYNC.unpaired(); return false; }
-      const j = await r.json(); if (j.reset) { SYNC._pushing = false; return SYNC.reset(); }
-      if (!j.ok) throw new Error(j.error || 'refused');
-      for (const [e, v] of sent) { const k = SYNC.K(e.store, e.id); if (SYNC.outbox.get(k) === e && e.v === v) { SYNC.outbox.delete(k); if (e.del) SYNC.shadow.delete(k); else SYNC.shadow.set(k, JSON.stringify(e.rec)); } }
-      SYNC.saveOutbox(); SYNC.online = true; SYNC.lastOk = new Date(); SYNC.error = null; SYNC._backoff = 2000;
+      if (r.status === 401) { SYNC._pushing = false; SYNC.unpaired(); return false; }
+      const j = await SYNC.answer(r); if (j.reset) { SYNC._pushing = false; return SYNC.reset(); }
+      let n = 0; for (const [e, v] of sent) { const k = SYNC.K(e.store, e.id); if (SYNC.outbox.get(k) === e && e.v === v) { SYNC.outbox.delete(k); n++; if (e.del) SYNC.shadow.delete(k); else SYNC.shadow.set(k, JSON.stringify(e.rec)); } }
+      SYNC.prog.pushed = SYNC.outbox.size ? SYNC.prog.pushed + n : 0;
+      SYNC.saveOutbox(); SYNC.good('push'); SYNC.lastOk = new Date(); SYNC._backoff = 2000;
       if ((j.echo || []).length) SYNC.apply(j.echo);
       SYNC.setConflicts(j.conflicts);
       SYNC._pushing = false; SYNC.paintDot(); if (SYNC.outbox.size) SYNC.kick(); return true;
     } catch (e) {
-      SYNC._pushing = false; SYNC.online = false; SYNC.error = String(e.message || e); SYNC.paintDot();
+      SYNC._pushing = false; SYNC.fail('push', e); SYNC.paintDot();
       clearTimeout(SYNC._pushT); SYNC._pushT = setTimeout(() => SYNC.push(), SYNC._backoff); SYNC._backoff = Math.min(30000, SYNC._backoff * 2); return false;
     }
   },
@@ -63,21 +115,34 @@ const SYNC = {
     if (SYNC._pulling) return; SYNC._pulling = true; let wait = 2000;
     while (SYNC.on) {
       try {
+        const since = SYNC.seq;
         const r = await fetch(`api/sync/pull?conn=${SYNC.conn}&since=${SYNC.seq}&sid=${encodeURIComponent(SYNC.sid || '')}&wait=${document.hidden ? 20 : 25}&c=${SYNC.conflicts}&active=${typeof QUIET !== 'undefined' && QUIET.is() ? 0 : 1}`, { cache: 'no-store' });
         if (r.status === 401) { SYNC.unpaired(); break; }
-        const j = await r.json();
+        // a large answer shows as it arrives (its bytes), even before this device knows how far behind it is
+        const j = await SYNC.answer(r, (frac, got) => { if (got > 262144 || SYNC.behind()) { SYNC.prog.recv = { frac, got }; SYNC.paintBar(); } });
         if (j.reset) { await SYNC.reset(); break; }
         if ((j.ops || []).length) SYNC.apply(j.ops);
-        SYNC.seq = j.seq; SYNC.setMeta(); SYNC.setConflicts(j.conflicts);
-        if (!SYNC.online) { SYNC.online = true; SYNC.kick(); }
-        SYNC.lastOk = new Date(); SYNC.error = null; wait = 2000; SYNC.paintDot();
+        if (typeof j.seq === 'number') SYNC.seq = j.seq; SYNC.setMeta(); SYNC.setConflicts(j.conflicts);
+        SYNC.seen(j, since);
+        const was = SYNC.online; SYNC.good('pull'); if (was === false && SYNC.online) SYNC.kick();
+        SYNC.lastOk = new Date(); wait = 2000; SYNC.paintDot();
       } catch (e) {
-        SYNC.online = false; SYNC.error = String(e.message || e); SYNC.paintDot();
-        await new Promise(res => setTimeout(res, wait)); wait = Math.min(30000, wait * 2);
+        SYNC.prog.recv = null; SYNC.fail('pull', e); SYNC.paintDot();
+        await new Promise(res => { SYNC._wake = res; setTimeout(res, wait); }); SYNC._wake = null; wait = Math.min(30000, wait * 2);
       }
     }
     SYNC._pulling = false;
   },
+  /** What an answer says about where the hub stands: `head` (V4.117 hubs; otherwise the answer's seq when nothing more
+   *  waits), so a device catching up knows how far it has come, and when it is in step. */
+  seen(j, since) {
+    const head = j.head != null ? +j.head : j.more ? null : +j.seq;
+    if (head != null) SYNC.head = Math.max(head, SYNC.seq); else if (SYNC.head != null && SYNC.head < SYNC.seq) SYNC.head = SYNC.seq;
+    SYNC.more = !!j.more; SYNC.prog.recv = null;
+    if (SYNC.behind()) { if (SYNC.prog.pull0 == null) SYNC.prog.pull0 = since; SYNC.caught = false; }
+    else { SYNC.prog.pull0 = null; SYNC.caught = true; }
+  },
+  behind: () => SYNC.more || (SYNC.head != null && SYNC.seq < SYNC.head),
   /** Someone else's changes. A record with a change of ours still waiting is left alone (the computer merges it); a component being typed in waits until you leave it. */
   apply(ops) {
     let n = 0, docs = false, profiles = false;
@@ -110,13 +175,14 @@ const SYNC = {
     await SYNC.fullLoad(); return false;
   },
   async fullLoad() {
-    SYNC.loading = true; SYNC.on = false;
+    SYNC.loading = true; SYNC.on = false; SYNC.prog.load = { frac: null, got: 0 }; SYNC.paintDot();   // V4.117: the bar follows its bytes
     try {
-      const r = await fetch('api/sync/state' + (SYNC.local ? '' : '?journal=0'), { cache: 'no-store' }); if (!r.ok) throw new Error('could not read the record');
-      const data = await r.json();
+      const r = await fetch('api/sync/state' + (SYNC.local ? '' : '?journal=0'), { cache: 'no-store' });
+      const data = await SYNC.answer(r, (frac, got) => { SYNC.prog.load = { frac, got }; SYNC.paintBar(); }); SYNC.good('load');
+      if (!data.stores) throw Object.assign(new Error('could not read the record'), { status: 200 });
       // V3.964: an empty record never replaces a device's notes on its own — a notebook the computer could not read looks empty
       const mine = DB.all('documents').filter(d => !d.deleted).length, theirs = (data.stores.documents || []).filter(d => !d.deleted).length;
-      if (mine && !theirs) { SYNC.held = `The computer's notebook is empty while this device holds ${plural(mine, 'note')} — nothing was replaced. Check the computer (Settings → Notebook folder, The lab), then reload.`; SYNC.on = false; SYNC.loading = false; SYNC.online = false; SYNC.error = SYNC.held; SYNC.paintDot(); toast(SYNC.held, 10000); return false; }
+      if (mine && !theirs) { SYNC.held = `The computer's notebook is empty while this device holds ${plural(mine, 'note')} — nothing was replaced. Check the computer (Settings → Notebook folder, The lab), then reload.`; SYNC.on = false; SYNC.loading = false; SYNC.prog.load = null; SYNC.online = false; SYNC.error = SYNC.held; SYNC.paintDot(); toast(SYNC.held, 10000); return false; }
       if (SYNC.local && !DISK.isEmpty()) await DISK.keep('browser-before-load');
       // what belongs to this device stays: browser-kept files, data-folder handles
       if (DB.mode === 'idb') { const blobs = await DB._getAll('blobs'), ds = await DB._getAll('datasets'), byId = new Map((data.stores.datasets || []).map(x => [x.id, x])); ds.forEach(x => byId.set(x.id, x)); data.stores.blobs = blobs; data.stores.datasets = [...byId.values()]; }
@@ -125,7 +191,7 @@ const SYNC = {
       SYNC.sid = data.sid; SYNC.seq = data.syncSeq || 0; SYNC.setMeta(); _ls.set('nbSavedAt', data.savedAt || null);
       SYNC.outbox.clear(); await SYNC.kvSet('outbox', []);
       setTimeout(() => location.reload(), 150); return true;
-    } catch (e) { SYNC.loading = false; toast('Sync: ' + (e.message || e)); return false; }
+    } catch (e) { SYNC.loading = false; SYNC.prog.load = null; SYNC.fail('load', e); SYNC.paintDot(); toast('Sync: ' + SYNC.say(SYNC.faults.load)); return false; }
   },
   /** This computer's data becomes the record every device follows (an empty notebook, an import, starting empty). */
   async replaceWithMine(reason = 'device') {
@@ -152,6 +218,7 @@ const SYNC = {
     }
     if (!hi.auth) return 'pair';
     SYNC.device = hi.device; SYNC.local = !!hi.local; _ls.set('syncLocal', SYNC.local);
+    if (hi.seq != null) SYNC.head = +hi.seq;   // V4.117: where the hub stands — start() compares it with this device's seq
     if (!hi.notebook) return SYNC.local ? 'none' : 'nonotebook';
     if (SYNC.local) await DISK.info();
     await SYNC.loadOutbox();
@@ -168,13 +235,17 @@ const SYNC = {
     return (await SYNC.fullLoad()) ? 'loading' : 'ok';
   },
   start() {
+    // V4.117: in step from the start when the hub holds nothing newer than this device (hello said where it stands); else catching up
+    if (SYNC.head != null && SYNC.seq >= SYNC.head) { SYNC.head = SYNC.seq; SYNC.caught = true; } else if (SYNC.head != null) SYNC.prog.pull0 = SYNC.seq;
     SYNC.buildShadow(); SYNC.on = true; SYNC.pullLoop(); if (SYNC.outbox.size) SYNC.kick();
     document.addEventListener('focusout', () => setTimeout(SYNC.flushDeferred, 600), true);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) SYNC.kick(); });
     window.addEventListener('online', () => SYNC.kick());
     SYNC.paintDot();
   },
-  unpaired() { SYNC.on = false; SYNC.online = false; SYNC.error = 'This device was removed on the computer'; SYNC.paintDot(); toast('This device is no longer paired — pair it again in Settings → Devices', 6000); },
+  unpaired() { SYNC.on = false; SYNC.online = false; SYNC.error = window.__sisCloud ? 'Signed out of the lab' : 'This device was removed on the computer';
+    SYNC.gone = window.__sisCloud ? 'Signed out of the lab — sign in again on the lab site to sync' : 'This device is no longer paired — pair it again in Settings → Devices';   // V4.117: red, in words
+    SYNC.paintDot(); toast(SYNC.gone, 6000); },
 
   /* ---------- conflicts ---------- */
   setConflicts(n) { if (n == null || n === SYNC.conflicts) return; const more = n > SYNC.conflicts; SYNC.conflicts = n; SYNC.paintDot(); if (more) toast('Two devices changed the same thing — click ⚠ in the header to decide', 5000); },
@@ -200,21 +271,63 @@ const SYNC = {
     const m = modal({ title: plural(list.length, 'thing') + ' to decide', wide: true, body: h('div', h('p.serif', { style: { marginTop: 0 } }, 'These were changed on two devices before either saw the other’s change. Everything else merged on its own.'), list.map(card)), actions: [{ label: 'Later' }] });
   },
 
-  /* ---------- the header dot ---------- */
-  paintDot() {
-    let b = $('#syncdot'); if (!b) { const tt = $('#themetoggle'); if (!tt) return; b = h('button.ib#syncdot', { on: { click: e => SYNC.menu(e) } }); tt.before(b); }
-    if (!SYNC.on && !SYNC.error) { b.style.display = 'none'; return; } b.style.display = '';
-    const n = SYNC.outbox.size, st = SYNC.conflicts ? 'conf' : SYNC.online === false ? 'off' : n ? 'pend' : 'ok';
-    b.className = 'ib sy-' + st; b.replaceChildren(st === 'conf' ? '⚠' : h('i.sy-dot'), n && st !== 'conf' ? h('span.sy-n', n) : null);
-    b.title = SYNC.held ? SYNC.held : st === 'conf' ? `${plural(SYNC.conflicts, 'thing')} to decide` : st === 'off' ? `Can’t reach your computer — ${plural(n, 'change')} waiting` : n ? `Sending ${plural(n, 'change')}…` : 'In sync with your computer';
+  /* ---------- how it stands (V4.117) ---------- */
+  busy: () => !!(SYNC.loading || SYNC.prog.load || SYNC.prog.recv || SYNC.outbox.size || SYNC.behind()),
+  /** How far: `frac` 0…1 over what is being received (by the hub's seq) and sent (by records), or null when not known. */
+  progress() {
+    const P = SYNC.prog; if (P.load) return { frac: P.load.frac };
+    let done = 0, total = 0, known = true;
+    if (SYNC.behind()) { if (SYNC.head != null && P.pull0 != null && SYNC.head > P.pull0) { done += SYNC.seq - P.pull0; total += SYNC.head - P.pull0; } else known = false; }
+    else if (P.recv) { if (P.recv.frac == null) known = false; else if (!SYNC.outbox.size) return { frac: P.recv.frac }; }   // one large answer, by its bytes
+    if (SYNC.outbox.size) { done += P.pushed; total += P.pushed + SYNC.outbox.size; }
+    return { frac: known && total ? Math.max(0, Math.min(1, done / total)) : null };
   },
+  progLabel() {
+    const P = SYNC.prog, pl = SYNC.place(), N = n => Number(n).toLocaleString();
+    if (P.load) return 'Loading the whole notebook from ' + pl + (P.load.got ? ' — ' + (P.load.got / 1048576).toFixed(1) + ' MB' : '') + (P.load.frac != null ? ' (' + Math.round(P.load.frac * 100) + ' %)' : '') + '…';
+    const parts = [];
+    if (SYNC.behind()) parts.push(SYNC.head != null && P.pull0 != null && SYNC.head > P.pull0 ? 'Receiving changes — ' + N(SYNC.seq - P.pull0) + ' of ' + N(SYNC.head - P.pull0) : 'Receiving changes…');
+    else if (P.recv) parts.push('Receiving changes — ' + (P.recv.got / 1048576).toFixed(1) + ' MB');
+    if (SYNC.outbox.size) parts.push((SYNC.local ? 'Saving ' : 'Sending ') + plural(SYNC.outbox.size, 'change'));
+    const f = SYNC.progress().frac; return (parts.join(' · ') || 'Syncing…') + (f != null && parts.length ? ' (' + Math.round(f * 100) + ' %)' : '');
+  },
+  /** green · sync · orange · red · conf (⚠) · none — with the sentence the dot shows, and `prog` while syncing. */
+  view() {
+    const P = SYNC.place(), n = SYNC.outbox.size, f = SYNC.fault(), waiting = n ? ' · ' + plural(n, 'change') + ' waiting here' : '';
+    if (SYNC.held) return { tone: 'red', text: SYNC.held };
+    if (SYNC.gone) return { tone: 'red', text: SYNC.gone };
+    if (!SYNC.on && !f && !SYNC.loading) return { tone: 'none', text: '' };
+    if (f && f.kind === 'error') return { tone: 'red', text: 'Sync failed — ' + SYNC.say(f) + '. Trying again' + waiting, detail: f.n > 1 ? plural(f.n, 'attempt') + ' since ' + fmtWhen(f.since) : '' };
+    if (f) { const off = navigator.onLine === false, mins = Math.round((Date.now() - f.since) / 60000);
+      if (!off && Date.now() - f.since > SYNC.UNREACH_MS) return { tone: 'red', text: P.charAt(0).toUpperCase() + P.slice(1) + ' has not answered for ' + plural(mins, 'minute') + ' — still trying' + waiting };
+      return { tone: 'orange', text: (off ? 'Offline' : 'Can’t reach ' + P + (f.status ? ' (busy, ' + f.status + ')' : '')) + ' — it goes on trying and catches up on its own' + waiting }; }
+    if (SYNC.conflicts) return { tone: 'conf', text: plural(SYNC.conflicts, 'thing') + ' to decide — two devices changed the same thing' };
+    if (SYNC.busy()) return { tone: 'sync', text: SYNC.progLabel(), prog: SYNC.progress() };
+    if (SYNC.caught) return { tone: 'green', text: SYNC.local ? 'Saved in the notebook folder on this computer' : 'In step with ' + P + (SYNC.lastOk ? ' · checked ' + fmtWhen(SYNC.lastOk) : '') };
+    return { tone: 'sync', text: 'Checking with ' + P + '…', prog: { frac: null } };
+  },
+
+  /* ---------- the header dot (13zzj draws the one beside Search, with its bar; this one shows where that one is not) ---------- */
+  paintDot() {
+    const busy = SYNC.busy(); if (busy && !SYNC.busySince) { SYNC.busySince = Date.now(); clearTimeout(SYNC._busyT); SYNC._busyT = setTimeout(() => SYNC.paintDot(), 750); } else if (!busy) SYNC.busySince = null;
+    const v = SYNC.view(), other = typeof POLISH !== 'undefined' && POLISH.dot;
+    let b = $('#syncdot'); if (!b && !other) { const tt = $('#themetoggle'); if (tt) { b = h('button.ib#syncdot', { on: { click: e => SYNC.menu(e) } }); tt.before(b); } }
+    if (b) {
+      if (other || v.tone === 'none') b.style.display = 'none';
+      else { const n = SYNC.outbox.size; b.style.display = ''; b.className = 'ib sy-' + v.tone; b.title = v.text;
+        b.replaceChildren(v.tone === 'conf' ? '⚠' : h('i.sy-dot'), v.tone === 'sync' && v.prog && v.prog.frac != null ? h('span.sy-n', Math.round(v.prog.frac * 100) + '%') : n && v.tone !== 'conf' ? h('span.sy-n', n) : null); }
+    }
+    if (typeof POLISH !== 'undefined' && POLISH.paint) { if (!POLISH.dot && v.tone !== 'none') POLISH.mountDot(); POLISH.paint(); }   // a first load shows from its first byte
+  },
+  /** While an answer arrives: the bar only, once a frame. */
+  paintBar() { if (SYNC._barF) return; SYNC._barF = requestAnimationFrame(() => { SYNC._barF = 0; SYNC.paintDot(); }); },
   menu(e) {
-    const n = SYNC.outbox.size;
-    ctxMenu(e.clientX - 200, e.clientY + 12, [{ head: SYNC.conflicts ? 'Sync · decisions waiting' : SYNC.online === false ? 'Sync · offline' : 'Sync · ' + (n ? 'sending' : 'up to date') },
-      { label: SYNC.online === false ? `Can’t reach your computer — ${plural(n, 'change')} waiting here` : SYNC.lastOk ? 'Last contact ' + fmtWhen(SYNC.lastOk) : 'Connecting…', disabled: true, run: () => { } },
+    const v = SYNC.view();
+    ctxMenu(e.clientX - 200, e.clientY + 12, [{ head: 'Sync · ' + v.text }, v.detail ? { head: v.detail } : null,
+      { label: SYNC.lastOk ? 'Last contact ' + fmtWhen(SYNC.lastOk) : 'Connecting…', disabled: true, run: () => { } },
       SYNC.conflicts ? { label: `Decide ${plural(SYNC.conflicts, 'conflict')}…`, run: () => SYNC.conflictsDialog() } : null,
-      { label: 'Try now', run: () => { SYNC._backoff = 2000; SYNC.kick(); } },
-      { label: 'Devices…', sub: 'Settings → Devices', run: () => App.go('#/settings') }]);
+      { label: 'Try now', run: () => SYNC.retry() },
+      { label: 'Devices…', sub: 'Settings → Devices', run: () => App.go('#/settings') }].filter(Boolean));
   },
 };
 
