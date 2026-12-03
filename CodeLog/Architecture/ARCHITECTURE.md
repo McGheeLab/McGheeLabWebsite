@@ -4535,7 +4535,10 @@ Dashboard → New Story → add sections (text + images/videos) → Save Draft /
 - **No frameworks:** Keeps deployment simple, no build step needed
 - **Hash routing:** Works with GitHub Pages and GoDaddy static hosting
 - **JSON content store:** Enables non-developers to update text/team info without touching JS
-- **Firebase backend:** Decoupled from hosting provider; free tier covers lab-scale usage
+- **Firebase backend:** Decoupled from hosting provider. The free tier covers lab-scale usage only while nothing
+  reads on a timer: the project is pay-as-you-go with no ceiling, and November 2026 cost about $140. The rules that
+  keep it bounded, the measuring script and the inventory of everything that runs on a clock are in
+  [FIREBASE_COST.md](FIREBASE_COST.md) (V4.118).
 - **Compat SDK:** Firebase compat libraries work with vanilla JS script tags, no bundler needed
 - **Client-side image resize:** Students upload one image; Canvas API generates thumb/medium/full as webp — simpler UX than asking for multiple files
 - **Invitation-based registration:** Admin controls who can register; no open signups

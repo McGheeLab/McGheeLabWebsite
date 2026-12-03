@@ -4,6 +4,67 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.118] — 2026-12-03 — Firebase cost: a guide to keeping the bill bounded, a usage script, and the rules in CLAUDE.md
+
+Plan: [CodeLog/ClaudesPlan/V4.118_firebase_cost_guide.md](../ClaudesPlan/V4.118_firebase_cost_guide.md).
+Alex: the lab's Firebase charge was $50; "create a full documentation for this … for how best to use firebase to ensure
+costs dont run. then merge and sync". Documentation and a read-only tool. No site file, rule, index or function
+changed; nothing to deploy.
+
+### What was found (3 Dec, from Cloud Monitoring and the hub's request log)
+- Firestore served 216 million document reads in November, about $129 at list price, with about $11 of function compute.
+  `scientiaHub` was 97% of all function time.
+- Every pull runs `quietSyncs()`, whose jobs fire on a clock whether or not anything changed: `syncUp` (60 s, V3.927)
+  re-reads every block, note, project and library row of the notebook; `syncTicks` (5 min) every block;
+  `mirrorLibrary` (5 min) the lab library. A Scientia tab pulls every 20 to 25 s, idle or hidden. **Not fixed here.**
+- A second cost, fixed by V4.116: a device far behind retried a pull that could not succeed, reading up to 3,000 ops
+  per attempt.
+- With the hub silent for an hour on 2 Dec, the whole project read about 10 documents.
+
+### Added
+- **`CodeLog/Architecture/FIREBASE_COST.md`** — what the project pays for (prices from the Cloud Billing Catalog and
+  free allowances, dated); how Firestore counts a read; the arithmetic (`dollars a month ≈ 1.56 × documents per run ÷
+  seconds between runs`, per connected client); five hard rules, each with the pattern and the counter-example in this
+  code; rules for listeners, heartbeats, triggers, scheduled functions, function settings, security rules and
+  storage; the budget line for plans; a 12-question review checklist; how to measure and attribute; a runbook for a
+  spike; guardrails; an inventory of everything that runs on a clock; the November account; open work in order.
+- **`scripts/firebase_usage.py`** — read-only. `python3 scripts/firebase_usage.py [--days N] [--hourly] [--check]
+  [--prices]`. Reads `firestore.googleapis.com/document/{read,write,delete}_count`,
+  `run.googleapis.com/container/billable_instance_time`, `run.googleapis.com/request_count`,
+  `firestore.googleapis.com/query_stat/per_query/result_counts` and the two storage gauges through the Monitoring API
+  with a `gcloud auth print-access-token` bearer, over `curl`. Prints reads per Pacific day with the cost above the
+  free allowance, the night floor (01:00–05:00 lab time), functions by busy seconds, the `RunQuery` share and stored
+  bytes. Warns above `READS_PER_DAY_WARN` (1,000,000), `NIGHT_FLOOR_WARN` (20,000 an hour) or when one function has
+  over 80% of function time; `--check` then exits 1. Windows end on the hour so buckets are clock hours. gcloud is
+  found in `$GCLOUD`, on PATH, then in `gcloud auth login/google-cloud-sdk/bin/`.
+
+### Changed
+- **`CLAUDE.md`** — a "Firebase Cost Rules (V4.118)" section: the five rules, the budget line every plan carries, the
+  inventory row for a new timer, and the pointer to the guide.
+- **`CodeLog/Architecture/ARCHITECTURE.md`** — the design decision "free tier covers lab-scale usage" now says when
+  that holds and points at the guide.
+
+### Merged
+- This checkout's V4.116 (BME 466 Module 10 and Homework 6, uploaded 1 Dec) was committed and rebased onto origin's
+  V4.116 and V4.117. Conflicts in this file, `PENDING_RELEASE.md` and `sw.js` only; both sides kept, the two V4.116
+  entries both stand, origin's above.
+- **`sw.js`** — `CACHE_VERSION` 1091. The server has 1090 from this checkout's four module uploads; origin had 1087;
+  the merged tree holds V4.116/V4.117's Scientia changes, which neither number shipped.
+- `scripts/scientia_build.py` was run after the rebase, as `git_autopush.py` does when a pull changes `scientia/`.
+  The built files are not in git. **Nothing was uploaded:** `deploy.py status` lists 220 files that differ from this
+  checkout's record of the live site (212 of them `rm/scientia/demos/`), which is for a person to look at.
+
+### Verified
+- `scripts/firebase_usage.py` run against the project (`--days 4`, `--days 10 --hourly`, `--check` → exit 1 with
+  today's warnings, `--prices`); `python3 -m py_compile` clean.
+- Billing facts in the guide checked on 3 Dec against Firebase's pricing and quotas pages and Google's billing pages;
+  three points those pages do not state are marked in §3.
+- `python3 scripts/merge_check.py range origin/main HEAD` — see the commit.
+
+### Not done (the guide's §13, in order)
+- `syncUp` / `syncTicks` on change; `mirrorLibrary` checking before it reads; the web shim not calling the function
+  when idle; stamps before the work; the read-rate alert and the budget; a switch for the background syncs.
+
 ## [V4.117] — 2026-12-02 — Scientia: the sync dot says how sync stands — green only when it knows it is in step, a ring and a progress bar while it syncs (how far), orange when it cannot reach the cloud and will catch up, red for any error; on the website, a paired device, a phone and the lab app on a computer
 
 Gabe, 2 Dec: "Add a progress bar sync for the user to know when the app is syncing instead of just assuming it is freezing or not syncing properly. If the syncing is failiing, the sync dot should be red, which it isn't showing properly. The sync button should be orange, when you cannot sync to cloud, but will go back to normal. It should go red for any error. Green is when it knows it is on par to cloud data."

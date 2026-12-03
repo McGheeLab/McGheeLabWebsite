@@ -92,6 +92,26 @@ Update when:
 - Data flow between components changes
 - New external dependencies are introduced
 
+## Firebase Cost Rules (V4.118)
+
+Firebase bills per operation with no ceiling. In November 2026 one background sync read 216 million documents.
+**Read [CodeLog/Architecture/FIREBASE_COST.md](CodeLog/Architecture/FIREBASE_COST.md) before writing or reviewing
+anything that touches Firestore, Cloud Functions or Storage.** A change that breaks one of these does not merge:
+
+1. **Nothing reads a growing set on a clock.** Run on change (a sequence number, a cursor over a log, an `updatedAt`
+   query) and read only what changed.
+2. **An idle client costs nothing.** An open tab with no news must not make a function do work; stop when hidden.
+3. **Every query has a bound you can state** (`where` + `limit`, a date window). No whole-collection reads in
+   anything that repeats.
+4. **A failure must cost less the next time.** Stamp the throttle before the work, back off, give up, and cap what
+   one request may read and return.
+5. **Filter on fields, not inside a blob.** Do not fetch and parse every record to find a few.
+
+Every plan that adds or changes a read, a listener, a timer, a function or an upload carries the **budget line**
+from §6 of the guide, with numbers: documents per run × runs per day × clients, the cost when idle, and what happens
+on failure. A new timer, scheduled function or background sync also gets a row in the guide's inventory (§11).
+`python3 scripts/firebase_usage.py` shows what the project used; run it the morning after such a change ships.
+
 ## Release Batching (V3.604+)
 
 Small changes are **collected, not individually announced**. The per-change

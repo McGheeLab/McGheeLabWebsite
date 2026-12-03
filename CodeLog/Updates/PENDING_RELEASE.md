@@ -24,7 +24,9 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (221 changes — ready to push)
+## Pending (222 changes — ready to push)
+
+- **The lab's cloud bill (V4.118):** nothing changes in the apps. One background sync in the lab notebook read the same notes every minute and ran up the lab's cloud bill in November; there is now a written guide and a usage check for whoever builds lab tools, so that it is caught the next morning instead of the next month. The sync itself is still to be fixed.
 
 - **The sync dot (V4.117):** it now tells you how sync stands. Green: in step. Teal, with a ring and a bar along the top: syncing, and how far it has come (so a long catch-up never looks frozen). Orange: it can't reach the lab cloud right now and will catch up on its own. Red: something failed, said in one sentence. It works the same on the website, the lab app on a computer and a phone.
 
