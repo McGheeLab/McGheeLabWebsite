@@ -78,6 +78,61 @@ The lab cloud (`functions/scientia-hub*.js`) only; the app, the lab layer and th
 |---|---|---|
 | `node functions/test/scientia-hub.test.js` | 73/73 | 77/77. Four new:<br>- a device far behind (30 records of 0.9 MB) gets all of them over 4 answers, each under the limit;<br>- a record changed ten times comes once, as it ended (a deletion kept);<br>- the device's own last change is not sent back;<br>- `partial` ends the answer at its last op, and a record over the limit still goes, alone |
 | `v116_adapter_t`: `FirestoreHub.pull` against a fake Firestore, with the Dell's backlog replayed (2518 ops of 13 KB across 400 records) | one answer of 32.1 MB (refused) | 4 answers, the largest 5.1 MB; every record at its last version; ends at the head. Also: a few ops (one answer), exactly a page left, 4000 small ops (3000 + 1000), a reset (no reads): 5/5 |
+## [V4.116] — 2026-12-01 — BME 466: Module 10 "The Hold and the Ache" and Homework 6 on the site; Module 9's header no longer says "text stage"
+
+Plan: [CodeLog/ClaudesPlan/V4.116_bme466_module10_hw6_staged.md](../ClaudesPlan/V4.116_bme466_module10_hw6_staged.md).
+Course repo V3.150–V3.152. The instructor: "push homework and learning module to the website" (stage and verify),
+then "FTP t and fix the module 9 header".
+
+### This checkout
+- 13 commits behind origin/main, nothing uncommitted: pulled fast-forward before staging (`sw.js` from origin's 1086).
+
+### Added (uploaded)
+- `modules/bme466/10-the-hold-and-the-ache.html` — fresh learning module, cmp-identical to the course build (846 239
+  bytes, sha256 78ef5a9a…). Four tabs, twelve sections (with the bonus §2.3), eleven simulations, the whiteboard head
+  block, the no-copy guard.
+- `modules/bme466/simulations/`: nine whiteboard pages for module 10 (10.1.1, 10.1.2, 10.2.1, 10.2.2, 10.3.1, 10.3.2,
+  10.3.3, 10.4.1, 10.4.3). §1.3 and §4.2 have no canvas of their own; §2.3 is figures only. None removed; no other
+  module's pages changed.
+- `modules/bme466/hw-06-hold-and-ache.html` — fresh homework, cmp-identical to the course build (250 982 bytes,
+  sha256 674e80e5…), with its practice links into Module 10 shown (they were hidden until the module was staged).
+
+### Changed
+- `modules/manifest.json` — both pages listed under bme466 (91 files).
+- `modules/bme466/simulations/index.json` — the nine module-10 pages.
+- `modules/bme466/09-the-squeeze-and-the-pull.html` — its header still read "text stage: two of fifteen simulations
+  built (§2.4 and §3.3); the others are described on "To be built" cards", though all fifteen have been live since
+  V4.102. The line is gone in the course build (`w9-src/parts/body-top.html`); a diff against the live file showed that
+  line and nothing else. Re-staged (629 788 bytes, sha256 87ad97e0…); its fifteen simulation pages are unchanged.
+- `sw.js` — CACHE_VERSION 1086 → 1090 (four deploy runs: Module 10, Homework 6, Module 10 again after its own stale
+  "text stage" header line was taken out, Module 9).
+
+### Verified (from this tree, over file://; http.server is refused here)
+- Module 10's checks in the course repo on the staged build: harness_w10 620, harness_tab34 855, harness_benches 1604,
+  harness_bonus 690, engine parity (81 functions), equations, syntax, call sites (39, none pending); qa_w10 90/90;
+  qa_bench 1166/1166.
+- Homework 6: keygen self-test PASS; parity 21 804 checks, 0 mismatches, on the built page; grader self-check PASS;
+  qa_hw6 66/66 with the links shown.
+- `qa_deployed_sims.mjs` on module 10: 9 pages, 0 failures, 0 weak; screenshots of 10.1.1, 10.1.2, 10.3.1 and 10.4.1
+  read after 6 s (one section each, canvases drawn, numbers sane). Both staged pages load with 0 page errors and 0
+  console errors; the module's header screenshot read.
+
+- Module 9 after its header fix: harness_w9 375, engine parity, equations, syntax, call sites (23, none pending);
+  qa_w9 694/694.
+
+### Uploaded
+- `python3 scripts/deploy.py ftp --only modules/ --only sw.js --yes` after `status` listed exactly the 15 expected files:
+  the three pages, the nine module-10 simulation pages, `simulations/index.json`, `modules/manifest.json`, `sw.js`; plus
+  `rm/build.json`, which the script adds last. "Uploaded 16, failed 0 … All staged files are live."
+- Checked independently: the live sha256 of the three pages, `index.json` and `sw.js` equal the local files'; live
+  `sw.js` reads 1090. Headless against mcgheelab.com: `qa_deployed_sims.mjs` on module 10, 9 pages, 0 failures, 0 weak;
+  the three pages load with no page errors and no failed same-site requests; Module 9's and Module 10's headers read
+  without a stage line (screenshots read); Homework 6's four "open it inside the module" links (#we-share, #we-clock,
+  #we-washout, #we-tendon) are shown and each lands on its worked example.
+- Nothing to delete on the server.
+- Still the instructor's: **+ Add Module** at `#/classes/bme466` for Module 10 and Homework 6. Homework 6's assignment
+  row (`schedules/bme466/assignments/<slug>`) is a website-session job.
+
 
 ## [V4.115] — 2026-11-24 — Scientia: the lab app on a computer keeps its own settings, apart from Scientia In Situ (the private app), which had sealed its notebook folder and left Open on my computer with nothing to sync; a sealed folder is now named, with one click to a fresh folder the lab cloud fills
 

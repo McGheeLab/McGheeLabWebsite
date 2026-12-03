@@ -1201,6 +1201,96 @@
    "tab": 5,
    "section": 1,
    "title": "Next module's headline"
+  },
+  {
+   "ref": "10.1.1",
+   "file": "10.1.1.html",
+   "module": 10,
+   "moduleFile": "10-the-hold-and-the-ache.html",
+   "moduleTitle": "The Hold and the Ache — One Arm, One Week",
+   "tab": 1,
+   "section": 1,
+   "title": "One muscle, then three"
+  },
+  {
+   "ref": "10.1.2",
+   "file": "10.1.2.html",
+   "module": 10,
+   "moduleFile": "10-the-hold-and-the-ache.html",
+   "moduleTitle": "The Hold and the Ache — One Arm, One Week",
+   "tab": 1,
+   "section": 2,
+   "title": "One stress for all"
+  },
+  {
+   "ref": "10.2.1",
+   "file": "10.2.1.html",
+   "module": 10,
+   "moduleFile": "10-the-hold-and-the-ache.html",
+   "moduleTitle": "The Hold and the Ache — One Arm, One Week",
+   "tab": 2,
+   "section": 1,
+   "title": "Holding still is not resting"
+  },
+  {
+   "ref": "10.2.2",
+   "file": "10.2.2.html",
+   "module": 10,
+   "moduleFile": "10-the-hold-and-the-ache.html",
+   "moduleTitle": "The Hold and the Ache — One Arm, One Week",
+   "tab": 2,
+   "section": 2,
+   "title": "The squeeze and the clock"
+  },
+  {
+   "ref": "10.3.1",
+   "file": "10.3.1.html",
+   "module": 10,
+   "moduleFile": "10-the-hold-and-the-ache.html",
+   "moduleTitle": "The Hold and the Ache — One Arm, One Week",
+   "tab": 3,
+   "section": 1,
+   "title": "Stretch: before or after"
+  },
+  {
+   "ref": "10.3.2",
+   "file": "10.3.2.html",
+   "module": 10,
+   "moduleFile": "10-the-hold-and-the-ache.html",
+   "moduleTitle": "The Hold and the Ache — One Arm, One Week",
+   "tab": 3,
+   "section": 2,
+   "title": "Three clocks"
+  },
+  {
+   "ref": "10.3.3",
+   "file": "10.3.3.html",
+   "module": 10,
+   "moduleFile": "10-the-hold-and-the-ache.html",
+   "moduleTitle": "The Hold and the Ache — One Arm, One Week",
+   "tab": 3,
+   "section": 3,
+   "title": "The lowering and the ache"
+  },
+  {
+   "ref": "10.4.1",
+   "file": "10.4.1.html",
+   "module": 10,
+   "moduleFile": "10-the-hold-and-the-ache.html",
+   "moduleTitle": "The Hold and the Ache — One Arm, One Week",
+   "tab": 4,
+   "section": 1,
+   "title": "The week on one table"
+  },
+  {
+   "ref": "10.4.3",
+   "file": "10.4.3.html",
+   "module": 10,
+   "moduleFile": "10-the-hold-and-the-ache.html",
+   "moduleTitle": "The Hold and the Ache — One Arm, One Week",
+   "tab": 4,
+   "section": 3,
+   "title": "Looking back"
   }
  ]
 }

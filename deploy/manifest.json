@@ -530,9 +530,15 @@
    "via": "verify"
   },
   "modules/bme466/09-the-squeeze-and-the-pull.html": {
-   "deployedAt": "2026-11-23T15:37:35-07:00",
-   "sha256": "c93ee2c61d75c3b55350efdfcc591fb2a8350247a22758bb4bb40b2bbfaa9e0e",
-   "size": 629912,
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "87ad97e07f1a57851d4910f4369660dea04d9c548f6a6b4626adad8b940f23cc",
+   "size": 629788,
+   "via": "verify"
+  },
+  "modules/bme466/10-the-hold-and-the-ache.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "78ef5a9a53502fa5aac167c3c17adb15f03fc6814bd51147da427b1a1e7db433",
+   "size": 846239,
    "via": "verify"
   },
   "modules/bme466/HW1-student-key.html": {
@@ -617,6 +623,12 @@
    "deployedAt": "2026-11-23T15:41:38-07:00",
    "sha256": "2ef1f9111aec04356d837289db7e4c03e93537e1a7cf344c7c9c3e409dcd14e6",
    "size": 247204,
+   "via": "verify"
+  },
+  "modules/bme466/hw-06-hold-and-ache.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "674e80e516ecba8262bd7189983ae0ed75bcf8bc3e896de6c5110be99196ce84",
+   "size": 250982,
    "via": "verify"
   },
   "modules/bme466/hw1-diffusion.html": {
@@ -1651,6 +1663,60 @@
    "size": 188041,
    "via": "verify"
   },
+  "modules/bme466/simulations/10.1.1.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "0e04e446c144b61c93459443300250bcb482f677bd16cacec20bc262c33d2cae",
+   "size": 1420,
+   "via": "verify"
+  },
+  "modules/bme466/simulations/10.1.2.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "2c7ba991de9587a52e3a5b11e0114adeb3faed85f9c15582b0e14f588f610bbe",
+   "size": 1408,
+   "via": "verify"
+  },
+  "modules/bme466/simulations/10.2.1.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "eeb119bea4f285658d758269c7b020d0a27c0fc25678551caf9f18cadf32575b",
+   "size": 1437,
+   "via": "verify"
+  },
+  "modules/bme466/simulations/10.2.2.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "684944a76b360e8da592b60379e0684720590898e064bc342a1637acbc3768f9",
+   "size": 1428,
+   "via": "verify"
+  },
+  "modules/bme466/simulations/10.3.1.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "15843969a6ed3bffcbe4e2d792cb841a831882411fd4f883263266340de225b2",
+   "size": 1425,
+   "via": "verify"
+  },
+  "modules/bme466/simulations/10.3.2.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "85a94f6f9c30102827d8283fe3436a8867806016205488ab9a39be9e925aafe1",
+   "size": 1389,
+   "via": "verify"
+  },
+  "modules/bme466/simulations/10.3.3.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "06ff50604bd4bf9ea2f9bfac132b181bf7497f9a6eb38452e68e844224c5ce6e",
+   "size": 1428,
+   "via": "verify"
+  },
+  "modules/bme466/simulations/10.4.1.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "80109463e544f7c90675e6f23d319c59c6de9e1a64bf1ef86649b125a5d98bcd",
+   "size": 1415,
+   "via": "verify"
+  },
+  "modules/bme466/simulations/10.4.3.html": {
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "39f7ee6eab9cb045b9606bb5073b01fe257f6539bb2624fbddeb52625b43d194",
+   "size": 1388,
+   "via": "verify"
+  },
   "modules/bme466/simulations/3.0.1.html": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
    "sha256": "b24bdb87930c2dc87de75ec5c118366573af305a5ba1654f00d3152fcd26137a",
@@ -2372,9 +2438,9 @@
    "via": "verify"
   },
   "modules/bme466/simulations/index.json": {
-   "deployedAt": "2026-11-23T15:37:35-07:00",
-   "sha256": "553a9ad80617a40a7e2e2e272fe0c6807612a88d669f37f9dd670a1c73557ba9",
-   "size": 30570,
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "1f5f92d72b7aa1eed71b3667a5ae2e4f609392c0b42b15fe8de47e17c34383e9",
+   "size": 32845,
    "via": "verify"
   },
   "modules/bme466/w01-instructor-notes.html": {
@@ -2558,9 +2624,9 @@
    "via": "baseline"
   },
   "modules/manifest.json": {
-   "deployedAt": "2026-11-23T15:41:38-07:00",
-   "sha256": "fd7febce7a0ce4f03477b36d39db0d0fd478531a44af427b44413e98be0fdc9d",
-   "size": 15174,
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "df60a47cdc5d4acd4ae064e3d2941ed398fd4a9a725225b4711a157e49f17fb0",
+   "size": 15482,
    "via": "verify"
   },
   "modules/optics/01-light-and-matter.html": {
@@ -2888,9 +2954,9 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-11-23T15:41:38-07:00",
-   "sha256": "aa475e8fa34d3b816a90186aefc2f796d7bb6d7024653895f3bbc6e24eeab2a8",
-   "size": 83,
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "872e70e816ddb2d9bd327980bc2554238e04c8446bef599a11ced6208486f585",
+   "size": 84,
    "via": "verify"
   },
   "rm/css/activity-overview.css": {
@@ -6578,8 +6644,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-11-23T15:41:38-07:00",
-   "sha256": "c0349092341fea3d0bf49090fdfd78dde37d03de0886e1fb8880e9f4120b7371",
+   "deployedAt": "2026-12-01T15:47:12-07:00",
+   "sha256": "b7e6496a52f96783b92391e09d5bbca0ad347e5bb212b067f39af9e22d9b5014",
    "size": 10270,
    "via": "verify"
   },

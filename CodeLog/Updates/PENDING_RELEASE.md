@@ -24,11 +24,17 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (218 changes — ready to push)
+## Pending (221 changes — ready to push)
 
 - **The sync dot (V4.117):** it now tells you how sync stands. Green: in step. Teal, with a ring and a bar along the top: syncing, and how far it has come (so a long catch-up never looks frozen). Orange: it can't reach the lab cloud right now and will catch up on its own. Red: something failed, said in one sentence. It works the same on the website, the lab app on a computer and a phone.
 
 - **Notebook sync (V4.116):** fixed — a device that had been away (a computer, an iPad) could stop receiving notes from your other devices for good, because the lab cloud's answer had grown too big to send. It now comes in parts, and the device catches up on its own.
+
+- **BME 466 Module 9 (V4.116):** its header no longer says the module is unfinished; nothing else on the page changed.
+
+- **BME 466 Module 10, "The Hold and the Ache" (V4.116):** the last learning module is ready for the class page: which muscles hold a weight when several cross one joint, why holding still tires you, what a stretch does, and why a workout hurts two days later, with eleven simulations to try.
+
+- **BME 466 Homework 6, "Hold and Ache" (V4.116):** the last homework is ready for the class page, with every student's own numbers, four practice problems that open the matching worked example in Module 10, and a challenge on snapping a tendon.
 
 - **Open on my computer (V4.115):** fixed — on a computer that also has Scientia In Situ (the private app), the lab app opened with no notebook, because the two shared their settings and the private app had locked the lab notebook's folder. The lab app now keeps its own settings and its own folder, which the lab cloud fills.
 

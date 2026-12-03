@@ -49,6 +49,10 @@
           "title": "The Squeeze and the Pull \u2014 Muscle, Twice (Module 9, BME 466/566)"
         },
         {
+          "name": "10-the-hold-and-the-ache.html",
+          "title": "The Hold and the Ache \u2014 One Arm, One Week (Module 10, BME 466/566)"
+        },
+        {
           "name": "HW1-student-key.html",
           "title": "HW1 \u2014 Worked solutions"
         },
@@ -103,6 +107,10 @@
         {
           "name": "hw-05-squeeze-and-pull.html",
           "title": "Squeeze and Pull \u2014 Your Dataset (HW-05, BME 466/566)"
+        },
+        {
+          "name": "hw-06-hold-and-ache.html",
+          "title": "Hold and Ache \u2014 Your Dataset (HW-06, BME 466/566)"
         },
         {
           "name": "hw1-diffusion.html",
@@ -417,5 +425,5 @@
       ]
     }
   },
-  "generated": "2026-11-23T15:41:17"
+  "generated": "2026-12-01T15:46:45"
 }
