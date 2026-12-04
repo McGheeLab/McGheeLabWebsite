@@ -64,6 +64,12 @@ const S = {
   mode: 'full', frameMode: null, weeks: [], week: null, today: null, menuOpen: false, menuOpts: null   /* V3.983 */
 };
 
+/* V4.143 — while Scientia or the simple notebook is open, a new deploy never reloads the page by itself
+   (rm/js/build-check.js): the app keeps its own state (the note, its panes, a recording in the frame, which
+   this page cannot see), so the "RM was updated" bar asks instead. Alex: "there is a frequent update on the
+   page that kicks me off of what im currently doing or writing." */
+window.RM_HOLD_RELOAD = function () { return !!S.active; };
+
 /* ─── helpers ─── */
 function $(id) { return document.getElementById(id); }
 function esc(s) { return (s ?? '').toString().replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c])); }

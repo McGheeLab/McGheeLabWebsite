@@ -17,6 +17,10 @@
  * Never while a microphone/camera stream or a MediaRecorder is live (lecture
  * recordings, voice calls), never while a field has focus, never when the
  * page sets window.RM_HOLD_RELOAD (true or a function returning true).
+ * V4.143: a field has focus inside a same-origin frame too (Scientia runs in
+ * one in the notebook page, and the page reloaded while Alex wrote in it);
+ * a focused frame of another origin counts as busy. "Later" keeps the bar
+ * away until a newer build.
  *
  * Off on localhost / *.local (the dev server serves files as you edit them)
  * and inside the mobile app (its rm/ is bundled at build time). Only the
@@ -38,6 +42,7 @@
   var newer = null;         // a newer stamp, once seen
   var lastCheck = 0;
   var bar = null;
+  var later = null;         // V4.143: the build the person said Later to
 
   /* ── what counts as busy ── */
   var recorders = [], streams = [];
@@ -67,14 +72,23 @@
   }
   function editing() {
     var a = document.activeElement;
-    if (!a || a === document.body || a === document.documentElement) return false;
+    /* V4.143: the page's focus may be a frame; look at what has focus inside it */
+    for (var depth = 0; a && (a.tagName === 'IFRAME' || a.tagName === 'FRAME') && depth < 8; depth++) {
+      var d = null;
+      try { d = a.contentDocument; } catch (e) { /* another origin */ }
+      if (!d) return true;   // a frame we cannot look into: someone may be at work in it
+      a = d.activeElement;
+    }
+    if (!a || a.tagName === 'BODY' || a.tagName === 'HTML') return false;
     var tag = a.tagName;
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || a.isContentEditable;
   }
-  function held() {
+  function pageHolds() {
     var h = window.RM_HOLD_RELOAD;
-    try { if (typeof h === 'function' ? h() : h) return true; } catch (e) { return true; }
-    return recording() || editing();
+    try { return !!(typeof h === 'function' ? h() : h); } catch (e) { return true; }
+  }
+  function held() {
+    return pageHolds() || recording() || editing();
   }
 
   /* ── the stamp ── */
@@ -104,7 +118,7 @@
       '<span>RM was updated. Reload to use the new version.</span>' +
       '<button type="button" data-act="reload" style="font:inherit;font-weight:600;padding:5px 12px;border-radius:7px;' +
       'border:0;background:#f8fafc;color:#1e293b;cursor:pointer">Reload</button>' +
-      '<button type="button" data-act="later" aria-label="Later" title="Later — it reloads by itself when you come back to this tab" ' +
+      '<button type="button" data-act="later" aria-label="Later" title="' + (pageHolds() ? 'Later' : 'Later — it reloads by itself when you come back to this tab') + '" ' +
       'style="display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;padding:0;border:0;' +
       'border-radius:6px;background:transparent;color:#cbd5e1;cursor:pointer">' +
       ((window.ICON && ICON.svg) ? ICON.svg('x-mark') : 'Later') + '</button>';
@@ -112,7 +126,7 @@
       var b = e.target.closest && e.target.closest('button');
       if (!b) return;
       if (b.dataset.act === 'reload') reload();
-      else { bar.remove(); bar = null; }
+      else { later = newer; bar.remove(); bar = null; }
     });
     document.body.appendChild(bar);
   }
@@ -121,7 +135,7 @@
   function act(returning) {
     if (!newer) return;
     if (!held() && (document.visibilityState === 'hidden' || returning)) { reload(); return; }
-    if (document.visibilityState !== 'hidden') showBar();
+    if (document.visibilityState !== 'hidden' && later !== newer) showBar();
   }
 
   function check(returning) {

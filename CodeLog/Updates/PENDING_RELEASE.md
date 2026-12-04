@@ -24,7 +24,9 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (6 changes — ready to push)
+## Pending (8 changes — ready to push)
+- **Scientia no longer reloads while you work (V4.143).** After the site is updated, Scientia used to reload by itself when you came back to it, and you lost your place or what you were writing. Now a small bar says RM was updated, and you reload when you are ready.
+- **Softer highlights on papers in Scientia (V4.143).** Highlights on a paper's pages are now light pastel, and the words under them stay black and easy to read.
 - **Chat badges match what you've read (V4.142).** Fixed: a conversation you were reading could keep showing "1" or "@1" until you opened it again. Messages that arrive while chat is in the background, on the conversation list or on the Files tab now stay unread until you actually look. Reading a conversation also clears its pop-up notifications on that device.
 - **Back to your note (V4.140).** When you open a manuscript as a page from a note, the top of the page now has a button with that note's name that takes you back to it.
 - **Manuscript files stay with the manuscript (V4.139).** A manuscript's compiled PDFs open only for its authors, its mentors and admins. Its figures open for lab members and for the manuscript's own co-authors.

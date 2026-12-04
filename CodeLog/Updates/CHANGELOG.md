@@ -4,6 +4,39 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.143] — 2026-12-04 — Scientia stops reloading under you after a deploy; highlights on a paper are pastel
+
+Plan: [CodeLog/ClaudesPlan/V4.143_scientia_no_reload_pastel_highlights.md](../ClaudesPlan/V4.143_scientia_no_reload_pastel_highlights.md).
+Alex: "there is a frequent update on the page that kicks me off of what im currently doing or writing"; "the
+highlight colors in the papers in the scientia are too opaque … I need to be able to read the text through the
+highlight."
+
+### Bug Fixes
+- `rm/js/build-check.js` — after a deploy, the notebook page reloaded while you wrote in Scientia, the next time the
+  tab came back or the window got focus. Scientia runs in a same-origin frame, and `editing()` looked only at the top
+  page, where the focused element is the frame. `editing()` now follows focus into same-origin frames, and a focused
+  frame of another origin counts as busy. "Later" on the "RM was updated" bar keeps it away until a newer build.
+- `rm/js/notebook-scientia.js` — `window.RM_HOLD_RELOAD` holds while Scientia or the simple notebook is open
+  (`S.active`): the page never reloads by itself there; the bar asks. A recording in the frame is invisible to the top
+  page's recorder watch, and a reload loses the note's panes and any open dialog.
+
+### Changed
+- `rm/scientia/lab-mode.js` §8 — highlights on a paper's pages are pastel and the words under them stay black.
+  `.q-marks` and `.rd-marks` (the highlight layers, each with a `z-index`, so each highlight's `multiply` blended with
+  an empty group) now multiply with the page. `.q-hl` 50% → 24%, `.rd-hl` 45% → 24% (hover 65% → 38%), `.rm-hl`
+  32% → 22%. Gabe's `src/` is unchanged.
+- `rm/css/notebook-scientia.css` — RM's paper reader opened over Scientia: `.ann-rect` at `opacity: .45` (about 27%
+  in place of 60%), the focused one `.8`.
+- `sw.js` 1114.
+
+### Tests
+- A headless browser with build-check.js served by `page.route` on a made-up host: typing in a textarea or a
+  contenteditable inside a same-origin frame, then a new build and the window's `focus`. Before: reloaded (both).
+  After: kept, the bar shown. A page with nothing focused still reloads; "Later" holds for the same build and not for
+  a newer one.
+- The built web Scientia loaded from disk: the lab layer's rules win (`.q-marks` / `.rd-marks` multiply, `.q-hl`
+  0.24, `.rm-hl` 0.22).
+
 ## [V4.142] — 2026-12-04 — Chat: a message counts as read when you have seen it, and its notification goes away
 
 Plan: [CodeLog/ClaudesPlan/V4.142_chat_read_state.md](../ClaudesPlan/V4.142_chat_read_state.md).

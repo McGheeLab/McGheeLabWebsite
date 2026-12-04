@@ -778,7 +778,16 @@
       '.rmp-hl{margin-top:6px;display:flex;flex-direction:column;gap:3px}.rmp-row{display:flex;gap:6px;align-items:baseline;cursor:pointer;font-size:12px;line-height:1.35}' +
       '.rmp-row i{flex:none;width:8px;height:12px;border-radius:2px;display:inline-block;transform:translateY(2px)}.rmp-row:hover>span:first-of-type{text-decoration:underline}' +
       '.ib.lab-mw{font-size:12px;opacity:.5}.ib.lab-mw:hover{opacity:.9}.ib.lab-mw.on{opacity:1;color:var(--ok,#1b7a43);font-weight:700}' +
-      '.lab-inv-line{gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center}';
+      '.lab-inv-line{gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center}' +
+      /* V4.143: highlights on a paper's pages are pastel and the text stays black under them (Alex: "they need to be
+         very pastel and light. I need to be able to read the text through the highlight"). Each highlight multiplies,
+         but its layer (z-index) is a group of its own, so it blended with nothing and lay over the words as a 45-50%
+         wash; the layer itself now multiplies with the page. Your highlights in a PDF (.q-hl), the older reader's
+         (.rd-hl), and a lab paper's highlights from RM (.rm-hl, in .q-marks). */
+      '.q-marks,.rd-marks{mix-blend-mode:multiply}' +
+      '.q-hl{background:color-mix(in srgb,var(--hc,#F6D55C) 24%,transparent)}' +
+      '.rd-hl{background:color-mix(in srgb,var(--hc) 24%,transparent)}.rd-hl:hover{background:color-mix(in srgb,var(--hc) 38%,transparent)}' +
+      '.rm-hl{background:color-mix(in srgb,var(--hc,#facc15) 22%,transparent)}';
     document.head.appendChild(h('style', { id: 'lab-mode-css' }, css));
   } catch (e) { warn('css', e); }
   /* ---- 9. Protocols, Something I did, collections (V3.878, Phase 2 part 2) ----

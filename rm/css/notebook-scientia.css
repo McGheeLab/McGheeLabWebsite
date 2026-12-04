@@ -15,6 +15,11 @@
 .nbc-sis-frame{ flex: 1; width: 100%; height: 100%; border: 0; display: block; background: #f4f1ea; }
 body.nbc-full .nbc-root.nbc-sis-on .nbc-sis{ border-radius: 0; }
 
+/* V4.143 — RM's paper reader opened from Scientia: its highlights pastel like the app's (rm/scientia/lab-mode.js §8),
+   so the text reads through them. annotation-overlay.js paints each at 60%; this takes it to about 27%. */
+body.nbc-maxpage .cpr-reader .ann-rect{ opacity: .45; }
+body.nbc-maxpage .cpr-reader .ann-rect.ann-rect-focused{ opacity: .8; }
+
 /* the Scientia group in the tab row */
 .nbc-sis-group .nbc-gname i{ background: #1D1D1B; }
 .nbc-sis-more .nbc-tab-title{ font-style: italic; }
