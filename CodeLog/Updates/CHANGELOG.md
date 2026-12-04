@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.140] — 2026-12-04 — From a manuscript page, back to the note you were on
+
+Plan: [CodeLog/ClaudesPlan/V4.140_manuscript_back_to_note.md](../ClaudesPlan/V4.140_manuscript_back_to_note.md).
+
+### Changed
+- A manuscript page opened from a note starts its head with **‹ the note's title**. It goes back to that note, at the
+  card the page was opened from. Opened from the Portfolio, it still reads **‹ Portfolio**.
+
+### Tests
+- `v4133-manuscript`: three checks added, 78 pass.
+
 ## [V4.139] — 2026-12-04 — Who opens a manuscript's files; the rules for "Show in the paper" (phase 7, part 4)
 
 Plan: [CodeLog/ClaudesPlan/V4.139_manuscript_files_and_links_rules.md](../ClaudesPlan/V4.139_manuscript_files_and_links_rules.md).

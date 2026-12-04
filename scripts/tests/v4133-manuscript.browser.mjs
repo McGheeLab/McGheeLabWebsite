@@ -60,6 +60,7 @@ export default async function run(page) {
       chip: Array.from(document.querySelectorAll('.ms-main .pe-cite-chip')).map((e) => e.textContent).join('|'),
       save: ((document.querySelector('.ms-save') || {}).textContent || '').trim(),
       tab: ((document.querySelector('#tabs .tab.on') || {}).dataset || {}).k || '',
+      crumb: ((document.querySelector('.ms-crumb > :first-child') || {}).textContent || '').trim(),   // V4.140
     }));
     await shot(page, 'b-page');
     /* the comments pane, open and closed again */
@@ -190,6 +191,15 @@ export default async function run(page) {
     await until(page, () => !!document.querySelector('.ms-links .ms-link'), null, 5000);
     out.g.links = await page.evaluate(() => (document.querySelector('.ms-links') || {}).innerText || '');
     await page.locator('.ms-head button.ms-lbtn').click();
+    /* V4.140: the page opened from the card offers the way back to its note, and goes back to the card */
+    out.g.back = await page.evaluate(() => { const b = document.querySelector('.ms-crumb .ms-back'); return b ? { text: b.textContent, title: b.title } : null; });
+    await shot(page, 'g-back');
+    if (out.g.back) {
+      await page.locator('.ms-crumb .ms-back').click();
+      await until(page, () => App.route.name === 'doc', null, 10000);
+      await page.waitForTimeout(500);
+      out.g.backTo = await page.evaluate(() => ({ hash: location.hash, sel: ((document.querySelector('.box.sel') || {}).dataset || {}).id || '' }));
+    }
     /* a section card made by V4.133 draws as a manuscript card with its section (then the paper's latest version) */
     await main(page, () => App.go('#/doc/d3'));
     await until(page, () => App.route.name === 'doc' && App.route.args[0] === 'd3', null, 10000);

@@ -242,6 +242,7 @@ if (R) {
   truthy('the citation is a chip with the lab library\'s label', R.b && /Smith/.test(R.b.chip || ''), R.b && R.b.chip);
   eq('it says Saved', R.b && R.b.save, 'Saved');
   eq('Portfolio is the lit tab', R.b && R.b.tab, 'portfolio');
+  eq('…and, opened from the Portfolio, the way back is the Portfolio (V4.140)', R.b && R.b.crumb, '‹ Portfolio');
 
   truthy('Comments opens the paper\'s comments pane beside the page, and closes it', R.bPane && R.bPane.pane && R.bPane.title === 'Comments' && R.bPane.closed, JSON.stringify(R.bPane));
 
@@ -278,6 +279,8 @@ if (R) {
   truthy('…and the manuscript card\'s row counts it', R.g && R.g.note && /On this note · 1 note$/.test(R.g.note.row) && !R.g.note.overlay, JSON.stringify(R.g && R.g.note));
   eq('the same note again is refused', R.g && R.g.again, 'refused');
   eq('Open goes to the open section', R.g && R.g.opened, '#/manuscript/p1/sec-res');
+  truthy('(V4.140) opened from the card, the page offers the way back to the note it was on', R.g && R.g.back && R.g.back.text === '‹ Manuscript planning' && /at the card you opened this from/.test(R.g.back.title), JSON.stringify(R.g && R.g.back));
+  truthy('…which goes back to that note, at the manuscript card', R.g && R.g.backTo && R.g.backTo.hash === '#/doc/d2' && R.g.backTo.sel === R.g.id, JSON.stringify(R.g && R.g.backTo));
   truthy('a section card made by V4.133 draws as a manuscript card: its paper, and the sections of its latest version', R.g && R.g.old && R.g.old.paper === 'Gel stiffness over time' && JSON.stringify(R.g.old.secs) === JSON.stringify(['Introduction', 'Results']), JSON.stringify(R.g && R.g.old));
   truthy('Links on the page names the note connected to the paragraph', R.g && /Paragraph 2/.test(R.g.links || '') && /On Manuscript planning/.test(R.g.links || '') && /supports/.test(R.g.links || '') && /Rheology run 3/.test(R.g.links || ''), R.g && R.g.links);
 

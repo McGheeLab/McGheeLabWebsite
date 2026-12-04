@@ -25,6 +25,8 @@
                                                              when the paper is open here already (else null)
        paragraphs(paperId, sectionId) → Promise              V4.138: the same, opening the paper (the manuscript card)
      }
+   page(…, opts.back) (V4.140): a function → { label, title, go(e) } | null, read whenever the page's head is drawn: the
+   note the page was opened from, which the head offers as its way back (else the Portfolio).
 
    What the host gives the core here, in place of the RM page's: the frame's own Firebase (cloud-sync.js signs in),
    Scientia's toasts, a "press again" confirm instead of the browser's dialog, citations from the lab library (the
@@ -35,7 +37,7 @@
 (function () {
   'use strict';
   if (window.SIS_MS) return;
-  var V = 'V4.138';
+  var V = 'V4.140';
   var CORE_JS = ['/rm/js/icons.js', '/rm/js/paper-layout-rules.js', '/rm/js/paper-schemas.js', '/rm/js/paper-review-core.js',
     '/rm/js/paper-core-tokens.js', '/rm/js/paper-tree-build.js', '/rm/js/paper-core-session.js', '/rm/js/paper-core-render.js',
     '/rm/js/paper-core-bind.js', '/rm/js/paper-core-mount.js', '/rm/js/paper-core-comments.js', '/rm/js/paper-core-pickers.js',
@@ -349,7 +351,11 @@
     X.head = function () {
       var c = cur(), all = sectionsOf(S);
       title.textContent = ytext(st.titleY) || S.meta.title || 'Untitled manuscript';
-      crumbs.replaceChildren(opts.beside ? h('span', 'Manuscript') : h('a', { href: '#/portfolio', title: 'Back to the Portfolio' }, '‹ Portfolio'), h('span.ms-sep', '›'),
+      /* V4.140 — opened from a note: back to that note (and the card the page was opened from); else the Portfolio */
+      var back = !opts.beside && opts.back ? opts.back() : null;
+      crumbs.replaceChildren(opts.beside ? h('span', 'Manuscript')
+        : back ? h('button.btn.xs.ms-back', { type: 'button', title: back.title || 'Back to the note you were on', on: { click: function (e) { back.go(e); } } }, '‹ ' + back.label)
+        : h('a', { href: '#/portfolio', title: 'Back to the Portfolio' }, '‹ Portfolio'), h('span.ms-sep', '›'),
         h('select.ms-secsel', { 'aria-label': 'Section', on: { change: function (e) { go(e.target.value); } } }, all.map(function (s) { return h('option', { value: s.id, selected: s.id === X.sectionId }, s.label); })));
       stat.textContent = c ? (c.status === 'complete' ? 'complete' : c.status === 'needs_revision' ? 'needs revision' : 'draft') + ' · ' + c.words + ' words' : 'not in the manuscript';
       rail.replaceChildren.apply(rail, all.map(function (s) {

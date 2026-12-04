@@ -2849,7 +2849,7 @@
      use, on the website only; the installed app links to the lab site. Feature `manuscript` (Settings → Features).
      Not in the simple notebook. */
   try { if (!LAB.simple) (function () {
-    var DESK = !!window.SIS_DESKTOP, MS_V = '4.138';
+    var DESK = !!window.SIS_DESKTOP, MS_V = '4.140';
     var MSF = { v: {}, at: {}, ttl: 60 * 1000, last: null, page: null, p: null };
     LAB.manuscripts = MSF;
     function msOn() { try { return !FEAT || !FEAT.on || FEAT.on('manuscript'); } catch (e) { return true; } }
@@ -2903,7 +2903,7 @@
         App.setTitle('Manuscript', [h('span', 'opening…')]);
         loadMs().then(function (MS) {
           if (MSF.tok !== tok || App.route.name !== 'manuscript' || App.route.args[0] !== paperId) return;   // drawn again, or left, meanwhile
-          MSF.page = MS.page(el, paperId, sectionId, { onSection: function (id) {
+          MSF.page = MS.page(el, paperId, sectionId, { back: backTo, onSection: function (id) {
             if (id === sectionId) return;   // the first section, when the link named none: the address says which
             try { history.replaceState(null, '', route(paperId, id)); App.route = App.parse(); } catch (e) {}
           } });
@@ -2913,6 +2913,27 @@
       update: function () {}   // the same section: the page keeps itself up to date (a redraw would drop the caret)
     };
     TABOF.manuscript = 'portfolio';
+    /* V4.140 (Alex: "if i open as a page i need a way to go back to the note i was just on") — the note the page was
+       opened from, and the card on it if a card opened it. Recorded as the address changes, in the capture phase so
+       that it is known before the app draws the page; moving between sections keeps it; arriving from anywhere but
+       a note (the Portfolio, a link) clears it, and the page's head then offers the Portfolio as before. */
+    MSF.from = null; MSF.fromCard = null;
+    function routeOf(url) { var i = String(url || '').indexOf('#'), p = (i >= 0 ? String(url).slice(i) : '#/home').slice(2).split('/'); return { name: p[0] || 'home', args: p.slice(1).map(function (x) { try { return decodeURIComponent(x); } catch (e) { return x; } }) }; }
+    addEventListener('hashchange', function (e) {
+      var to = routeOf(e.newURL), was = routeOf(e.oldURL), card = MSF.fromCard; MSF.fromCard = null;
+      if (to.name !== 'manuscript') return;
+      if (was.name === 'doc' && was.args[0]) MSF.from = { docId: was.args[0], cardId: card && card.docId === was.args[0] ? card.id : null };
+      else if (was.name !== 'manuscript') MSF.from = null;
+    }, true);
+    function backTo() {
+      var f = MSF.from, d = f && M.doc(f.docId); if (!d || d.deleted) return null;
+      var c = f.cardId && M.block(f.cardId), onIt = c && c.status === 'live' && c.docId === d.id;
+      return { label: snippet(d.title || 'Untitled', 40), title: 'Back to “' + (d.title || 'Untitled') + '”' + (onIt ? ', at the card you opened this from' : ''),
+        go: function (e) { if (onIt) App.jump(c.id, e); else App.jump(d.id, e, true); } };
+    }
+    LAB.manuscriptBack = backTo;
+    /** Open a manuscript as a page from a card on a note: the page then offers the way back to that card. */
+    function openPage(b, paperId, sectionId) { if (b && b.id) MSF.fromCard = { id: b.id, docId: b.docId }; App.go(route(paperId, sectionId)); }
     addEventListener('hashchange', function () {
       var r = App.parse();
       if (r.name !== 'manuscript') release();
@@ -3020,7 +3041,7 @@
                 h('span.lab-ms-car', isOpen ? '▾' : '▸'), h('span.lab-ms-sl', s.label))
                 : h('span.lab-ms-sb', h('span.lab-ms-sl', s.label)),
               h('span.lab-ms-sm', stLabel(s.status) + ' · ' + plural(s.words, 'word')),
-              live ? h('button.btn.xs.ghost.lab-ms-pg', { type: 'button', title: 'This section as a page', on: { click: function (e) { e.stopPropagation(); App.go(route(m.paperId, s.id)); } } }, 'Page') : null));
+              live ? h('button.btn.xs.ghost.lab-ms-pg', { type: 'button', title: 'This section as a page', on: { click: function (e) { e.stopPropagation(); openPage(b, m.paperId, s.id); } } }, 'Page') : null));
           if (isOpen) row.append(parasBox(s));
           return row;
         }) : [h('div.lab-ms-none', 'No sections yet: start the manuscript in the Manuscript Builder.')]);
@@ -3053,7 +3074,7 @@
       if (dry) return el;
       var first = function () { return open || (secs[0] && secs[0].id) || ''; };
       var acts = DESK ? [btn('xs pri', 'Open on the lab site', function () { openRM(siteLink(m.paperId, first())); })]
-        : [btn('xs pri', 'Open', function () { App.go(route(m.paperId, first())); }, 'The manuscript as a page, at this section'),
+        : [btn('xs pri', 'Open', function () { openPage(b, m.paperId, first()); }, 'The manuscript as a page, at this section'),
           btn('xs', 'Beside', function () { loadMs().then(function (MS) { MS.beside(m.paperId, first()); }, function (e) { toast(String(e.message || e), 5000); }); }, 'The manuscript in half the window, this note in the other')];
       el.append(h('div.row', acts));
       /* not open here: the latest saved version, if it is newer than the card's copy */
@@ -3228,7 +3249,7 @@
       if (ro || !msOn()) return el;
       var one = null, gone = false;
       var pageBtns = function () {
-        acts.replaceChildren(noteBtn(), btn('xs', 'Page', function () { App.go(route(p.paperId, p.sectionId)); }, 'Its section as a page'),
+        acts.replaceChildren(noteBtn(), btn('xs', 'Page', function () { openPage(b, p.paperId, p.sectionId); }, 'Its section as a page'),
           btn('xs', 'Beside', function () { loadMs().then(function (MS) { MS.beside(p.paperId, p.sectionId); }); }, 'Its section in half the window, this note in the other'));
       };
       pageBtns();
@@ -3290,7 +3311,7 @@
     WIDGETS.rmpara = { label: 'manuscript paragraph', w: 460, icon: '\u00b6', body: paraCard, menu: function (b) {
       var p = b.para || {};
       return DESK ? [{ label: 'Open on the lab site', run: function () { openRM(siteLink(p.paperId, p.sectionId)); } }]
-        : [{ label: 'Its section as a page', run: function () { App.go(route(p.paperId, p.sectionId)); } },
+        : [{ label: 'Its section as a page', run: function () { openPage(b, p.paperId, p.sectionId); } },
           { label: 'Beside', sub: 'Its section in half the window', run: function () { loadMs().then(function (MS) { MS.beside(p.paperId, p.sectionId); }); } },
           { label: 'Open in the Manuscript Builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(p.paperId) + '&focus=' + encodeURIComponent(p.blockId || '')); } }];
     } };
@@ -3319,7 +3340,7 @@
     WIDGETS.rmms = { label: 'manuscript', w: 420, icon: '§', body: msCard, menu: function (b) {
       var m = b.ms || {}, sec = MSOPEN[b.id] || m.sectionId || ((m.sections || [])[0] || {}).id || '';
       return DESK ? [{ label: 'Open on the lab site', run: function () { openRM(siteLink(m.paperId, sec)); } }]
-        : [{ label: 'Open', sub: 'The manuscript as a page', run: function () { App.go(route(m.paperId, sec)); } },
+        : [{ label: 'Open', sub: 'The manuscript as a page', run: function () { openPage(b, m.paperId, sec); } },
           { label: 'Beside', sub: 'Half the window, this note in the other', run: function () { loadMs().then(function (MS) { MS.beside(m.paperId, sec); }); } },
           { label: 'Open in the Manuscript Builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(m.paperId) + (sec ? '&focus=' + encodeURIComponent(sec) : '')); } }];
     } };

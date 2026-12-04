@@ -53,6 +53,7 @@ svg.hi.hi-solid { fill: currentColor; stroke: none; }
 .ms-crumb { display: flex; align-items: center; gap: 6px; font: 12px var(--f-m); color: var(--ink-3); }
 .ms-crumb a { color: var(--ink-3); text-decoration: none; } .ms-crumb a:hover { color: var(--ink); }
 .ms-sep { opacity: .6; }
+.ms-crumb .ms-back { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* V4.140 — back to the note */
 .ms-secsel { font: 12px var(--f-m); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 2px 6px; max-width: 280px; }
 .ms-title { font: 600 20px/1.25 var(--f-d); margin: 4px 0 2px; overflow-wrap: anywhere; }
 .ms-meta { display: flex; align-items: center; gap: 10px; font: 11.5px var(--f-m); color: var(--ink-3); }
