@@ -27,6 +27,14 @@
  *      here, on the emulator, so nothing reaches the real function; the rest
  *      of the run, and a device that opens the paper afterwards, then work on
  *      a saved state the job wrote.
+ *   I, J. V4.121: the Versions panel (list, Save version, compare, rename;
+ *      the snapshot fallback where the job keeps no versions).
+ *   K, L. V4.122: putting things back. With the lead and a co-author both on
+ *      the paper: a paragraph, a section (while the co-author types
+ *      elsewhere), the whole paper; refused while the co-author is in a
+ *      paragraph it would change, and while someone else holds the claim; not
+ *      offered to a mentor. From an earlier snapshot where the job keeps no
+ *      versions: the copy kept first is a snapshot.
  *
  * Run (needs network for the Firebase SDK and KaTeX from their CDNs):
  *   cd scripts/tests
@@ -47,7 +55,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { execSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { doc, setDoc, getDoc, getDocs, collection, Timestamp, setLogLevel } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getDocs, deleteDoc, collection, Timestamp, setLogLevel } from 'firebase/firestore';
 
 setLogLevel('silent');
 const require = createRequire(import.meta.url);
@@ -103,6 +111,7 @@ const OLD = {};
 for (const f of CHANGED) { try { OLD['/' + f] = execSync(`git show ${OLD_COMMIT}:${f}`, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }); } catch (e) {} }
 let readPaper = null;   // set once the emulator is seeded: (id) => what the paper holds now
 let setLock = null;
+let setClaim = null;
 function serve(port, old) {
   const srv = http.createServer((req, res) => {
     const u = decodeURIComponent(req.url.split('?')[0]);
@@ -115,6 +124,11 @@ function serve(port, old) {
     if (u === '/__lock') {     // check the paper out to someone else (or back in), as paper-author-sync would mirror it
       const q = new URL(req.url, 'http://x').searchParams;
       Promise.resolve(setLock ? setLock(q.get('id'), q.get('by') || null) : null).then(() => { res.writeHead(200); res.end('ok'); }, (e) => { res.writeHead(500); res.end(String(e)); });
+      return;
+    }
+    if (u === '/__claim') {    // someone else holds (or lets go of) the restore claim
+      const q = new URL(req.url, 'http://x').searchParams;
+      Promise.resolve(setClaim ? setClaim(q.get('id'), q.get('by') || null, q.get('name') || '') : null).then(() => { res.writeHead(200); res.end('ok'); }, (e) => { res.writeHead(500); res.end(String(e)); });
       return;
     }
     if (u === '/__job') {      // the page's request for the server job, forwarded by the browser script
@@ -148,6 +162,7 @@ function serve(port, old) {
 const RULES = fs.readFileSync(process.env.PAPER_RULES || (ROOT + 'firestore.rules'), 'utf8');
 const UNRULED = !/yjs_control/.test(RULES);
 const UNVERSIONED = !/versionBlobs/.test(RULES);       // rules from before V4.121: the page may not read versions yet
+const UNCLAIMED = !/docId == 'restore'/.test(RULES);   // rules from before V4.122: no restore claim, and an admin's browser may still rewind a paper
 if (UNRULED) console.log('(rules WITHOUT the seed claim: ' + process.env.PAPER_RULES + ')');
 const env = await initializeTestEnvironment({ projectId: PID, firestore: { rules: RULES, host: '127.0.0.1', port: 8199 } });
 async function account(email, name) {
@@ -158,6 +173,7 @@ async function account(email, name) {
 }
 const lead = await account('lead@test.lab', 'Lead Student');
 const coau = await account('coau@test.lab', 'Co Author');
+const mentor = await account('mentor@test.lab', 'Mentor Person');
 async function raw(fn) { await env.withSecurityRulesDisabled(async (ctx) => { await fn(ctx.firestore()); }); }
 
 /* A paper as the code before V4.119 made it: the repo's own tree builder on a bare Y.Doc. */
@@ -174,10 +190,10 @@ function realState() {
 }
 const pad = (n) => String(n).padStart(16, '0');
 await raw(async (d) => {
-  for (const a of [lead, coau]) await setDoc(doc(d, 'users/' + a.uid), { role: 'editor', name: a.name, email: a.email });
+  for (const a of [lead, coau, mentor]) await setDoc(doc(d, 'users/' + a.uid), { role: 'editor', name: a.name, email: a.email });
   const row = (id, title) => ({ id, type: 'paper', title, status: 'drafting', lead_author: lead.name, lead_author_uid: lead.uid, lead_author_email: lead.email,
     coauthor_uids: [coau.uid], coauthor_emails: [coau.email], template_id: 'mebp-journal', paper_type: 'journal', target_journal: '', notes: '', updatedAt: Timestamp.now() });
-  const mirror = (title) => ({ authorUids: [lead.uid, coau.uid], mentorUids: [], title, status: 'drafting', is_library_entry: false, checkedOutByUid: null });
+  const mirror = (title) => ({ authorUids: [lead.uid, coau.uid], mentorUids: [mentor.uid], title, status: 'drafting', is_library_entry: false, checkedOutByUid: null });
   await setDoc(doc(d, 'projects/p-new'), row('p-new', 'Boot test paper'));          await setDoc(doc(d, 'papers/p-new'), mirror('Boot test paper'));
   for (const id of ['p-real', 'p-real-old']) {
     await setDoc(doc(d, 'projects/' + id), row(id, 'A real paper')); await setDoc(doc(d, 'papers/' + id), mirror('A real paper'));
@@ -186,7 +202,7 @@ await raw(async (d) => {
 });
 /* What the paper holds now: the saved state and every edit in the log, as any complete loader would see it. */
 async function read(id) {
-  const out = { log: 0, sections: [], text: '', title: '', seed: null, state: null, versions: [], snapshots: [] };
+  const out = { log: 0, sections: [], text: '', title: '', seed: null, state: null, versions: [], snapshots: [], bySection: [], claim: null };
   await raw(async (d) => {
     const y = new Y.Doc();
     const s = await getDoc(doc(d, `papers/${id}/yjs_snapshot/state`));
@@ -196,8 +212,10 @@ async function read(id) {
     out.log = ups.size;
     ups.docs.forEach((u) => { try { Y.applyUpdate(y, Buffer.from(u.data().bytes, 'base64')); } catch (e) {} });
     const pm = y.getMap('paper'), secs = pm.get('sections');
-    if (secs) secs.toArray().forEach((sec) => { out.sections.push(String(sec.get('label') || '')); const ch = sec.get('children');
-      if (ch) ch.toArray().forEach((b) => { out.text += String(b.get('body') || '') + ' '; const sk = b.get('skeleton_items'); if (sk) sk.toArray().forEach((it) => { out.text += String(it.get('text') || '') + ' '; }); }); });
+    if (secs) secs.toArray().forEach((sec) => { out.sections.push(String(sec.get('label') || '')); const ch = sec.get('children'); let own = '';
+      if (ch) ch.toArray().forEach((b) => { out.text += String(b.get('body') || '') + ' '; own += String(b.get('body') || '') + ' '; const sk = b.get('skeleton_items'); if (sk) sk.toArray().forEach((it) => { out.text += String(it.get('text') || '') + ' '; }); });
+      out.bySection.push(own); });
+    const cl = await getDoc(doc(d, `papers/${id}/yjs_control/restore`)); out.claim = cl.exists() ? { by: cl.data().by, name: cl.data().name || '', done: cl.data().done === true } : null;
     const meta = pm.get('meta'); out.title = meta && meta.get('title') ? String(meta.get('title')) : '';
     const c = await getDoc(doc(d, `papers/${id}/yjs_control/seed`)); out.seed = c.exists() ? { by: c.data().by, done: c.data().done === true, kind: c.data().kind } : null;
     out.versions = (await getDocs(collection(d, `papers/${id}/versions`))).docs.map((v) => ({ n: v.data().n, kind: v.data().kind, label: v.data().label || '', labelBy: v.data().labelBy || '' })).sort((a, b) => a.n - b.n);
@@ -208,6 +226,10 @@ async function read(id) {
 
 readPaper = read;
 setLock = (id, by) => raw(async (d) => { await setDoc(doc(d, 'papers/' + id), { checkedOutByUid: by }, { merge: true }); });
+setClaim = (id, by, name) => raw(async (d) => {
+  const ref = doc(d, `papers/${id}/yjs_control/restore`);
+  if (by) await setDoc(ref, { by, name, at: Timestamp.now(), what: 'the whole paper from version 1', done: false }); else await deleteDoc(ref);
+});
 const servers = [await serve(PORT, false), await serve(PORT_OLD, true)];
 if (!fs.existsSync(BROWSER_MJS)) { console.log('\nNO BROWSER DRIVER at ' + BROWSER_MJS + ' — set BROWSER_MJS. Nothing was checked.'); process.exit(2); }
 const OUT = path.join(os.tmpdir(), 'v4119-editor-boot-' + process.pid + '.json');
@@ -307,6 +329,43 @@ if (R) {
   truthy('the panel saves a snapshot the old way and says so', /Saved as a snapshot/.test(J2.notice || '') && pr.snapshots.indexOf('Old way') >= 0 && pr.versions.length === 0, JSON.stringify({ notice: J2.notice, snapshots: pr.snapshots, versions: pr.versions, errors: J2.pageErrors, err: J2.err, asks: JOB_ASKS.filter((a) => a.paperId === 'p-real') }).slice(0, 900));
   truthy('Earlier snapshots lists it', J3.rows.some((r) => /Old way/.test(r)), JSON.stringify(J3.rows));
   truthy('…and it opens in the same view: compared with the draft, nothing changed', /Nothing changed/.test(J4.sum || '') && (J4.err || []).length === 0, JSON.stringify(J4).slice(0, 300));
+
+  section('K. V4.122: putting things back, with a co-author on the paper');
+  const K1 = R.k1 || { buttons: [] }, K2 = R.k2 || {}, K3 = R.k3 || {}, K4 = R.k4 || {}, K5 = R.k5 || {}, K6 = R.k6 || {}, K7 = R.k7 || {}, K8 = R.k8 || {}, K9 = R.k9 || {}, K10 = R.k10 || {}, K11 = R.k11 || {};
+  const kA = R.kPaperA || { versions: [], text: '', bySection: [] }, kB = R.kPaperB || { versions: [], text: '', bySection: [] }, kC = R.kPaperC || { versions: [], text: '', bySection: [] }, k0 = R.kPaper0 || { log: 0, text: '' };
+  if (UNVERSIONED) console.log('  --    skipped: with rules from before V4.121 the panel lists no versions to restore from (section L restores from a snapshot)');
+  else {
+    truthy('"Restore from this…" compares the version with the draft and offers the whole paper, the section and the paragraph',
+      /everything that differs between version \d+ and the paper as it is now/.test(K1.rbox || '') && ['Put the whole paper back', 'Put this section back as it was', 'Put this back as it was'].every((b) => K1.buttons.indexOf(b) >= 0)
+      && (K1.ins || []).join(' ').indexOf('Added after the version.') >= 0, JSON.stringify(K1).slice(0, 500));
+    truthy('pressing one asks first, saying what will change and that a copy is kept', /^Put a paragraph of “Abstract” back as it was in version \d+\? Its content goes back to how it was\..*kept as a version first\.$/.test(K2.ask || ''), K2.ask);
+    truthy('the paragraph is put back, and the panel names the copy', /^Put back\. The paper as it was just before is kept as version \d+\.$/.test(K3.notice || '') && /Nothing changed/.test(K3.sum || ''), JSON.stringify({ notice: K3.notice, sum: K3.sum, err: K3.err }));
+    truthy('…in the editor under the panel, without a reload', K4.content && !/Added after the version\./.test(K4.content) && /Hello from the browser\./.test(K4.content), (K4.content || '').slice(0, 200));
+    truthy('…and on the co-author\'s page, which was open all along', K5.content && !/Added after the version\./.test(K5.content) && /Hello from the browser\./.test(K5.content) && !K5.banner && !K5.notSaved, JSON.stringify({ c: (K5.content || '').slice(0, 160), banner: K5.banner, notSaved: K5.notSaved }));
+    truthy('…and in the paper', !/Added after the version\./.test(kA.text) && /Hello from the browser\./.test(kA.text), kA.text.slice(0, 200));
+    truthy('the copy kept first is a version of kind "before", named for the restore', kA.versions.some((v) => v.kind === 'before' && /^Before putting a paragraph of “Abstract” back from version \d+$/.test(v.label)), JSON.stringify(kA.versions));
+    truthy('no edit was deleted to do it, and the saved state is still the job\'s', kA.log >= k0.log && kA.state && kA.state.savedBy === 'paper-yjs-job', JSON.stringify({ before: k0.log, after: kA.log, state: kA.state }));
+    if (UNCLAIMED) eq('with the rules from before V4.122 no claim could be written, and the restore ran all the same', kA.claim, null);
+    else truthy('the claim names the one who restored, and is marked done once the edit is saved', kA.claim && kA.claim.by === lead.uid && kA.claim.name === 'Lead Student' && kA.claim.done === true, JSON.stringify(kA.claim));
+
+    truthy('a section is put back while a co-author types in another section', /^Put back\./.test(K6.notice || '') && kB.bySection.length === 6 && !/Second addition\./.test(kB.bySection[0]) && /Hello from the browser\./.test(kB.bySection[0]), JSON.stringify({ notice: K6.notice, ask: K6.ask, s0: (kB.bySection[0] || '').slice(0, 160) }));
+    truthy('…and everything the co-author typed is in the paper', /The co-author is writing in the second section while the first is put back\./.test(kB.bySection[1] || ''), JSON.stringify((kB.bySection[1] || '').slice(0, 200)));
+    truthy('…on both pages', /The co-author is writing in the second section while the first is put back\./.test(K7.lead || '') && /The co-author is writing in the second section while the first is put back\./.test(K7.coau || '') && !/Second addition\./.test(K7.coau || ''), JSON.stringify(K7).slice(0, 400));
+    truthy('a restore that would change the paragraph a co-author is in is refused, naming them', /^Co Author is writing in a paragraph this would change\./.test(K8.ask || '') && !K8.hasGo, JSON.stringify(K8));
+    truthy('a restore started while someone else holds the claim stops, naming them, and changes nothing', /^Maria is putting part of this paper back, and it has not finished saving\./.test(K9.ask || '') && /The co-author is writing in the second section/.test((R.kPaperHeld || { text: '' }).text), JSON.stringify({ ask: K9.ask, notice: K9.notice }));
+    truthy('the whole paper is put back as the named version had it', /^Put back\./.test(K10.notice || '') && !/The co-author is writing/.test(kC.text) && /Hello from the browser\./.test(kC.text) && kC.sections.length === 6, JSON.stringify({ notice: K10.notice, text: kC.text.slice(0, 200) }));
+    truthy('…and the list shows the copies kept and the versions named for the restores', kC.versions.filter((v) => v.kind === 'before').length >= 2 && kC.versions.some((v) => v.kind === 'restored' && /^Put .* back from version \d+$/.test(v.label)), JSON.stringify(kC.versions));
+    truthy('a mentor reads the versions and is offered no restore', K11.rows && K11.rows.length > 1 && K11.hasRestore === false && K11.hasSave === false, JSON.stringify(K11).slice(0, 300));
+    eq('nothing in the panel reported an error', [(K3.err || []).length, (K6.err || []).length, (K10.err || []).length], [0, 0, 0]);
+  }
+
+  section('L. V4.122: putting back from an earlier snapshot, where the job keeps no versions');
+  const L1 = R.l1 || { buttons: [] }, L2 = R.l2 || {}, lp = R.lPaper || { text: '', snapshots: [], versions: [] }, l0 = R.lPaper0 || { log: 0 };
+  truthy('the snapshot offers the same buttons', L1.buttons.indexOf('Put this back as it was') >= 0 && /the snapshot “Old way”/.test(L1.rbox || ''), JSON.stringify(L1).slice(0, 300));
+  truthy('the paragraph is put back, and the copy kept first is said to be a snapshot', /^Put back\. The paper as it was just before is kept as a snapshot, under Earlier snapshots\.$/.test(L2.notice || ''), JSON.stringify({ notice: L2.notice, ask: L2.ask, err: L2.err }));
+  eq('the paper reads as the snapshot did', lp.text.trim(), REAL_TEXT);
+  truthy('the copy is there, named for the restore, and holds what was typed since', lp.snapshots.some((n) => /^Before putting a paragraph of “Introduction” back from the snapshot “Old way”$/.test(n)) && lp.versions.length === 0, JSON.stringify(lp.snapshots));
+  truthy('the edit log only grew: nothing was deleted, and the saved state was not overwritten', lp.log > l0.log && JSON.stringify(lp.state) === JSON.stringify(l0.state), JSON.stringify({ before: l0.log, after: lp.log, state: lp.state, was: l0.state }));
 
   section('E. the same steps on the code from before V4.119 (reported)');
   const realOld = await read('p-real-old');

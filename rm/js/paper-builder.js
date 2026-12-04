@@ -727,8 +727,11 @@
 
       modal.done();
       await load();                         // refresh the list; the new card links to ?paper=slug
+      // V4.122 — say where the paper as it was before the update can be found
+      var keptAs = (runRes && runRes.before) ? (runRes.before.n ? ' The paper as it was is kept as version ' + runRes.before.n + ' (Versions, in the editor).'
+        : ' The paper as it was is kept as a snapshot (Versions, in the editor, under Earlier snapshots).') : '';
       setStatus(isUpdate
-        ? 'Updated “' + title + '” from the bundle and unlocked it.'
+        ? 'Updated “' + title + '” from the bundle and unlocked it.' + keptAs
         : 'Imported “' + title + '” — click it in the list to open.', 'ok');
 
       // Best-effort Semantic Scholar enrichment of the freshly-imported

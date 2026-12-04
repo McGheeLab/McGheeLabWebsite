@@ -10,20 +10,31 @@
  * saved states, papers/{id}/snapshots) are listed under "Earlier snapshots"
  * and open in the same views.
  *
+ * V4.122 — an author can put back a paragraph, a section, a library or the
+ * whole paper as a version (or an earlier snapshot) had it: "Restore from
+ * this…" compares the version with the current draft and offers a button
+ * beside each thing that differs. The work is done by rm/js/paper-restore.js
+ * (an ordinary edit, with a copy of the paper kept first); this file asks,
+ * shows what would change, and reports. Plan: CodeLog/ClaudesPlan/V4.122_paper_restore.md.
+ *
  * It takes a SESSION and touches nothing else of the page that opened it, so
  * the lab notebook can open the same panel later:
  *   { paperId, title, conn,                 the PaperYjs connection (conn.Y, conn.yDoc, conn.requestJob)
  *     db, serverTimestamp(),                Firestore (compat) and its timestamp sentinel
  *     uid, canEdit, isAdmin,
- *     legacy: { save(name, note) → Promise, restore(snapshotData, id) → Promise }   the pre-V4.121 snapshot code
+ *     name,                                 the person's name, shown to a co-author who tries to restore at the same moment
+ *     legacy: { save(name, note) → Promise },   a whole-state snapshot, the way a version was saved before V4.121
+ *     afterRestore()                        the page redraws what a restore changed
  *   }
- * Needs window.PaperVersionCore (comparison) and window.PaperExportBundle (serialize).
+ * Needs window.PaperVersionCore (comparison) and window.PaperExportBundle (serialize); window.PaperRestore to restore.
  *
  * Firebase cost
  *   opening:        1 query, 30 versions at most (not a listener); "Older" reads 30 more
  *   one comparison: 1 read per section (and library) whose hash differs between the two sides, each side;
  *                   kept in memory while the panel is open
  *   earlier snapshots: read only when asked for, 20 at most; each is a whole saved state (up to 1 MB)
+ *   one restore:    the version's content for the part restored (1 read per section not already read; all of them
+ *                   for the whole paper), then what paper-restore.js lists; the list of versions is read again after
  *   closed:         0
  *
  * Public: window.PaperVersions.open(session) → { close() }
@@ -73,7 +84,10 @@
       sel: { type: 'draft' },  // what is shown
       base: 'prev',            // what it is compared with: 'prev' | 'draft' | 'named' | 'seen' | number
       mode: 'changes',         // 'changes' | 'text'
-      busy: '', notice: '', saving: false, renaming: false, confirmRestore: null,
+      busy: '', notice: '', saving: false, renaming: false,
+      restoring: false,        // "Restore from this…" is on: the selection is compared with the draft, with buttons
+      work: false,             // a restore is being asked about or carried out
+      scrollTo: 0,             // where the detail was scrolled to before it was redrawn after a restore
       seen: 0, token: 0,
     };
     var seenKey = 'rm-paper-versions-seen:' + session.paperId;
@@ -112,6 +126,7 @@
     var closed = false;
     function close() {
       if (closed) return;
+      if (S.work === 'running') { S.notice = 'A restore is being carried out. This closes when it has finished.'; drawNotice(); return; }
       closed = true;
       document.removeEventListener('keydown', onKey, true);
       if (S.versions.length) { try { window.localStorage.setItem(seenKey, String(S.versions[0].n)); } catch (e) {} }
@@ -216,7 +231,7 @@
     function baseFor(sel) {
       // → { x: side | null, label }   null: there is nothing earlier
       var n = sel.type === 'version' ? sel.v.n : (sel.type === 'draft' ? newestN() + 1 : 0);
-      if (sel.type === 'snapshot') return { x: { type: 'draft' }, label: 'the current draft', forward: true };
+      if (sel.type === 'snapshot' || (S.restoring && sel.type === 'version')) return { x: { type: 'draft' }, label: 'the current draft', forward: true };
       if (typeof S.base === 'number') { var p = byN(S.base); if (p) return { x: { type: 'version', v: p }, label: nameOf(p) }; }
       if (S.base === 'draft' && sel.type === 'version') return { x: { type: 'draft' }, label: 'the current draft', forward: true };
       if (S.base === 'named') { for (var i = 0; i < S.versions.length; i++) if (S.versions[i].n < n && S.versions[i].kind === 'named') return { x: { type: 'version', v: S.versions[i] }, label: nameOf(S.versions[i]) }; }
@@ -308,7 +323,7 @@
     }
     function drawList() {
       listEl.innerHTML = '';
-      var d = row('pver-row-draft', S.sel.type === 'draft', function () { S.sel = { type: 'draft' }; S.base = 'prev'; S.renaming = false; draw(); });
+      var d = row('pver-row-draft', S.sel.type === 'draft', function () { if (S.work) return; S.sel = { type: 'draft' }; S.base = 'prev'; S.renaming = false; S.restoring = false; draw(); });
       d.appendChild(el('div', 'pver-row-name', 'The current draft'));
       d.appendChild(el('div', 'pver-row-meta', 'What is on this page now'));
       listEl.appendChild(d);
@@ -317,7 +332,7 @@
       else if (!S.versions.length && !S.error) listEl.appendChild(el('div', 'pver-listnote', 'No versions yet. One is kept automatically after you write and leave the page; Save version names one now.'));
       if (S.error) listEl.appendChild(el('div', 'pver-listnote pver-err', S.error));
       S.versions.forEach(function (v) {
-        var r = row('pver-row-' + v.kind, S.sel.type === 'version' && S.sel.v.n === v.n, function () { S.sel = { type: 'version', v: v }; S.base = 'prev'; S.renaming = false; draw(); });
+        var r = row('pver-row-' + v.kind, S.sel.type === 'version' && S.sel.v.n === v.n, function () { if (S.work) return; S.sel = { type: 'version', v: v }; S.base = 'prev'; S.renaming = false; S.restoring = false; draw(); });
         var kind = v.kind === 'named' ? (v.label || 'Named') : (v.kind === 'compiled' ? 'Compiled' + (v.label ? ': ' + v.label : '') : (v.label || 'Automatic'));
         var nameEl = el('div', 'pver-row-name', kind);
         if (v.n > S.seen && S.seen) nameEl.appendChild(el('span', 'pver-new', 'new'));
@@ -352,7 +367,7 @@
         listEl.appendChild(el('div', 'pver-listnote', 'None.'));
       } else {
         S.snapshots.forEach(function (sn) {
-          var r = row('pver-row-snap', S.sel.type === 'snapshot' && S.sel.snap.__id === sn.__id, function () { S.sel = { type: 'snapshot', snap: sn }; S.renaming = false; S.confirmRestore = null; draw(); });
+          var r = row('pver-row-snap', S.sel.type === 'snapshot' && S.sel.snap.__id === sn.__id, function () { if (S.work) return; S.sel = { type: 'snapshot', snap: sn }; S.renaming = false; S.restoring = false; draw(); });
           r.appendChild(el('div', 'pver-row-name', sn.name || '(unnamed)'));
           r.appendChild(el('div', 'pver-row-meta', when(millis(sn.takenAt)) + (sn.message ? ' · ' + sn.message : '')));
           listEl.appendChild(r);
@@ -369,18 +384,29 @@
       top.appendChild(h);
       if (sel.type === 'version') {
         var v = sel.v;
-        var meta = when(v.atMs || millis(v.at)) + ' · ' + (v.kind === 'auto' ? 'kept automatically' : (v.kind === 'compiled' ? 'taken when a PDF was compiled' : 'saved by ' + ((v.names || {})[v.askedBy] || 'an author'))) + ' · ' + plural(v.words || 0, 'word');
+        var asker = (v.names || {})[v.askedBy] || 'an author';
+        var how = v.kind === 'auto' ? 'kept automatically' : (v.kind === 'compiled' ? 'taken when a PDF was compiled'
+          : (v.kind === 'before' ? 'kept before ' + asker + ' replaced part of the paper' : (v.kind === 'restored' ? 'kept after ' + asker + ' put part of the paper back' : 'saved by ' + asker)));
+        var meta = when(v.atMs || millis(v.at)) + ' · ' + how + ' · ' + plural(v.words || 0, 'word');
         top.appendChild(el('div', 'pver-dmeta', meta));
         if (v.note) top.appendChild(el('div', 'pver-dnote', v.note));
         if (v.compiles && v.compiles.length) top.appendChild(el('div', 'pver-dmeta', 'A PDF was compiled from the paper as it stood here' + (v.compiles.length > 1 ? ' (' + v.compiles.length + ' times).' : '.')));
         if (v.changes && v.changes.gap) top.appendChild(el('div', 'pver-hint', 'Part of what changed here was saved by a run that was cut short, so some changes carry no name.'));
-        if (v.flag === 'shrunk') top.appendChild(el('div', 'pver-warn', 'This version is much smaller than the one before it and shares none of its sections. If that was not intended, the version before it holds the paper as it was.'));
+        if (v.flag === 'shrunk') {
+          var warn = el('div', 'pver-warn', 'This version is much smaller than the one before it and shares none of its sections. If that was not intended, the version before it holds the paper as it was, and the paper can be put back from it. ');
+          var before = typeof v.prev === 'number' ? byN(v.prev) : null;
+          if (before) warn.appendChild(button('Open version ' + before.n, 'pver-openprev', function () { if (S.work) return; S.sel = { type: 'version', v: before }; S.base = 'prev'; S.renaming = false; S.restoring = false; draw(); }));
+          top.appendChild(warn);
+        }
       } else if (sel.type === 'snapshot') {
         top.appendChild(el('div', 'pver-dmeta', when(millis(sel.snap.takenAt)) + ' · a whole copy of the paper, saved by hand' + (sel.snap.message ? ' · ' + sel.snap.message : '')));
       }
       detailEl.appendChild(top);
 
       /* controls */
+      var canRestore = sel.type !== 'draft' && session.canEdit && !!window.PaperRestore;
+      if (!canRestore) S.restoring = false;
+      if (S.restoring) S.mode = 'changes';        // restoring is done from the list of what differs
       var bar = el('div', 'pver-bar');
       var modes = el('div', 'pver-modes');
       [['changes', 'Changes'], ['text', 'Text']].forEach(function (m) {
@@ -388,8 +414,8 @@
         b.setAttribute('aria-pressed', S.mode === m[0] ? 'true' : 'false');
         modes.appendChild(b);
       });
-      bar.appendChild(modes);
-      if (S.mode === 'changes' && sel.type !== 'snapshot') {
+      if (!S.restoring) bar.appendChild(modes);      // (restoring is done from the list of what differs: there is no Text view of it)
+      if (S.mode === 'changes' && sel.type !== 'snapshot' && !S.restoring) {
         var lab = el('label', 'pver-with', 'Compared with ');
         var pick = el('select', 'pver-select');
         var add = function (val, text) { var o = el('option', '', text); o.value = String(val); if (String(S.base) === String(val)) o.selected = true; pick.appendChild(o); };
@@ -403,13 +429,27 @@
         lab.appendChild(pick);
         bar.appendChild(lab);
       }
-      if (sel.type === 'version' && session.canEdit && !S.refused) bar.appendChild(button(S.renaming ? 'Cancel' : 'Rename', 'pver-rename', function () { S.renaming = !S.renaming; drawNotice(); drawList(); drawDetail(); }));
-      if (sel.type === 'snapshot' && session.isAdmin && session.legacy && session.legacy.restore) {
-        bar.appendChild(button('Replace the paper with this…', 'pver-restore', function () { S.confirmRestore = sel.snap.__id; draw(); }));
+      if (sel.type === 'version' && session.canEdit && !S.refused && !S.restoring) bar.appendChild(button(S.renaming ? 'Cancel' : 'Rename', 'pver-rename', function () { S.renaming = !S.renaming; drawNotice(); drawList(); drawDetail(); }));
+      if (canRestore) {
+        bar.appendChild(button(S.restoring ? 'Done restoring' : 'Restore from this…', 'pver-restore' + (S.restoring ? ' pver-mode-on' : ''), function () {
+          if (S.work) return;
+          S.restoring = !S.restoring; S.renaming = false; S.notice = '';
+          draw();
+        }));
       }
       detailEl.appendChild(bar);
       if (S.renaming && sel.type === 'version') detailEl.appendChild(renameForm(sel.v));
-      if (sel.type === 'snapshot' && S.confirmRestore === sel.snap.__id) detailEl.appendChild(restoreConfirm(sel.snap));
+      var R = null;
+      if (S.restoring) {
+        R = restorer(sel);
+        var rbox = el('div', 'pver-rbox');
+        rbox.appendChild(el('div', 'pver-rbox-text', 'Below is everything that differs between ' + R.source + ' and the paper as it is now. ' +
+          'Put back one paragraph, one section, or the whole paper. The paper as it is now is kept as a version first, so a restore can itself be undone.'));
+        var whole = el('div', 'pver-rbox-row');
+        whole.appendChild(R.button({ kind: 'paper' }, 'the whole paper', 'Put the whole paper back', whole));
+        rbox.appendChild(whole);
+        detailEl.appendChild(rbox);
+      }
 
       var out = el('div', 'pver-out');
       out.appendChild(el('div', 'pver-wait', 'Reading…'));
@@ -433,11 +473,15 @@
             : 'What changed from ' + b.label + ' to ' + (sel.type === 'draft' ? 'the current draft' : 'this version');
           job = pair(older, newer).then(function (cc) {
             var result = Core.compare(cc[0], cc[1]);
-            return function () { drawChanges(out, result, lead, older.type === 'version' && newer.type !== 'snapshot' ? creditBetween(fromN, toN) : {}, newer.type === 'draft' && toN > 0); };
+            return function () { drawChanges(out, result, lead, older.type === 'version' && newer.type !== 'snapshot' ? creditBetween(fromN, toN) : {}, newer.type === 'draft' && toN > 0, b.forward ? R : null); };
           });
         }
       }
-      job.then(function (paint) { if (my !== S.token || closed) return; out.innerHTML = ''; paint(); },
+      job.then(function (paint) {
+        if (my !== S.token || closed) return;
+        out.innerHTML = ''; paint();
+        if (S.scrollTo) { detailEl.scrollTop = S.scrollTo; S.scrollTo = 0; }
+      },
         function (err) { if (my !== S.token || closed) return; out.innerHTML = ''; out.appendChild(el('div', 'pver-err', 'This could not be shown: ' + ((err && err.message) || err))); });
     }
 
@@ -458,16 +502,113 @@
       });
       return f;
     }
-    function restoreConfirm(snap) {
-      var box = el('div', 'pver-confirm');
-      box.appendChild(el('div', 'pver-confirm-text', 'This replaces the paper, for everyone, with this snapshot. Everything typed since it was taken is removed, and anyone who has the paper open must reload. A safer restore, of one paragraph or section, comes with the next update.'));
-      var go = button('Replace the paper', 'pver-danger', function () {
-        go.disabled = true; go.textContent = 'Replacing…';
-        session.legacy.restore(snap, snap.__id).then(function () {}, function (err) { go.disabled = false; go.textContent = 'Replace the paper'; box.appendChild(el('div', 'pver-err', 'Not replaced: ' + ((err && err.message) || err))); });
-      });
-      box.appendChild(go);
-      box.appendChild(button('Cancel', '', function () { S.confirmRestore = null; draw(); }));
-      return box;
+    /* ── restoring (V4.122) ── */
+    function clipName(t, n) { t = String(t || ''); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
+    /* The version's content for what is being put back: that part in full, the rest by its index. */
+    function targetFor(sel, scope) {
+      if (sel.type === 'snapshot') return Promise.resolve(snapshotContent(sel.snap));
+      var v = sel.v;
+      if (scope.kind === 'paper') return fullOf(sel);
+      var want = Core.LIBS.map(function (k) { return (v.libs || {})[k]; });       // (small, and usually one shared blob)
+      if (scope.kind !== 'lib') {
+        (v.sections || []).forEach(function (s) {
+          var hit = scope.kind === 'section' ? s.id === scope.id
+            : (s.blocks || []).some(function (b) { return String(Array.isArray(b) ? b[0] : b.i) === String(scope.id); });
+          if (hit) want.push(s.hash);
+        });
+      }
+      return loadBlobs(want).then(function () { return fromV(v, want); });
+    }
+    /* What a restore would do, in words, from paper-restore.js's report. */
+    function inWords(rep, scope) {
+      var bits = [], b = rep.blocks, sc = rep.sections;
+      if (scope.kind === 'block') return b.inserted.length ? 'It goes back into its section, where it was.' : 'Its content goes back to how it was. Where it sits in the paper does not change.';
+      if (sc.inserted.length) bits.push(sc.inserted.length === 1 ? 'a section comes back' : sc.inserted.length + ' sections come back');
+      if (sc.removed.length) bits.push(sc.removed.length === 1 ? 'a section added since is removed' : sc.removed.length + ' sections added since are removed');
+      if (b.patched.length) bits.push(plural(b.patched.length, 'paragraph') + (b.patched.length === 1 ? ' changes' : ' change'));
+      if (b.inserted.length) bits.push(b.inserted.length + (b.inserted.length === 1 ? ' comes back' : ' come back'));
+      if (b.removed.length) bits.push(b.removed.length + ' added since ' + (b.removed.length === 1 ? 'is' : 'are') + ' removed');
+      if (b.moved.length) bits.push(b.moved.length + (b.moved.length === 1 ? ' goes' : ' go') + ' back to where ' + (b.moved.length === 1 ? 'it was' : 'they were'));
+      if (sc.patched.length && scope.kind !== 'lib') bits.push(sc.patched.length === 1 ? 'a section’s name or status changes back' : sc.patched.length + ' sections’ names or statuses change back');
+      if (rep.title) bits.push('the title changes back');
+      rep.libs.forEach(function (k) { bits.push((Core.LIB_LABEL[k] || k).toLowerCase() + ' change back'); });
+      if (!bits.length) return '';
+      var text = bits.join(', ') + '.';
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+    /* The buttons of one selection, and what happens when one is pressed. */
+    function restorer(sel) {
+      var PR = window.PaperRestore;
+      var source = sel.type === 'snapshot' ? 'the snapshot “' + clipName(sel.snap.name || 'unnamed', 40) + '”' : 'version ' + sel.v.n;
+      var open = null;                    // the one question on the page
+      function shut() { if (open && open.parentNode) open.parentNode.removeChild(open); open = null; }
+      function ask(scope, what, host) {
+        if (S.work) return;
+        shut();
+        S.work = 'asking';
+        if (S.notice) { S.notice = ''; drawNotice(); }       // what the last restore said is not about this one
+        var box = el('div', 'pver-confirm pver-ask');
+        var text = el('div', 'pver-confirm-text', 'Reading ' + source + '…');
+        box.appendChild(text);
+        host.appendChild(box);
+        open = box;
+        var stopAsking = function (message) { S.work = false; text.textContent = message; box.appendChild(button('Close', '', shut)); };
+        // (inside a promise: an earlier snapshot that cannot be read throws at once, and must end as a message here)
+        Promise.resolve().then(function () { return targetFor(sel, scope); }).then(function (target) {
+          if (closed || open !== box) { S.work = false; return; }
+          var rep;
+          try { rep = PR.preview(session.conn, target, scope); }
+          catch (err) {
+            stopAsking(err && err.code === 'section-gone' ? 'The section this was in is no longer in the paper. Put the section back instead.'
+              : 'This cannot be put back from here (' + ((err && err.message) || err) + ').');
+            return;
+          }
+          if (!rep.changed) { stopAsking('This already reads as it did in ' + source + ': there is nothing to put back.'); return; }
+          if (!rep.equal) { stopAsking('This could not be put back exactly as it was, so it is not offered. Tell Alex which version and which part.'); return; }
+          var no = PR.refusal(session, rep);
+          if (no) { stopAsking(no.message); return; }
+          S.work = false;
+          /* A paragraph that is removed, or that changes place (it is taken out and built again), takes with it
+           * whatever a co-author types into it before this reaches their page. Someone visibly in one stops the
+           * restore; someone working offline cannot be seen, so it is said. */
+          var rebuilt = rep.blocks.moved.length + rep.blocks.removed.length;
+          text.textContent = 'Put ' + what + ' back as it was in ' + source + '? ' + inWords(rep, scope) +
+            ' The paper as it is now is kept as a version first.' +
+            (rebuilt ? ' If a co-author is working offline in ' + (rebuilt === 1 ? 'the paragraph that is removed or moved' : 'one of the paragraphs that are removed or moved') +
+              ', what they type there will not be kept when they reconnect.' : '');
+          var go = button('Put it back', 'btn-primary pver-go', function () {
+            if (S.work) return;
+            S.work = 'running';
+            go.disabled = true; cancel.disabled = true;
+            PR.run(session, { target: target, scope: scope, what: what, source: source, onStep: function (t) { text.textContent = t; } }).then(function (res) {
+              S.work = false;
+              S.notice = res.message;
+              if (!res.ok) { text.textContent = res.message; go.remove(); cancel.textContent = 'Close'; cancel.disabled = false; drawNotice(); return; }
+              open = null;
+              S.scrollTo = detailEl.scrollTop;
+              draw();
+              // the copy kept first belongs in the list now; the version named for the restore, when the job has written it
+              var again = function () { return loadVersions().then(function () { if (!closed) drawList(); }); };
+              again().then(function () {
+                if (res.after) Promise.race([res.after, new Promise(function (r) { setTimeout(r, 8000); })]).then(again);
+              });
+            });
+          });
+          var cancel = button('Cancel', 'pver-cancel', shut);
+          box.appendChild(go); box.appendChild(cancel);
+          try { go.focus(); } catch (e) {}
+        }, function (err) {
+          if (open !== box) { S.work = false; return; }
+          stopAsking('The version could not be read: ' + ((err && err.message) || err));
+        });
+      }
+      return {
+        source: source,
+        /* A small button that asks, with the question shown in `host` (the row the button is in). */
+        button: function (scope, what, label, host) {
+          return button(label, 'pver-rbtn', function (ev) { if (ev) ev.stopPropagation(); ask(scope, what, host); });
+        },
+      };
     }
 
     /* ── the text of one version ── */
@@ -501,7 +642,9 @@
         else host.appendChild(el(r.t === 'ins' ? 'ins' : 'del', r.t === 'ins' ? 'pver-ins' : 'pver-del', r.s));
       });
     }
-    function drawChanges(out, r, lead, credit, draftAhead) {
+    var KIND_WORD = { paragraph: 'a paragraph', figure: 'a figure', table: 'a table', equation: 'an equation', subheading: 'a subheading', list: 'a list' };
+    var LIB_WHAT = { equation_library: 'the equations', value_library: 'the values', figure_unplaced: 'the figures not yet placed', table_unplaced: 'the tables not yet placed' };
+    function drawChanges(out, r, lead, credit, draftAhead, R) {
       var c = r.count, bits = [];
       if (c.changed) bits.push(plural(c.changed, 'paragraph') + ' changed');
       if (c.added) bits.push(c.added + ' added');
@@ -520,6 +663,12 @@
         var name = el('div', 'pver-sec-name', s.label);
         s.notes.forEach(function (n) { name.appendChild(el('span', 'pver-tag', n)); });
         box.appendChild(name);
+        var secWhat = 'the section “' + clipName(s.label, 40) + '”';
+        if (R && (s.state === 'changed' || s.state === 'removed')) {
+          var srow = el('div', 'pver-rrow');
+          srow.appendChild(R.button({ kind: 'section', id: s.id }, secWhat, s.state === 'removed' ? 'Put this section back' : 'Put this section back as it was', srow));
+          box.appendChild(srow);
+        }
         var quiet = 0;
         var flushQuiet = function () { if (quiet) box.appendChild(el('div', 'pver-quiet', plural(quiet, 'paragraph') + ' unchanged')); quiet = 0; };
         s.blocks.forEach(function (b) {
@@ -532,6 +681,13 @@
           if (b.kind && b.kind !== 'paragraph') tags.appendChild(el('span', 'pver-tag pver-tag-kind', b.kind));
           (credit[b.id] || []).forEach(function (who) { tags.appendChild(el('span', 'pver-who', who)); });
           blk.appendChild(tags);
+          // a paragraph that was changed, or removed, since the version can be put back on its own
+          if (R && (b.state === 'changed' || b.state === 'removed' || (b.state === 'moved' && b.parts.length))) {
+            var brow = el('div', 'pver-rrow');
+            brow.appendChild(R.button({ kind: 'block', id: b.id }, (KIND_WORD[b.kind] || 'a paragraph') + ' of “' + clipName(s.label, 40) + '”',
+              b.state === 'removed' ? 'Put it back' : 'Put this back as it was', brow));
+            blk.appendChild(brow);
+          }
           if (b.state === 'moved-away') { box.appendChild(blk); return; }
           var bodyPart = b.parts.filter(function (p) { return p.field === 'body'; })[0];
           var text = el('div', 'pver-text');
@@ -556,6 +712,11 @@
       r.libs.forEach(function (l) {
         var box = el('div', 'pver-sec pver-sec-changed');
         box.appendChild(el('div', 'pver-sec-name', l.label));
+        if (R) {
+          var lrow = el('div', 'pver-rrow');
+          lrow.appendChild(R.button({ kind: 'lib', key: l.key }, LIB_WHAT[l.key] || 'a library', 'Put these back as they were', lrow));
+          box.appendChild(lrow);
+        }
         l.entries.forEach(function (e) {
           var line = el('div', 'pver-part');
           line.appendChild(el('span', 'pver-part-label', (e.name || e.id) + ': '));

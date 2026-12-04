@@ -4,6 +4,7 @@
  *   papers/{paperId}/yjs_snapshot/state          — { stateBase64, seq, savedAt, savedBy }
  *   papers/{paperId}/yjs_updates/{seq}           — { bytes (b64), seq, originId, authorUid, ts }
  *   papers/{paperId}/yjs_control/seed            — { by, at, kind, done }   (V4.119)
+ *   papers/{paperId}/yjs_control/restore         — { by, name, at, what }   (V4.122; written by paper-restore.js)
  *   papers/{paperId}/presence/{uid}              — { name, color, lastSeen, focusBlockId }
  *
  * The saved state is written by the server job (functions/paper-yjs-job.js,
@@ -71,6 +72,15 @@
  *   the paper is whole with or without the job.
  *
  *   YJS is loaded from this site (rm/vendor/yjs/yjs.mjs), not from a CDN.
+ *
+ * V4.122 — two things asked for by code that replaces part of a paper (a
+ * restore, an import over an existing paper):
+ *   conn.catchUp(ms)          one query, from the server, for the edits
+ *                             committed since the newest one this page has
+ *                             seen: true when the server answered
+ *   conn.keepBefore(label)    a copy of the paper as it is now: a version from
+ *                             the job, or a whole snapshot if the job cannot.
+ *                             Rejects if no copy could be kept.
  */
 
 (function () {
@@ -277,6 +287,10 @@
     jobLeaveEvery: 5 * 60 * 1000,  // a tab that wrote asks on hide/leave at most this often
     jobOffAfterFail: 30 * 60 * 1000, // a failed request: no more asking on this device for this long
     jobTokenFresh: 5 * 60 * 1000,  // while writing, the sign-in token kept for a leaving page is re-fetched this often
+    keepJobWait: 45000,            // V4.122 — keepBefore waits this long for the job's version, then keeps a snapshot
+    keepBusyWait: 2500,            // …a job busy with this paper is asked again after this long,
+    keepBusyTries: 3,              //   this many times
+    keepSnapshotWait: 20000,       // …and this long for the snapshot to be written
   };
 
   /** Connect a Yjs document to Firestore for the given paper.
@@ -568,6 +582,7 @@
     /* 3. New edits, by the server's commit time. Everything at or after the
      * newest thing read is delivered, whatever `seq` its writer gave it. */
     var lowerMs = Math.max(maxTsMs, savedAtMs);
+    var seenTsMs = lowerMs;      // V4.122 — the newest commit time this page has read (catchUp asks from here)
     var liveQuery = lowerMs
       ? updatesRef.where('ts', '>', new Date(lowerMs - T.listenOverlap)).orderBy('ts')
       : updatesRef.orderBy('ts');
@@ -578,6 +593,8 @@
           var data = change.doc.data();
           if (!data) return;
           noteSeq(data.seq || change.doc.id);
+          var tms = tsMillis(data.ts);
+          if (tms > seenTsMs) seenTsMs = tms;
           if (data.originId === originId) return; // skip own writes
           if (!data.bytes) return;
           try {
@@ -591,6 +608,44 @@
         console.warn('[paper-yjs] update subscription error:', err.message);
       },
     });
+
+    /* 3b. V4.122 — "does this page have every edit the server has?", asked
+     * outright. The listener above delivers edits as they are committed, but
+     * a page cannot tell a quiet paper from a listener that has fallen
+     * behind. Something that works out a change from the paper as it stands
+     * (a restore) asks first: one query for the edits committed since the
+     * newest one seen (less the same overlap the listener uses), from the
+     * server and not the cache. Applying an edit twice is harmless.
+     * Resolves true when the server answered, false when it did not.
+     * Cost: the edits of the last minute or so, at least one read. */
+    function catchUp(ms) {
+      return new Promise(function (resolve) {
+        var done = false;
+        function fin(v) { if (done) return; done = true; clearTimeout(timer); resolve(v); }
+        var timer = setTimeout(function () { fin(false); }, ms || 10000);
+        if (closed) { fin(false); return; }
+        var q = seenTsMs ? updatesRef.where('ts', '>', new Date(seenTsMs - T.listenOverlap)).orderBy('ts') : updatesRef.orderBy('ts');
+        var p;
+        try { p = q.get({ source: 'server' }); } catch (err) { fin(false); return; }
+        p.then(function (snap) {
+          if (done) return;
+          snap.forEach(function (d) {
+            var data = d.data();
+            if (!data) return;
+            noteSeq(data.seq || d.id);
+            var tms = tsMillis(data.ts);
+            if (tms > seenTsMs) seenTsMs = tms;
+            if (data.originId === originId || !data.bytes) return;
+            try { Y.applyUpdate(yDoc, b64ToBytes(data.bytes), 'remote'); }
+            catch (err) { console.warn('[paper-yjs] failed to apply an edit while catching up', d.id, err.message); }
+          });
+          fin(true);
+        }, function (err) {
+          console.warn('[paper-yjs] could not ask the server for new edits:', err && err.message);
+          fin(false);
+        });
+      });
+    }
 
     /* 4. Outgoing: throttle local updates, merge, write as one doc. Each batch
      * is handed to Firestore at once (so its own offline queue holds it); a
@@ -807,6 +862,61 @@
       if (!wroteSinceAsk) return;
       if (Date.now() - lastAsk < T.jobLeaveEvery) return;
       requestJob('leave', true);
+    }
+    /* V4.122 — a copy of the paper as it is now, kept BEFORE something
+     * replaces part of it (a restore, an import over an existing paper, Reset
+     * & re-import). Whoever calls this must not go on if it rejects.
+     *   1. everything typed on this page is written first, or the copy would
+     *      lack it: a page that is not "saved" gets no copy;
+     *   2. the server job is asked for a version (kind 'before': it folds
+     *      what is new and writes one, or names the version that already
+     *      holds this content);
+     *   3. if the job cannot (not reachable, still busy with this paper
+     *      after three more tries, the version step failed), a whole copy of the state goes to
+     *      papers/{id}/snapshots, as "Save version" did before V4.121.
+     * → { n } (a version) | { snapshot: id }.
+     * Cost: one call to the job, or one write of up to 1 MB. */
+    function keepBefore(label, note) {
+      label = String(label || 'Before a change').slice(0, 120);
+      note = String(note || '').slice(0, 1000);
+      function bounded(p, ms, what) {
+        return new Promise(function (resolve, reject) {
+          var done = false;
+          var timer = setTimeout(function () { if (!done) { done = true; reject(new Error(what + ' did not answer')); } }, ms);
+          Promise.resolve(p).then(function (v) { if (!done) { done = true; clearTimeout(timer); resolve(v); } },
+            function (e) { if (!done) { done = true; clearTimeout(timer); reject(e); } });
+        });
+      }
+      /* The job answers "locked" while another run has the paper (someone has just left it, and their edits are
+       * being folded: a second or two). That is worth waiting out before settling for a whole snapshot. */
+      function askJob(triesLeft) {
+        return bounded(requestJob('now', false, { version: { kind: 'before', label: label, note: note } }), T.keepJobWait, 'the lab cloud')
+          .then(function (r) {
+            if (triesLeft > 0 && r && r.json && r.json.skipped === 'locked') {
+              return new Promise(function (resolve) { setTimeout(resolve, T.keepBusyWait); }).then(function () { return askJob(triesLeft - 1); });
+            }
+            return r;
+          }, function () { return null; });
+      }
+      flushPending();
+      return whenIdle(T.disconnectWait).then(function (st) {
+        if (!st || st.state !== 'saved') throw new Error('what was typed on this page has not all reached the lab cloud');
+        return askJob(T.keepBusyTries);
+      }).then(function (r) {
+        var v = r && r.json && r.json.version;
+        if (v && v.n) return { n: v.n };
+        if (r && r.status === 403) throw new Error('only an author of this paper can keep a copy of it');
+        var bytes = Y.encodeStateAsUpdate(yDoc);
+        return bounded(paperRef.collection('snapshots').add({
+          name: label,
+          message: note,
+          stateBase64: bytesToB64(bytes),
+          takenBy: user.uid,
+          takenAt: firebase.firestore.FieldValue.serverTimestamp(),
+          bytes: bytes.length,
+          before: true,
+        }), T.keepSnapshotWait, 'the lab cloud').then(function (ref) { return { snapshot: ref.id }; });
+      });
     }
     if (jobUrl && serverConfirmed && logNew >= T.jobOpenAt) {
       openAskTimer = setTimeout(function () { openAskTimer = null; if (!closed) requestJob('open', false); }, T.jobOpenDelay);
@@ -1174,6 +1284,8 @@
         flushPending();
         return whenIdle(T.disconnectWait).then(function () { return requestJob(reason || 'now', false, extra); });
       },
+      catchUp: catchUp,                                         // V4.122 — every edit the server has, now
+      keepBefore: keepBefore,                                   // V4.122 — a copy of the paper before part of it is replaced
       logRead: logDocs.length,                                  // edits read from the log at open
       logNew: logNew,                                           // …of which not yet in the saved state
       disconnect: disconnect,

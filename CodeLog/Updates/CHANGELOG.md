@@ -4,6 +4,77 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.122] — 2026-12-04 — Paper builder: put back a paragraph, a section or the whole paper as a version had it, as an ordinary edit; no browser can rewind a paper any more
+
+Plan: [CodeLog/ClaudesPlan/V4.122_paper_restore.md](../ClaudesPlan/V4.122_paper_restore.md). Phase 3 of the paper
+program (audit finding A5). RM, rules and Cloud Functions.
+
+**Deploys still needed, by hand.** The page works before either: without the rules it restores without the claim,
+and a job that has not been updated writes the copy kept first as a named version.
+1. `firebase deploy --only firestore:rules`
+2. `firebase deploy --only functions:paperYjsJob,functions:paperYjsSweep`
+
+### What was wrong
+- Restore deleted the paper's whole edit log and overwrote its saved state with an old one. Anyone who still had the
+  paper open went on writing edits that no later reader could apply. Nothing took a copy first. It was offered to
+  lead authors while the rules allowed only an admin. "Reset & re-import" worked the same way (A5).
+
+### Added
+- **`rm/js/paper-restore.js`**: `apply(conn, target, scope)` makes a block, a section, a library or the whole paper
+  read as a version's content has it, in one Yjs transaction: text is spliced word by word (a citation or a formula
+  is one word; neighbouring operations are merged), a block is patched where it stands, a list's entries are matched
+  by id. Sections and the two "not yet placed" libraries share block ids, so restoring one takes its blocks back
+  from the others and sends home the blocks moved into it since. What it builds is the exact inverse of the
+  serializer, shapes the import's builder does not keep included. `preview` does the same on a copy and says how
+  large the edit would be. It throws a named reason before changing anything when it cannot run.
+- **`PaperRestore.run`**: everything typed is saved; the claim (`yjs_control/restore`, one author, held until that
+  author's edit is on the server); `conn.catchUp()`; the change worked out on a copy and refused if it is inexact,
+  changes nothing, touches a paragraph a co-author is in or a section marked complete, or would be over 700 KB;
+  `conn.keepBefore()`; the claim and the catch-up again; the change worked out afresh, and the copy kept again if
+  what the change would take away has itself changed meanwhile; the change; the claim marked done; a version of
+  kind `restored`. It never rejects.
+- **`conn.catchUp(ms)`** (`rm/js/paper-yjs.js`): one query, from the server, for the edits committed since the newest
+  this page has seen. **`conn.keepBefore(label)`**: a version of kind `before` from the job (asked again while the
+  job is busy with the paper), or a whole snapshot when the job cannot; rejects when no copy could be kept.
+- **The Versions panel**: "Restore from this…" on a version or an earlier snapshot; a button beside each paragraph
+  that changed or was removed, each section, each library, and one for the whole paper; a question in the panel
+  that says what would change; progress; the result, naming the copy. Offered to every author, not to a mentor.
+- Two more kinds of version, `before` and `restored` (`functions/paper-yjs-job-core.js`,
+  `functions/paper-version-write.js`). Neither is written when the last version already holds the content.
+- `scripts/tests/paper-restore.test.mjs`; sections 25 to 27 of `paper-yjs-job.test.mjs`; sections K and L of the
+  browser suite; 47 rule cases.
+
+### Changed
+- `firestore.rules`: no browser writes `yjs_snapshot/state`, or changes or deletes a document of `yjs_updates`, or
+  deletes one of `yjs_control` (an admin could do all three). `yjs_control/restore` may be created by an author who
+  names themself and the server's time, stamped again by its holder, and taken by another author once its holder
+  has marked it done or five minutes after its last stamp. A page running the old Restore or the old Reset is
+  refused at its first step.
+- `rm/js/paper-editor.js`: the old restore is gone. "Reset & re-import" (admin, local dev server only) keeps a copy,
+  then empties and rebuilds the paper in one transaction. The session gains `name` and `afterRestore()`.
+- `rm/js/paper-import-engine.js`: an update over an existing paper keeps a copy first and does not run without one;
+  `rm/js/paper-builder.js` says which version holds the paper as it was.
+- `rm/js/paper-export-bundle.js` exports the serializer's parts (`snapBlock`, `snapSection`, `snapEquation`,
+  `snapValue`, `snapY`); the copy in `functions/shared/` follows.
+- `rm/pages/paper-builder.html` (one script), `rm/css/paper-versions.css`, `scripts/tests/run-all.sh`, `sw.js`
+  (CACHE_VERSION 1095), `CodeLog/Architecture/ARCHITECTURE.md`.
+
+### Reviewed before it was committed
+The same independent reviewer as for V4.120 and V4.121. It found the patcher, the rules and the catch-up sound,
+and three things that mattered. A sentence that reached the restoring page while the copy was being kept was taken
+away by the restore without being in the copy: the copy is now kept again whenever what the restore would take
+away has changed. Two restores could still double the text when the first author's edit was slow to be written:
+the claim is now held until that edit is saved, not for a fixed time. And a paragraph that a restore removes or
+moves loses what a co-author who is offline types in it before they reconnect, which is how a delete works in Yjs
+and is true of the editor's own move: this is not fixed, it is said in the panel before such a restore, and the
+copy holds the paragraph as it was. Six refusals had no test; each has one now, and the test file fails against
+all 26 deliberately broken copies of the module. The plan lists every finding.
+
+### Firebase cost
+One restore: three writes for the claim, two queries for the last minute's edits, the version's content for the
+part restored, one or two job runs, and the edit itself. An import over an existing paper adds one job run. Nothing
+while nobody restores. The budget block is in the plan.
+
 ## [V4.121] — 2026-12-04 — Paper builder: versions kept automatically, with who changed which paragraph; a Versions panel that compares any two word by word
 
 Plan: [CodeLog/ClaudesPlan/V4.121_paper_versions.md](../ClaudesPlan/V4.121_paper_versions.md). Phase 2 of the paper

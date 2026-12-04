@@ -24,6 +24,8 @@
  *                 returning to the same paper: replace tree, skip comments)
  *     onProgress(evt) — evt = { phase, done, total, label }
  *   Pure helpers exposed for tests: _partition, _grantDocList.
+ *   Resolves { ok, figures, grantDocs, refItemIds, before }: `before` (V4.122,
+ *   update only) is the copy kept first, { n } a version or { snapshot } .
  */
 (function () {
   'use strict';
@@ -197,6 +199,23 @@
       var seedClaimed = false;
       if (!isUpdate && conn.claimSeed && conn.hadHistory === false) seedClaimed = await conn.claimSeed('import');
 
+      /* V4.122 — an update empties the paper and builds the bundle's tree in
+       * its place. A copy of the paper as it is now is kept first (a version
+       * from the server job, or a whole snapshot if the job cannot): if no
+       * copy can be kept the import does not run, and the paper stays as it
+       * was, still checked out. */
+      var keptBefore = null;
+      if (isUpdate) {
+        report('sections', 0, 1, 'Keeping a copy of the paper as it is now…');
+        try {
+          if (typeof conn.keepBefore !== 'function') throw new Error('this page cannot keep one; reload and import again');
+          keptBefore = await conn.keepBefore('Before the bundle was imported over it');
+        } catch (keepErr) {
+          throw new Error('A copy of the paper as it is now could not be kept (' + ((keepErr && keepErr.message) || keepErr) +
+            '), so the bundle was not imported. The paper is unchanged and still checked out.');
+        }
+      }
+
       // 1. Sections (narrative + references; grant-doc kinds filtered out).
       report('sections', 0, 1, isUpdate ? 'Replacing sections…' : 'Building sections…');
       conn.yDoc.transact(function () {
@@ -311,7 +330,7 @@
       }
 
       report('done', 1, 1, 'Import complete');
-      return { ok: true, figures: Object.keys(remap).length, grantDocs: grantEntries.length, refItemIds: refItemIds };
+      return { ok: true, figures: Object.keys(remap).length, grantDocs: grantEntries.length, refItemIds: refItemIds, before: keptBefore };
     } finally {
       // Flush pending Yjs updates to Firestore, then close. V4.119 —
       // disconnect() resolves when the last edit is written; it used to be

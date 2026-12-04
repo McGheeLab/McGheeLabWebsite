@@ -1,6 +1,8 @@
 # Architecture
 
-**Version:** V4.121 (Paper builder, versions: the server job writes a version after each fold that changed the content and when an author asks — `functions/paper-version-write.js`: `papers/{id}/versions/{n}` (an index of section and block hashes, what changed and whose edits did it), `versionBlobs/{hash}` (content, written once), `yjs_control/lastBy`; `rm/js/paper-version-core.js` (canonical form, index, word-level Myers diff that never cuts a citation or formula, `compare`) shared with the functions as byte-equal copies in `functions/shared/`; `rm/js/paper-versions.js` the Versions panel (list, compare, Save version, rename, earlier snapshots) on `PaperEditor.session()` — see the paper builder section)
+**Version:** V4.122 (Paper builder, restore: `rm/js/paper-restore.js` puts a paragraph, a section, a library or the whole paper back as a version or an earlier snapshot had it, as one ordinary Yjs transaction — text spliced word by word, blocks patched in place, lists matched by id, each node built as the exact inverse of the serializer — worked out on a copy first and read back; `PaperRestore.run` takes the claim `yjs_control/restore` (30 s, one author), asks the server for every edit (`conn.catchUp`), keeps a copy first (`conn.keepBefore`: a version of kind `before` from the job, or a whole snapshot), refuses a paragraph a co-author is in and a section marked complete; the Versions panel offers it to every author; an import over an existing paper and Reset & re-import keep the same copy first; `firestore.rules`: no browser, an admin's included, writes the saved state or changes or deletes an edit)
+
+**Prior:** V4.121 (Paper builder, versions: the server job writes a version after each fold that changed the content and when an author asks — `functions/paper-version-write.js`: `papers/{id}/versions/{n}` (an index of section and block hashes, what changed and whose edits did it), `versionBlobs/{hash}` (content, written once), `yjs_control/lastBy`; `rm/js/paper-version-core.js` (canonical form, index, word-level Myers diff that never cuts a citation or formula, `compare`) shared with the functions as byte-equal copies in `functions/shared/`; `rm/js/paper-versions.js` the Versions panel (list, compare, Save version, rename, earlier snapshots) on `PaperEditor.session()` — see the paper builder section)
 
 **Prior:** V4.120 (Paper builder, the server job: `functions/paper-yjs-job-core.js` + `paper-yjs-job.js` (`paperYjsJob` HTTPS, `paperYjsSweep` hourly) fold a paper's edit log into its saved state when the paper has changed — the whole log by the server's commit time, deletes only after 15 minutes in the saved state, a lock, a size guard, a self-check, backoff — replacing `yjs-compactor.js`; `onPaperAuthorSync` copies only on change and raises `papers/{id}.yjsDirty`; `rm/js/paper-yjs.js` reads the saved state a second time after the log and asks for the job; Yjs is one vendored file, `rm/vendor/yjs/yjs.mjs`, built by `scripts/vendor_yjs.mjs` from the package the functions pin — see the paper builder section)
 
@@ -254,7 +256,8 @@ flagged `yjsDirty` (`paperYjsSweep`). What it keeps true:
 
 **Anyone who writes `yjs_snapshot/state` from somewhere else** must know that a blind `set()` is how the job learns
 its own records no longer apply. A writer that kept the `chain` field while replacing the content would make the job
-delete edits the new state does not hold.
+delete edits the new state does not hold. Since V4.122 no browser can write it at all (the rules), and nothing in
+the site does: putting a paper back is an ordinary edit (see Restore below).
 
 Anything that changes how a paper is stored has to hold for three readers at once: this page, a tab still on the
 code from before the change, and the phone app, which carries its own copy of `rm/` until its next build.
@@ -291,6 +294,36 @@ when an author asks.
   (`PaperEditor.session()`) and nothing else of the page, reads the list once when opened, and for a comparison
   fetches only the sections whose hashes differ. The snapshots of before V4.121 (`papers/{id}/snapshots`, whole
   saved states) are read on request and shown in the same views.
+
+### Restore (V4.122)
+
+Putting part of a paper back is an ordinary edit (plan: [V4.122](../ClaudesPlan/V4.122_paper_restore.md)).
+[paper-restore.js](../../rm/js/paper-restore.js) reads the paper as it is on the page, works out the smallest
+change that makes a paragraph, a section, a library or the whole paper read as a version had it, and makes it in
+one Yjs transaction. Nothing is deleted from the edit log and the saved state is not written, so co-authors, tabs
+on older code and the phone app receive it as they receive typing.
+
+- **It builds the exact inverse of the serializer.** `PaperExportBundle` exports its parts (`snapBlock`,
+  `snapSection`, `snapEquation`, `snapValue`, `snapY`); `paper-restore.js` lists the fields it restores (`FIELDS`)
+  and `scripts/tests/paper-restore.test.mjs` fails if the serializer reads a field that is not in the list.
+  **A field added to the serializer must be added to `paper-restore.js`.**
+- **Sections and the two "not yet placed" libraries are one space of block ids.** Restoring one of them takes its
+  blocks back from the others and sends home the blocks moved into it since.
+- **`PaperRestore.run`** is the procedure: everything typed is saved; the claim `yjs_control/restore` (the rules
+  give it to one author until that author marks it done, which happens once the edit is on the server; two
+  restores of one text at one moment would insert it twice); `conn.catchUp()`; the change worked out on a copy
+  (refused if inexact, if a co-author is in a paragraph it changes, removes or rebuilds, if it changes a section
+  marked complete); `conn.keepBefore()` (no copy, no restore); the change worked out afresh, and the copy kept
+  again if what the change would take away is no longer what it was before the copy was asked for; the change; a
+  version of kind `restored`.
+- **A paragraph that changes place is removed and built again** (Yjs has no move), here as in the editor's own
+  move. What a co-author types into the old one before the change reaches their page is lost when it does.
+- **`conn.keepBefore(label)`** ([paper-yjs.js](../../rm/js/paper-yjs.js)) is what anything that replaces part of a
+  paper calls first: a version of kind `before` from the job, or, when the job cannot, a whole snapshot in
+  `papers/{id}/snapshots`. The bundle import over an existing paper and Reset & re-import call it too.
+- **No browser rewinds a paper.** The rules refuse every browser, an admin's included, a write of
+  `yjs_snapshot/state` and a change or delete of an edit. The old Restore and the old Reset did both; a page still
+  running them is refused at its first step.
 
 ### Yjs is one file in the repo (V4.120)
 

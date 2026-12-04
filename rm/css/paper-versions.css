@@ -82,6 +82,16 @@
 .pver-confirm { margin: 8px 0; padding: 10px 12px; border: 1px solid #fecaca; border-radius: 6px; background: var(--pver-del-bg); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pver-confirm-text { flex: 1 1 100%; color: var(--pver-del); }
 .pver-danger { background: var(--pver-del); color: #fff; border-color: var(--pver-del); }
+/* V4.122 — restoring: the box that says what "Restore from this…" does, a small button beside each thing that can
+ * be put back, and the question that opens under the button pressed. */
+.pver-rbox { margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--pver-line); border-radius: 6px; background: var(--pver-soft); }
+.pver-rbox-text { margin-bottom: 8px; }
+.pver-rbox-row, .pver-rrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pver-rrow { margin: 2px 0 4px; }
+.pver-rbtn { font-size: 12.5px; padding: 1px 10px; border-color: var(--pver-accent); color: var(--pver-accent); background: var(--pver-bg); }
+.pver-rbtn:hover { background: var(--pver-accent); color: #fff; }
+.pver-ask { flex: 1 1 100%; margin: 4px 0; border-color: #fcd34d; background: var(--pver-warn-bg); }
+.pver-ask .pver-confirm-text { color: var(--pver-fg); }
 
 .pver-wait, .pver-quiet { color: var(--pver-muted); font-size: 13px; padding: 4px 0; }
 .pver-lead { color: var(--pver-muted); margin-top: 4px; }

@@ -83,6 +83,11 @@ bctx.window.PaperSchemas = { shortId: (p) => p + Math.random().toString(36).slic
 vm.createContext(bctx);
 vm.runInContext(readFileSync(ROOT + 'rm/js/paper-tree-build.js', 'utf8'), bctx);
 const Build = bctx.window.PaperTreeBuild;
+/* V4.122 — the page's restore, to put back a paragraph from a version the job wrote (section 25). Run in this
+ * realm, as a page runs it (a plain object made in a vm context is not one Yjs will store). */
+const rwin = {};
+for (const f of ['rm/js/paper-version-core.js', 'rm/js/paper-export-bundle.js', 'rm/js/paper-restore.js']) new Function('window', readFileSync(ROOT + f, 'utf8')).call(rwin, rwin);
+const Restore = rwin.PaperRestore;
 
 const SOURCE = readFileSync(ROOT + 'rm/js/paper-yjs.js', 'utf8');
 const gitShow = (rev) => { try { return execSync('git show ' + rev + ':rm/js/paper-yjs.js', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) { return ''; } };
@@ -1235,6 +1240,252 @@ if (want(24)) {
   for (let i = 0; i < 7; i++) await putEdit(P3, w3.type(i + ' '));
   const asked = await core.handleRequest(Object.assign(vEnv({ capEdits: 3 }), { verifyIdToken }), { method: 'POST', authorization: 'Bearer tok-lead', body: { paperId: P3, reason: 'now', version: { label: 'All of it' } } });
   eq('Save version on a paper with more edits than one run takes: it goes on until the version is of everything', [asked.json.ok, asked.json.version && asked.json.version.kind, textOf(await stateOf(P3))], [true, 'named', w3.text()]);
+}
+
+/* ════════ 25. the copy kept before a restore, the restore, and the version after it ════════ */
+section('25. a restore: the copy kept first, the paragraph put back from a stored version, the version after');
+if (want(25)) {
+  const P = 'v-restore'; await seedPaper(P);
+  await adb.doc('users/lead').set({ role: 'editor', name: 'Lena Lead' });
+  await adb.doc('users/coau').set({ role: 'editor', name: 'Cole Coauthor' });
+  const page = new Y.Doc();                                    // the paper as the restoring author's page holds it
+  const edit = (fn) => { let u = null; const h = (x) => { u = u ? Y.mergeUpdates([u, x]) : x; }; page.on('update', h); fn(page.getMap('paper')); page.off('update', h); return u; };
+  const body = (pm, sid, bid) => pm.get('sections').toArray().find((x) => x.get('id') === sid).get('children').toArray().find((b) => b.get('id') === bid).get('body');
+  const para = (id, text) => ({ id, kind: 'paragraph', body: text });
+  const verifyIdToken = async (t) => { const m = /^tok-(.+)$/.exec(t); if (!m) throw new Error('bad'); return { uid: m[1] }; };
+  const call = (uid, body2) => core.handleRequest(Object.assign(vEnv(), { verifyIdToken }), { method: 'POST', authorization: 'Bearer tok-' + uid, body: body2 });
+  const vdoc = async (n) => { const d = await adb.doc(`papers/${P}/versions/${String(n).padStart(6, '0')}`).get(); return d.exists ? d.data() : null; };
+  const versionCount = async () => (await adb.collection(`papers/${P}/versions`).get()).size;
+
+  await putEdit(P, edit((pm) => page.transact(() => Build.buildInto(pm, { tree: { meta: { title: 'Gels' }, sections: [
+    { id: 's-res', kind: 'results', label: 'Results', children: [para('p1', 'Gels reached 30 kPa after ten minutes [@smith2020].'), para('p2', 'Cells spread within four hours.')] }] } }, Y))), { uid: 'lead' });
+  eq('(version 1: the paper as first written)', (await core.runJob(vEnv(), P, { reason: 'sweep' })).version.n, 1);
+
+  // the copy asked for when nothing has changed since the last version: that version is the copy
+  const b0 = await call('lead', { paperId: P, reason: 'now', version: { kind: 'before', label: 'Before putting a paragraph back' } });
+  eq('a copy asked for when the last version already holds the paper: no new version, and the answer names that one', [b0.status, b0.json.ok, b0.json.version.n, b0.json.version.skipped, await versionCount()], [200, true, 1, 'unchanged', 1]);
+
+  // a co-author rewrites p1; the lead decides to put it back, and the copy is kept first
+  await putEdit(P, edit((pm) => page.transact(() => { const b = body(pm, 's-res', 'p1'); b.delete(0, b.length); b.insert(0, 'Gels were soft.'); })), { uid: 'coau' });
+  skew += 16 * MIN;
+  const b1 = await call('lead', { paperId: P, reason: 'now', version: { kind: 'before', label: 'Before putting a paragraph of “Results” back from version 1' } });
+  const v2 = await vdoc(2);
+  eq('the copy kept before a restore: the waiting edit is folded, and version 2 is of kind "before", named, and the asker\'s', [b1.json.ok, b1.json.folded, b1.json.version.n, v2.kind, v2.label, v2.askedBy, v2.names.lead],
+    [true, 1, 2, 'before', 'Before putting a paragraph of “Results” back from version 1', 'lead', 'Lena Lead']);
+  eq('…it records the co-author\'s rewrite as theirs', v2.changes.list.map((e) => e.b + ':' + e.t + ':' + e.by.join('+')), ['p1:changed:coau']);
+  eq('a mentor may not ask for one', (await call('mentor', { paperId: P, reason: 'now', version: { kind: 'before', label: 'x' } })).status, 403);
+
+  // the page reads version 1 back from what the job stored, and puts the paragraph back with the page's own code
+  const v1 = await vdoc(1);
+  const blobs = {};
+  for (const h of v1.sections.map((x) => x.hash).concat(Core.LIBS.map((k) => v1.libs[k]))) blobs[h] = JSON.parse((await adb.doc(`papers/${P}/versionBlobs/${h}`).get()).data().json);
+  const target = Core.fromVersion(v1, blobs);
+  let rep = null;
+  const eRestore = edit(() => { rep = Restore.apply({ Y, yDoc: page }, target, { kind: 'block', id: 'p1' }); });
+  eq('the page puts the paragraph back from the stored version, exactly', [rep.changed, rep.equal, rep.blocks.patched, body(page.getMap('paper'), 's-res', 'p1').toString()], [true, true, ['p1'], 'Gels reached 30 kPa after ten minutes [@smith2020].']);
+  await putEdit(P, eRestore, { uid: 'lead' });
+  skew += 16 * MIN;
+  const a1 = await call('lead', { paperId: P, reason: 'now', version: { kind: 'restored', label: 'Put a paragraph of “Results” back from version 1' } });
+  const v3 = await vdoc(3);
+  eq('the version after: kind "restored", named, the paragraph changed by the one who restored it', [a1.json.version.n, v3.kind, v3.label, v3.changes.list.map((e) => e.b + ':' + e.t + ':' + e.by.join('+'))],
+    [3, 'restored', 'Put a paragraph of “Results” back from version 1', ['p1:changed:lead']]);
+  eq('…and the section reads as it did in version 1: the same hash, so nothing is stored again', [v3.sections[0].hash === v1.sections[0].hash, v3.contentHash === v1.contentHash], [true, true]);
+  const loaded = new Y.Doc(); Y.applyUpdate(loaded, Buffer.from((await stateOf(P)).stateBase64, 'base64'));
+  eq('the saved state every page loads holds the restored text', body(loaded.getMap('paper'), 's-res', 'p1').toString(), 'Gels reached 30 kPa after ten minutes [@smith2020].');
+
+  const a2 = await call('lead', { paperId: P, reason: 'now', version: { kind: 'restored', label: 'again' } });
+  eq('a "restored" version of a paper that has not changed since is not written twice', [a2.json.version.skipped, a2.json.version.n, await versionCount()], ['unchanged', 3, 3]);
+  const odd = await call('lead', { paperId: P, reason: 'now', version: { kind: 'no-such-kind', label: 'Named after all' } });
+  eq('a kind the job does not know is a version an author is naming', [(await vdoc(4)).kind, odd.json.version.n], ['named', 4]);
+}
+
+/* ════════ 26. the copy a page keeps first, and catching up ════════ */
+section('26. conn.keepBefore: a version from the job, or a snapshot; conn.catchUp: every edit the server has');
+if (want(26)) {
+  const verifyIdToken = async (t) => { const m = /^tok-(.+)$/.exec(t); if (!m) throw new Error('bad token'); return { uid: m[1] }; };
+  const hits = [];
+  let mode = 'versions';                 // 'versions' | 'old' (a function from before V4.121) | 'busy' | 'broken'
+  const server = http.createServer(async (req, res) => {
+    let body = ''; for await (const c of req) body += c;
+    let json = null; try { json = body ? JSON.parse(body) : null; } catch (e) {}
+    hits.push({ kind: json && json.version && json.version.kind, label: json && json.version && json.version.label });
+    if (mode === 'broken') { res.writeHead(500); res.end('boom'); return; }
+    if (mode === 'busy') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: false, skipped: 'locked' })); return; }
+    const r = await core.handleRequest(Object.assign(mode === 'old' ? noVersions() : jobEnv(), { verifyIdToken }), { method: req.method, authorization: req.headers.authorization || '', body: json });
+    res.writeHead(r.status, { 'content-type': 'application/json' }); res.end(r.json == null ? '' : JSON.stringify(r.json));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const jobUrl = 'http://127.0.0.1:' + server.address().port + '/paperYjsJob';
+  const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); } }; };
+  const versionsOf = async (P) => (await adb.collection(`papers/${P}/versions`).get()).docs.map((d) => d.data()).sort((a, b) => a.n - b.n);
+  const snapsOf = async (P) => (await adb.collection(`papers/${P}/snapshots`).get()).docs.map((d) => Object.assign({ id: d.id }, d.data()));
+  const fails = async (p) => { try { await p; return ''; } catch (e) { return String((e && e.message) || e); } };
+  const KT = Object.assign({}, TIMING, { keepJobWait: 4000, keepSnapshotWait: 4000, keepBusyWait: 60, keepBusyTries: 3 });
+
+  const P = 'k-keep'; await seedPaper(P);
+  const conn = await device('lead', { token: true, storage: store() }).open(P, { jobUrl, timing: KT });
+  conn.yDoc.getText('probe').insert(0, 'typed just now ');           // not yet written when the copy is asked for
+  const k1 = await conn.keepBefore('Before putting the whole paper back from version 3');
+  const v = await versionsOf(P);
+  eq('the copy is a version from the job: what the page had typed is written, folded, and in it', [k1, v.length, v[0].kind, v[0].label, v[0].askedBy, textOf(await stateOf(P)), hits[0].kind],
+    [{ n: 1 }, 1, 'before', 'Before putting the whole paper back from version 3', 'lead', 'typed just now ', 'before']);
+  const k2 = await conn.keepBefore('Before something else');
+  eq('asked again with nothing new: the same version is the copy, and no other is written', [k2, (await versionsOf(P)).length, (await snapsOf(P)).length], [{ n: 1 }, 1, 0]);
+
+  // the job is busy with the paper for a moment (someone has just left it): asked again, it answers
+  const PB = 'k-busy-once'; await seedPaper(PB);
+  const cb = await device('lead', { token: true, storage: store() }).open(PB, { jobUrl, timing: KT });
+  cb.yDoc.getText('probe').insert(0, 'worth waiting for ');
+  mode = 'busy';
+  setTimeout(() => { mode = 'versions'; }, 90);
+  const asksBefore = hits.length;
+  const kb = await cb.keepBefore('Before a restore');
+  eq('a job that is busy for a moment is asked again, and the copy is a version after all', [kb, hits.length - asksBefore > 1, (await snapsOf(PB)).length], [{ n: 1 }, true, 0]);
+
+  // the job cannot: three ways, each ends in a whole snapshot
+  for (const [m, why] of [['old', 'a function that keeps no versions'], ['busy', 'the job still busy with this paper after four tries'], ['broken', 'the function failing']]) {
+    mode = m;
+    const Pm = 'k-' + m; await seedPaper(Pm);
+    const c = await device('coau', { token: true, storage: store() }).open(Pm, { jobUrl, timing: KT });
+    c.yDoc.getText('probe').insert(0, 'kept as it is ');
+    const k = await c.keepBefore('Before a restore', 'why');
+    const sn = (await snapsOf(Pm))[0] || {};
+    const back = new Y.Doc(); if (sn.stateBase64) Y.applyUpdate(back, Buffer.from(sn.stateBase64, 'base64'));
+    eq('with ' + why + ': a whole snapshot, signed, holding the paper as it is', [k.snapshot === sn.id, sn.name, sn.message, sn.takenBy, sn.before, back.getText('probe').toString(), (await versionsOf(Pm)).length],
+      [true, 'Before a restore', 'why', 'coau', true, 'kept as it is ', 0]);
+  }
+  mode = 'versions';
+
+  // no copy: the caller must not go on
+  const reader = await device('mentor', { token: true, storage: store() }).open(P, { jobUrl, timing: KT });
+  const noMentor = await fails(reader.keepBefore('Before x'));
+  truthy('a mentor gets no copy, and no snapshot is written in their name', /only an author/.test(noMentor) && (await snapsOf(P)).length === 0, noMentor);
+  const PL = 'k-locked'; await seedPaper(PL, { checkedOutByUid: 'someone-else' });
+  const lockedOut = await device('lead', { token: true, storage: store() }).open(PL, { jobUrl, timing: KT });
+  lockedOut.yDoc.getText('probe').insert(0, 'refused ');
+  const before = hits.length;
+  const noSave = await fails(lockedOut.keepBefore('Before x'));
+  truthy('a page whose own typing the server refused gets no copy: it would lack that typing', /has not all reached/.test(noSave) && hits.length === before && (await snapsOf(PL)).length === 0, noSave);
+  const PD = 'k-down'; await seedPaper(PD);
+  const refuseSnap = (db) => new Proxy(db, { get(t, k) {
+    if (k === 'collection') return (n) => { const col = t.collection(n); if (n !== 'papers') return col;
+      return new Proxy(col, { get(ct, ck) { if (ck === 'doc') return (id) => { const ref = ct.doc(id); return new Proxy(ref, { get(rt, rk) {
+        if (rk === 'collection') return (sub) => (sub === 'snapshots' ? { add: () => Promise.reject(Object.assign(new Error('too large'), { code: 'invalid-argument' })) } : rt.collection(sub));
+        const rv = rt[rk]; return typeof rv === 'function' ? rv.bind(rt) : rv; } }); };
+        const cv = ct[ck]; return typeof cv === 'function' ? cv.bind(ct) : cv; } }); };
+    const v2 = t[k]; return typeof v2 === 'function' ? v2.bind(t) : v2; } });
+  mode = 'broken';
+  const down = await device('lead', { token: true, storage: store(), wrapDb: refuseSnap }).open(PD, { jobUrl, timing: KT });
+  const noCopy = await fails(down.keepBefore('Before x'));
+  truthy('the job failing AND the snapshot refused: keepBefore rejects', /too large/.test(noCopy), noCopy);
+  mode = 'versions';
+  await new Promise((r) => server.close(r));
+
+  /* catchUp. This page's live listener on the edit log is cut (it never delivers), which is what a listener that
+   * has fallen behind looks like from the inside. */
+  const mute = (PP, st) => { const wrapQuery = (q) => new Proxy(q, { get(t, k) {
+      if (k === 'onSnapshot') return () => () => {};
+      if (k === 'get') return (...a) => (st.dead ? new Promise(() => {}) : (st.fail ? Promise.reject(new Error('unavailable')) : t.get(...a)));
+      if (k === 'where' || k === 'orderBy' || k === 'limit' || k === 'startAfter') return (...a) => wrapQuery(t[k](...a));
+      const x = t[k]; return typeof x === 'function' ? x.bind(t) : x; } });
+    const wrapDoc = (ref) => new Proxy(ref, { get(t, k) { if (k === 'collection') return (n) => (n === 'yjs_updates' && t.path === 'papers/' + PP ? wrapQuery(t.collection(n)) : t.collection(n)); const x = t[k]; return typeof x === 'function' ? x.bind(t) : x; } });
+    const wrapCol = (col) => new Proxy(col, { get(t, k) { if (k === 'doc') return (id) => wrapDoc(id === undefined ? t.doc() : t.doc(id)); const x = t[k]; return typeof x === 'function' ? x.bind(t) : x; } });
+    return (db) => new Proxy(db, { get(t, k) { if (k === 'collection') return (n) => (n === 'papers' ? wrapCol(t.collection(n)) : t.collection(n)); const x = t[k]; return typeof x === 'function' ? x.bind(t) : x; } }); };
+  const PC = 'k-catch'; await seedPaper(PC);
+  const st = { dead: false, fail: false };
+  const deaf = await device('lead', { wrapDb: mute(PC, st) }).open(PC);
+  const other = await device('coau').open(PC);
+  other.yDoc.getText('probe').insert(0, 'from the co-author ');
+  await other.flush(3000);
+  await sleep(400);
+  eq('(a page whose listener has fallen behind does not have a co-author\'s edit)', probe(deaf), '');
+  eq('catchUp asks the server, applies what is new, and says the server answered', [await deaf.catchUp(3000), probe(deaf)], [true, 'from the co-author ']);
+  eq('…asked again with nothing new: still true, and nothing is applied twice', [await deaf.catchUp(3000), probe(deaf)], [true, 'from the co-author ']);
+  deaf.yDoc.getText('probe').insert(0, 'mine ');
+  await deaf.flush(3000);
+  eq('…its own edits are not applied to itself again', [await deaf.catchUp(3000), probe(deaf)], [true, 'mine from the co-author ']);
+  st.fail = true;
+  eq('when the server cannot be asked it says so', await deaf.catchUp(3000), false);
+  st.fail = false; st.dead = true;
+  const t0 = Date.now();
+  eq('…and when the server never answers, after the wait it was given', [await deaf.catchUp(250), Date.now() - t0 < 2000], [false, true]);
+}
+
+/* ════════ 27. an import over an existing paper keeps a copy first ════════ */
+section('27. importing a bundle over a paper: the copy first, or no import');
+if (want(27)) {
+  const verifyIdToken = async (t) => { const m = /^tok-(.+)$/.exec(t); if (!m) throw new Error('bad token'); return { uid: m[1] }; };
+  let up = true;
+  const server = http.createServer(async (req, res) => {
+    let body = ''; for await (const c of req) body += c;
+    if (!up) { res.writeHead(500); res.end('down'); return; }
+    let json = null; try { json = body ? JSON.parse(body) : null; } catch (e) {}
+    const r = await core.handleRequest(Object.assign(jobEnv(), { verifyIdToken }), { method: req.method, authorization: req.headers.authorization || '', body: json });
+    res.writeHead(r.status, { 'content-type': 'application/json' }); res.end(r.json == null ? '' : JSON.stringify(r.json));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const jobUrl = 'http://127.0.0.1:' + server.address().port + '/paperYjsJob';
+  const store = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); } }; };
+  const ENGINE = readFileSync(ROOT + 'rm/js/paper-import-engine.js', 'utf8');
+  const KT = Object.assign({}, TIMING, { keepJobWait: 4000, keepSnapshotWait: 4000, keepBusyWait: 80, keepBusyTries: 3 });
+  /* The import engine as the papers list runs it, for one signed-in person. PaperYjs.connect is given the test's
+   * job address and timings: nothing here may reach the real function. */
+  function engine(uid, o) {
+    const dev = device(uid, Object.assign({ token: true, storage: store() }, o || {}));
+    const win = { PaperTreeBuild: Build, PaperSchemas: bctx.window.PaperSchemas,
+      PaperYjs: Object.assign({}, dev.PY, { connect: (id, opts) => dev.PY.connect(id, Object.assign({ timing: KT, touchActivity: false, jobUrl }, opts || {})).then((c) => { OPEN.push(c); return c; }) }) };
+    const fb = { db: () => { throw new Error('not used here'); }, getUser: () => ({ uid }), getProfile: () => ({ name: uid }) };
+    new Function('window', 'firebase', 'firebridge', 'api', 'atob', 'Blob', ENGINE).call(win, win, firebase, fb, { load: async () => ({ items: [] }) }, (x) => Buffer.from(x, 'base64').toString('binary'), globalThis.Blob);
+    return { run: win.PaperImportEngine.run, dev };
+  }
+  const para = (id, text) => ({ id, kind: 'paragraph', body: text });
+  const bundle = (text) => ({ tree: { meta: { title: 'Gels' }, sections: [{ id: 's1', kind: 'results', label: 'Results', children: [para('p1', text)] }] } });
+  const bodyNow = async (P) => {             // what the paper holds: its saved state and every edit in the log
+    const d = new Y.Doc(); const stt = await stateOf(P); if (stt && stt.stateBase64) Y.applyUpdate(d, Buffer.from(stt.stateBase64, 'base64'));
+    for (const e of (await adb.collection(`papers/${P}/yjs_updates`).get()).docs) Y.applyUpdate(d, Buffer.from(e.data().bytes, 'base64'));
+    const secs = d.getMap('paper').get('sections'); return secs && secs.length ? secs.get(0).get('children').toArray().map((b) => String(b.get('body'))).join('|') : '';
+  };
+  const versionsOf = async (P) => (await adb.collection(`papers/${P}/versions`).get()).docs.map((d) => d.data()).sort((a, b) => a.n - b.n);
+
+  const P = 'i-update'; await seedPaper(P, { checkedOutByUid: 'lead' });
+  const first = await engine('lead').run({ manifest: bundle('The paper as first imported.'), assets: {}, slug: P, mode: 'create' });
+  eq('(a new paper is imported; nothing is kept first, there being nothing)', [first.ok, first.before, await bodyNow(P)], [true, null, 'The paper as first imported.']);
+  // (the importing page asked the job as it left, so version 1 exists by now; a co-author's edit then waits in the log)
+  truthy('(the job folded the new paper when the importing page left it)', await until(async () => (await versionsOf(P)).length === 1 && (await jobOf(P)).lockAt === 0, 6000));
+  const late = new Y.Doc(); Y.applyUpdate(late, Buffer.from((await stateOf(P)).stateBase64, 'base64'));
+  let lateEdit = null; late.on('update', (u) => { lateEdit = u; });
+  const lb = late.getMap('paper').get('sections').get(0).get('children').get(0).get('body'); lb.insert(lb.length, ' Then a co-author added this.');
+  await adb.doc('papers/' + P).update({ checkedOutByUid: null });       // (typed before the paper was checked out)
+  await putEdit(P, lateEdit, { uid: 'coau' });
+  await adb.doc('papers/' + P).update({ checkedOutByUid: 'lead' });
+  skew += 16 * MIN;
+  const second = await engine('lead').run({ manifest: bundle('The paper as edited in the repository.'), assets: {}, slug: P, mode: 'update' });
+  const vs = await versionsOf(P);
+  const kept = vs.find((x) => x.kind === 'before');
+  const blob = kept ? JSON.parse((await adb.doc(`papers/${P}/versionBlobs/${kept.sections[0].hash}`).get()).data().json) : null;
+  eq('an update keeps a version first, and that version is the paper as it WAS, the last edit included', [second.ok, second.before && second.before.n === (kept && kept.n), kept && kept.label, blob && blob.children[0].body, kept && kept.changes.list.map((e) => e.b + ':' + e.by.join('+'))],
+    [true, true, 'Before the bundle was imported over it', 'The paper as first imported. Then a co-author added this.', ['p1:coau']]);
+  eq('…and then replaces the paper', await bodyNow(P), 'The paper as edited in the repository.');
+
+  // no copy can be kept: the job is down and the snapshot is refused
+  up = false;
+  const refuseSnap = (db) => new Proxy(db, { get(t, k) {
+    if (k === 'collection') return (n) => { const col = t.collection(n); if (n !== 'papers') return col;
+      return new Proxy(col, { get(ct, ck) { if (ck === 'doc') return (id) => { const ref = ct.doc(id); return new Proxy(ref, { get(rt, rk) {
+        if (rk === 'collection') return (sub) => (sub === 'snapshots' ? { add: () => Promise.reject(Object.assign(new Error('refused'), { code: 'permission-denied' })) } : rt.collection(sub));
+        const rv = rt[rk]; return typeof rv === 'function' ? rv.bind(rt) : rv; } }); };
+        const cv = ct[ck]; return typeof cv === 'function' ? cv.bind(ct) : cv; } }); };
+    const v2 = t[k]; return typeof v2 === 'function' ? v2.bind(t) : v2; } });
+  let msg = '';
+  try { await engine('lead', { wrapDb: refuseSnap }).run({ manifest: bundle('A third text that must not land.'), assets: {}, slug: P, mode: 'update' }); } catch (e) { msg = String(e.message || e); }
+  truthy('with no copy kept, the import does not run and says why', /could not be kept/.test(msg) && /not imported/.test(msg), msg);
+  eq('…and the paper is as it was', await bodyNow(P), 'The paper as edited in the repository.');
+  // the job down, the snapshot allowed: the copy is a snapshot, and the import runs
+  const third = await engine('lead').run({ manifest: bundle('A fourth text.'), assets: {}, slug: P, mode: 'update' });
+  const snaps = (await adb.collection(`papers/${P}/snapshots`).get()).docs.map((d) => d.data());
+  eq('with the job down the copy is a snapshot, and the import runs', [third.ok, !!(third.before && third.before.snapshot), snaps.length, snaps[0] && snaps[0].name, await bodyNow(P)],
+    [true, true, 1, 'Before the bundle was imported over it', 'A fourth text.']);
+  await new Promise((r) => server.close(r));
 }
 
 /* ── done ── */

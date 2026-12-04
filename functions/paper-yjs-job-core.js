@@ -208,7 +208,9 @@ async function moveAside(db, heldRef, held, extra, cfg) {
  *  env:  { db, Y, FieldValue, now?, log?, cfg?, hooks?, versions? }   (hooks: awaited at two points, for the tests;
  *         versions: paper-version-write.js — with it, a run that changed the content writes a version)
  *  opts: { reason: 'sweep' | 'open' | 'leave' | 'now', dirty?: boolean, version?: { kind, label, note, by, byName } }
- *        `version`: an author asks for one (V4.121); it is written even if nothing changed.
+ *        `version`: an author asks for one (V4.121). A 'named' one is written even if nothing changed; a
+ *        'compiled', 'before' or 'restored' one (V4.122) only if the content is new, and otherwise the answer
+ *        names the version that already holds it.
  *        `now` is a person asking: it skips the wait and a stuck mark, never the lock.
  *        `dirty: false` says the caller has just read papers/{id} and the flag is already clear.
  *  Resolves to a summary; never rejects (a failure is recorded where it can be and returned as `error`). */
@@ -622,7 +624,9 @@ async function handleRequest(env, req) {
   if (!allowed) return { status: 403, json: { error: 'not an author of this paper' } };
 
   /* V4.121 — an author asks for a version (named, or the one taken as a compile starts), or attaches the finished
-   * compile to it. Not for a mentor: a version is a statement about the paper by someone who writes it. */
+   * compile to it. Not for a mentor: a version is a statement about the paper by someone who writes it.
+   * V4.122 — also the copy kept before a restore or an import replaces part of the paper, and the version taken
+   * just after a restore. */
   const ask = (body.version && typeof body.version === 'object') ? body.version : null;
   if (ask) {
     let writer = isAuthor;
@@ -636,7 +640,9 @@ async function handleRequest(env, req) {
       const r = await env.versions.attachCompile({ paperRef: db.collection('papers').doc(paperId), n: ask.attach, compile: String(ask.compile || ''), FieldValue: env.FieldValue });
       return { status: r.error ? 404 : 200, json: Object.assign({ ok: !r.error, paperId: paperId }, r) };
     }
-    const request = { kind: ask.kind === 'compiled' ? 'compiled' : 'named', label: String(ask.label || ''), note: String(ask.note || ''), by: uid };
+    // V4.122 — 'before' (the copy kept before a restore or an import replaces part of the paper) and 'restored'
+    // (the paper just after a restore). Anything else an author sends is a version they are naming.
+    const request = { kind: ['compiled', 'before', 'restored'].indexOf(ask.kind) >= 0 ? ask.kind : 'named', label: String(ask.label || ''), note: String(ask.note || ''), by: uid };
     let res = await runJob(env, paperId, { reason: 'now', dirty: p.yjsDirty === true, version: request });
     // more edits than one run takes: go on until the paper is whole, then the version is of all of it
     for (let i = 0; i < 4 && res.more && !res.version && !res.error && !res.skipped; i++) {

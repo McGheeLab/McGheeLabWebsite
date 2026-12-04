@@ -218,7 +218,7 @@ function firstOf() {
 
 /** Write a version of `doc`, if there is one to write.
  *  a: { db, FieldValue, now, paperRef, Y, doc, touches, request, gap }
- *     request: null (automatic) | { kind: 'named' | 'compiled', label, note, by, byName }
+ *     request: null (automatic) | { kind: 'named' | 'compiled' | 'before' | 'restored', label, note, by, byName }
  *     gap: an earlier fold wrote no version and left no record of whose edits it held
  *  → { n, kind, count } | { skipped: 'unchanged', n } */
 async function write(a) {
@@ -230,14 +230,16 @@ async function write(a) {
   const content = Bundle.serialize({ Y: Y, yDoc: doc });
   const idx = Core.index(content, sha);
   const contentHash = sha(Core.contentKey(idx));
-  const kind = request ? (request.kind === 'compiled' ? 'compiled' : 'named') : 'auto';
+  const kind = request ? (['compiled', 'before', 'restored'].indexOf(request.kind) >= 0 ? request.kind : 'named') : 'auto';
 
   const versions = paperRef.collection('versions');
   const last = await versions.orderBy('n', 'desc').limit(1).get();
   const prev = last.empty ? null : (last.docs[0].data() || null);
   const prevN = prev ? (typeof prev.n === 'number' ? prev.n : (parseInt(last.docs[0].id, 10) || 0)) : 0;
   /* Nothing changed: an automatic version is not written, and neither is a compile's (the compile is attached to
-   * the version that already holds this content). Only an author naming the present state gets a document. */
+   * the version that already holds this content), nor the copy asked for before a restore or an import (V4.122:
+   * the version that already holds this content IS that copy, and the answer names it). Only an author naming
+   * the present state gets a document. */
   if (kind !== 'named' && prev && prev.contentHash === contentHash) return { skipped: 'unchanged', n: prevN, kind: prev.kind || 'auto' };
   const n = prevN + 1;
 

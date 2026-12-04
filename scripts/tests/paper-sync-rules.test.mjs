@@ -1,4 +1,5 @@
-/* V4.119 — rules for the seed claim and for resolving a comment; V4.120 — the server job's record.
+/* V4.119 — rules for the seed claim and for resolving a comment; V4.120 — the server job's record;
+ * V4.121 — versions; V4.122 — the restore claim, and the saved state and the edit log closed to every browser.
  *
  *   papers/{id}/yjs_control/seed   the ONE client that may seed a brand-new
  *                                  paper; taken in a transaction by an author
@@ -19,7 +20,7 @@ import { doc, setDoc, updateDoc, deleteDoc, getDoc, serverTimestamp, Timestamp, 
 
 setLogLevel('silent');
 
-const RULES = new URL('../../firestore.rules', import.meta.url).pathname;
+const RULES = process.env.PAPER_RULES || new URL('../../firestore.rules', import.meta.url).pathname;   // PAPER_RULES=<file>: another rules file
 const env = await initializeTestEnvironment({
   projectId: 'demo-mcgheelab-paper',
   firestore: { rules: readFileSync(RULES, 'utf8'), host: '127.0.0.1', port: 8199 }
@@ -80,7 +81,7 @@ await raw(async (d) => { await setDoc(seedDoc(d), { by: 'lead', at: Timestamp.fr
 await mustDeny ('a mentor takes over an abandoned claim',    () => setDoc(seedDoc(mentor), claim('mentor')));
 await mustDeny ('a co-author takes it over in the old holder\'s name', () => setDoc(seedDoc(coau), claim('lead')));
 await mustAllow('a co-author takes over an unfinished claim three minutes old', () => setDoc(seedDoc(coau), claim('coau')));
-await mustAllow('an admin deletes it (Reset & re-import)',   () => deleteDoc(seedDoc(admin)));
+await mustDeny ('an admin deletes it from a browser (V4.122: Reset & re-import no longer deletes anything)', () => deleteDoc(seedDoc(admin)));
 
 console.log('\n── comments: any author resolves; the body stays its writer\'s ──');
 await raw(async (d) => {
@@ -117,7 +118,7 @@ await mustDeny ('an author deletes it',                          () => deleteDoc
 await mustAllow('an author reads it',                            () => getDoc(jobDoc(lead)));
 await mustAllow('a mentor reads it',                             () => getDoc(jobDoc(mentor)));
 await mustDeny ('a lab member not on the paper reads it',        () => getDoc(jobDoc(other)));
-await mustAllow('an admin deletes it (Reset & re-import)',       () => deleteDoc(jobDoc(admin)));
+await mustDeny ('an admin deletes it from a browser (V4.122)',    () => deleteDoc(jobDoc(admin)));
 await mustDeny ('an author reads a held edit',                   () => getDoc(heldDoc(lead, 'e1')));
 await mustDeny ('an author writes a held edit',                  () => setDoc(heldDoc(lead, 'e2'), { bytes: 'AAA=' }));
 await mustDeny ('an admin reads a held edit from a browser',     () => getDoc(heldDoc(admin, 'e1')));
@@ -153,6 +154,77 @@ await mustDeny ('a label longer than 120 characters',             () => updateDo
 await mustDeny ('a mentor names a version',                       () => updateDoc(ver(mentor, '000001'), { label: 'x', note: '', labelBy: 'mentor', labelAt: serverTimestamp() }));
 await mustDeny ('an author deletes a version',                    () => deleteDoc(ver(lead, '000001')));
 await mustDeny ('an admin writes one from a browser',             () => setDoc(ver(admin, '000003'), { n: 3 }));
+
+/* V4.122 — putting part of a paper back as a version had it is an ordinary edit, made by one author at a time:
+ * the claim. And nothing a browser can do rewinds a paper any more: no browser writes the saved state, or changes
+ * or deletes an edit, an admin's included. */
+console.log('\n── the restore claim ──');
+const restoreDoc = (db) => doc(db, `papers/${PAPER}/yjs_control/restore`);
+const hold = (uid, name) => ({ by: uid, name: name || uid, at: serverTimestamp(), what: 'the section “Results” from version 9', done: false });
+await mustDeny ('a mentor takes it',                              () => setDoc(restoreDoc(mentor), hold('mentor')));
+await mustDeny ('a lab member not on the paper takes it',         () => setDoc(restoreDoc(other), hold('other')));
+await mustDeny ('signed out',                                     () => setDoc(restoreDoc(anon), hold('x')));
+await mustDeny ('an author takes it in someone else\'s name',     () => setDoc(restoreDoc(coau), hold('lead')));
+await mustDeny ('an author takes it with a time of their own',    () => setDoc(restoreDoc(coau), { by: 'coau', name: 'c', at: Timestamp.fromMillis(Date.now() + 3600000), what: '' }));
+await mustAllow('an author takes it',                             () => setDoc(restoreDoc(lead), hold('lead')));
+await mustAllow('a co-author reads who holds it',                 () => getDoc(restoreDoc(coau)));
+await mustDeny ('a co-author takes it while it is fresh',         () => setDoc(restoreDoc(coau), hold('coau')));
+await mustDeny ('an admin who is not the holder takes it while it is fresh', () => setDoc(restoreDoc(admin), hold('admin')));
+await mustDeny ('a co-author changes what it says',               () => updateDoc(restoreDoc(coau), { what: 'something else' }));
+await mustAllow('the holder stamps it again',                     () => setDoc(restoreDoc(lead), hold('lead')));
+await mustDeny ('the holder keeps an old time on it',             () => updateDoc(restoreDoc(lead), { what: 'the whole paper' }));
+await mustDeny ('the holder hands it to someone else',            () => setDoc(restoreDoc(lead), hold('coau')));
+await mustDeny ('the holder deletes it',                          () => deleteDoc(restoreDoc(lead)));
+await mustDeny ('the holder puts a long text in it',              () => setDoc(restoreDoc(lead), Object.assign(hold('lead'), { what: 'x'.repeat(201) })));
+await mustDeny ('…or a long name',                                () => setDoc(restoreDoc(lead), Object.assign(hold('lead'), { name: 'x'.repeat(121) })));
+await mustDeny ('…or a field of their own',                       () => setDoc(restoreDoc(lead), Object.assign(hold('lead'), { extra: 'anything' })));
+await mustDeny ('…or a "done" that is not yes or no',             () => setDoc(restoreDoc(lead), Object.assign(hold('lead'), { done: 'yes' })));
+// it is the holder's until the holder says their edit is saved; a clock alone frees it only after five minutes
+await raw(async (d) => { await setDoc(restoreDoc(d), { by: 'lead', name: 'L', at: Timestamp.fromMillis(Date.now() - 40000), what: '', done: false }); });
+await mustDeny ('a co-author takes it 40 seconds after it was stamped, while it is not done', () => setDoc(restoreDoc(coau), hold('coau')));
+await raw(async (d) => { await setDoc(restoreDoc(d), { by: 'lead', name: 'L', at: Timestamp.fromMillis(Date.now() - 4 * 60000), what: '', done: false }); });
+await mustDeny ('…or four minutes after',                        () => setDoc(restoreDoc(coau), hold('coau')));
+await mustAllow('the holder marks it done',                       () => setDoc(restoreDoc(lead), Object.assign(hold('lead'), { done: true })));
+await mustDeny ('a mentor takes a finished claim',                () => setDoc(restoreDoc(mentor), hold('mentor')));
+await mustDeny ('a co-author takes a finished claim in the old holder\'s name', () => setDoc(restoreDoc(coau), hold('lead')));
+await mustAllow('a co-author takes a finished claim at once',     () => setDoc(restoreDoc(coau), hold('coau')));
+await mustDeny ('…and the first holder cannot take it back while that one is not done', () => setDoc(restoreDoc(lead), hold('lead')));
+await raw(async (d) => { await setDoc(restoreDoc(d), { by: 'lead', name: 'L', at: Timestamp.fromMillis(Date.now() - 6 * 60000), what: '', done: false }); });
+await mustDeny ('a mentor takes a claim abandoned six minutes ago', () => setDoc(restoreDoc(mentor), hold('mentor')));
+await mustAllow('a co-author takes a claim abandoned six minutes ago', () => setDoc(restoreDoc(coau), hold('coau')));
+await mustDeny ('an author makes some other control document',    () => setDoc(doc(lead, `papers/${PAPER}/yjs_control/anything`), hold('lead')));
+
+console.log('\n── the saved state and the edit log: no browser rewinds a paper ──');
+const stateDoc = (db) => doc(db, `papers/${PAPER}/yjs_snapshot/state`);
+const editDoc = (db, id) => doc(db, `papers/${PAPER}/yjs_updates/${id}`);
+const edit = (uid) => ({ bytes: 'AAA=', seq: '0000001700000000-aaaa-bbbbbb', originId: 'aaaa-bbbbbb', authorUid: uid, ts: serverTimestamp() });
+await raw(async (d) => {
+  await setDoc(stateDoc(d), { stateBase64: 'AAA=', seq: '0', savedAt: Timestamp.now(), savedBy: 'job', chain: 'c1' });
+  await setDoc(editDoc(d, 'e-old'), { bytes: 'AAA=', seq: 'e-old', originId: 'x', authorUid: 'lead', ts: Timestamp.now() });
+});
+await mustAllow('an author writes an edit',                       () => setDoc(editDoc(lead, 'e-new'), edit('lead')));
+await mustDeny ('an author writes an edit in someone else\'s name', () => setDoc(editDoc(lead, 'e-forged'), edit('coau')));
+await mustDeny ('a mentor writes an edit',                        () => setDoc(editDoc(mentor, 'e-m'), edit('mentor')));
+await mustDeny ('an author changes an edit',                      () => updateDoc(editDoc(lead, 'e-old'), { bytes: 'BBB=' }));
+await mustDeny ('an author deletes an edit',                      () => deleteDoc(editDoc(lead, 'e-old')));
+await mustDeny ('an ADMIN changes an edit from a browser',        () => updateDoc(editDoc(admin, 'e-old'), { bytes: 'BBB=' }));
+await mustDeny ('an ADMIN deletes an edit from a browser (the first step of the old Restore and of the old Reset)', () => deleteDoc(editDoc(admin, 'e-old')));
+await mustAllow('an author reads the saved state',                () => getDoc(stateDoc(lead)));
+await mustAllow('a mentor reads the saved state',                 () => getDoc(stateDoc(mentor)));
+await mustDeny ('a lab member not on the paper reads it',         () => getDoc(stateDoc(other)));
+await mustDeny ('an author overwrites the saved state',           () => setDoc(stateDoc(lead), { stateBase64: 'BBB=', seq: '' }));
+await mustDeny ('an ADMIN overwrites the saved state from a browser (the old Restore\'s second step)', () => setDoc(stateDoc(admin), { stateBase64: 'BBB=', seq: '', savedAt: serverTimestamp(), savedBy: 'admin' }));
+await mustDeny ('an ADMIN deletes the saved state from a browser (the old Reset)', () => deleteDoc(stateDoc(admin)));
+
+console.log('\n── the whole-state snapshot kept when the job cannot keep a version ──');
+const snapDoc = (db, id) => doc(db, `papers/${PAPER}/snapshots/${id}`);
+const snapOf = (uid) => ({ name: 'Before putting the section “Results” back from version 9', message: '', stateBase64: 'AAA=', takenBy: uid, takenAt: serverTimestamp(), bytes: 2, before: true });
+await mustAllow('an author keeps one, signed',                    () => setDoc(snapDoc(coau, 's1'), snapOf('coau')));
+await mustDeny ('an author keeps one in someone else\'s name',    () => setDoc(snapDoc(coau, 's2'), snapOf('lead')));
+await mustDeny ('a mentor keeps one',                             () => setDoc(snapDoc(mentor, 's3'), snapOf('mentor')));
+await mustAllow('a mentor reads one',                             () => getDoc(snapDoc(mentor, 's1')));
+await mustDeny ('its author changes it afterwards',               () => updateDoc(snapDoc(coau, 's1'), { stateBase64: 'BBB=' }));
+await mustDeny ('its author deletes it',                          () => deleteDoc(snapDoc(coau, 's1')));
 
 console.log(`\n${ok} ok, ${holes} holes, ${breaks} breaks`);
 await env.cleanup();

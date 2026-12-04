@@ -129,6 +129,42 @@
     return out;
   }
 
+  /* One entry of the inline equation library. (V4.122: named, so the code
+   * that puts a version back — paper-restore.js — reads one entry exactly as
+   * serialize() does.) */
+  function snapEquation(e) {
+    return {
+      id: e.get('id') || '',
+      name: ytext(e.get('name')),
+      latex: ytext(e.get('latex')),
+      type: e.get('type') || 'inline',
+    };
+  }
+
+  /* V3.645 — one value key. Scalars, plus a nested snapshot map for
+   * inventory-backed entries. Carried in paper.json so a bundle
+   * round-trips: the tree keeps RAW tokens, this table resolves them. */
+  function snapValue(v) {
+    var snapMap = v.get('snapshot');
+    var snap = { name: '', vendor: '', catalogue_number: '' };
+    if (snapMap && typeof snapMap.get === 'function') {
+      snap.name = snapMap.get('name') || '';
+      snap.vendor = snapMap.get('vendor') || '';
+      snap.catalogue_number = snapMap.get('catalogue_number') || '';
+    }
+    return {
+      id: v.get('id') || '', key: v.get('key') || '',
+      kind: v.get('kind') || 'text', note: v.get('note') || '',
+      value: v.get('value') || '',
+      num: (typeof v.get('num') === 'number') ? v.get('num') : null,
+      unit: v.get('unit') || '',
+      sigfigs: (typeof v.get('sigfigs') === 'number') ? v.get('sigfigs') : null,
+      inv_id: v.get('inv_id') || '', inv_kind: v.get('inv_kind') || 'item',
+      snapshot: snap, format: v.get('format') || '',
+      refreshed_at: v.get('refreshed_at') || null,
+    };
+  }
+
   /* Whole-paper faithful serialization. */
   function serialize(yConn) {
     var Y = yConn.Y;
@@ -144,40 +180,15 @@
     if (lib && typeof lib.forEach === 'function') {
       lib.forEach(function (e) {
         if (!e || typeof e.get !== 'function') return;
-        eqLib.push({
-          id: e.get('id') || '',
-          name: ytext(e.get('name')),
-          latex: ytext(e.get('latex')),
-          type: e.get('type') || 'inline',
-        });
+        eqLib.push(snapEquation(e));
       });
     }
-    /* V3.645 — value keys. Scalars, plus a nested snapshot map for
-     * inventory-backed entries. Carried in paper.json so a bundle
-     * round-trips: the tree keeps RAW tokens, this table resolves them. */
     var valLib = [];
     var vlib = paperMap.get('value_library');
     if (vlib && typeof vlib.forEach === 'function') {
       vlib.forEach(function (v) {
         if (!v || typeof v.get !== 'function') return;
-        var snapY = v.get('snapshot');
-        var snap = { name: '', vendor: '', catalogue_number: '' };
-        if (snapY && typeof snapY.get === 'function') {
-          snap.name = snapY.get('name') || '';
-          snap.vendor = snapY.get('vendor') || '';
-          snap.catalogue_number = snapY.get('catalogue_number') || '';
-        }
-        valLib.push({
-          id: v.get('id') || '', key: v.get('key') || '',
-          kind: v.get('kind') || 'text', note: v.get('note') || '',
-          value: v.get('value') || '',
-          num: (typeof v.get('num') === 'number') ? v.get('num') : null,
-          unit: v.get('unit') || '',
-          sigfigs: (typeof v.get('sigfigs') === 'number') ? v.get('sigfigs') : null,
-          inv_id: v.get('inv_id') || '', inv_kind: v.get('inv_kind') || 'item',
-          snapshot: snap, format: v.get('format') || '',
-          refreshed_at: v.get('refreshed_at') || null,
-        });
+        valLib.push(snapValue(v));
       });
     }
     return {
@@ -582,6 +593,9 @@
     buildAndDownload: buildAndDownload,
     buildForPaper: buildForPaper,   // V3.741
     serialize: serialize,
+    /* V4.122 — the serializer's parts, one node at a time (paper-restore.js) */
+    snapY: snapY, snapBlock: snapBlock, snapSection: snapSection,
+    snapEquation: snapEquation, snapValue: snapValue,
     BUNDLE_VERSION: BUNDLE_VERSION,
   };
 })();

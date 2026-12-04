@@ -119,6 +119,17 @@ printf '   %-44s %s\n' "paper-version-core.test.mjs" "$(echo "$out" | grep -E 'p
 echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
 record $rc "paper-version-core"
 
+# V4.122 — putting part of a paper back as a version had it
+# (rm/js/paper-restore.js): what it builds is the exact inverse of what the
+# serializer reads; papers changed at random the way the editor changes them
+# are put back whole, by section, by block and by library, with nothing else
+# lost or duplicated; a restore merges with a co-author's typing; one that
+# cannot run changes nothing; the procedure keeps a copy first.
+out=$(node scripts/tests/paper-restore.test.mjs 2>&1); rc=$?
+printf '   %-44s %s\n' "paper-restore.test.mjs" "$(echo "$out" | grep -E 'passed,' | tail -1)"
+echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+record $rc "paper-restore"
+
 # V3.717 — the focus pickers over that graph: Team Focus's grants-only semester
 # dropdown and My Week's grant → aim/output cascade. Caught the analysis rows
 # being built without their card's `links`, which dropped every analysis out of
@@ -230,6 +241,10 @@ if [ "${JV:-0}" -ge 21 ] 2>/dev/null; then
   # size guard, the backoff, who may ask, the sweep, onPaperAuthorSync's guard,
   # and the page asking for the job. V4.121: the versions it writes, who is
   # credited with which paragraph, and that a version can never fail a fold.
+  # V4.122: the copy kept before a restore and the version after it, a
+  # paragraph put back from a stored version with the page's own code,
+  # conn.keepBefore (a version, or a snapshot when the job cannot),
+  # conn.catchUp, and an import over an existing paper keeping its copy first.
   # This file sets FIRESTORE_EMULATOR_HOST itself: the Admin SDK must never
   # reach the real project from a test.
   out=$(cd scripts/tests && firebase emulators:exec --only firestore \
@@ -322,7 +337,9 @@ if [ -f "$BROWSER" ]; then
   # the server job is caught in the browser and run here on the emulator.
   # V4.121: the Versions panel (list, Save version, compare, rename, and the
   # snapshot it falls back to where the job keeps no versions).
-  # About three minutes; needs a JDK 21+ like layer 4 and the network for the
+  # V4.122: a paragraph, a section and the whole paper put back with a
+  # co-author on the paper; the refusals; a restore from an earlier snapshot.
+  # About four minutes; needs a JDK 21+ like layer 4 and the network for the
   # Firebase SDK.
   out=$(cd scripts/tests && BROWSER_MJS="$BROWSER" firebase emulators:exec --only firestore,auth \
         --project demo-mcgheelab-paper "node v4119-editor-boot.run.mjs" 2>&1); rc=$?

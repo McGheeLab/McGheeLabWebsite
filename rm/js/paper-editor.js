@@ -2977,8 +2977,8 @@
         resetBtnEl.style.borderColor = '#b91c1c';
         resetBtnEl.style.color = '#b91c1c';
         resetBtnEl.textContent = 'Reset & re-import';
-        resetBtnEl.title = 'Delete current Yjs state and re-import from data/paper-imports/' +
-                           state.paperId + '.json';
+        resetBtnEl.title = 'Replace this paper with data/paper-imports/' +
+                           state.paperId + '.json (a version of the paper as it is now is kept first)';
         resetBtnEl.addEventListener('click', resetAndReimport);
         topbarEl.insertBefore(resetBtnEl, saveStateEl);
       }
@@ -4424,6 +4424,7 @@
   function session() {
     if (!state.conn) return null;
     var user = firebridge.getUser();
+    var prof = firebridge.getProfile ? firebridge.getProfile() : null;
     return {
       paperId: state.paperId,
       title: (state.meta && state.meta.title) || '',
@@ -4431,10 +4432,29 @@
       db: firebridge.db(),
       serverTimestamp: function () { return firebase.firestore.FieldValue.serverTimestamp(); },
       uid: user ? user.uid : '',
+      /* V4.122 — the name others are shown while this person holds the
+       * restore claim. The profile's name; never the sign-in address. */
+      name: (prof && prof.name) || (user && user.displayName) || 'An author',
       canEdit: !!state.editable,
       isAdmin: !!(firebridge.isAdmin && firebridge.isAdmin()),
-      legacy: { save: _legacySaveSnapshot, restore: _legacyRestoreSnapshot },
+      legacy: { save: _legacySaveSnapshot },
+      afterRestore: _afterRestore,
     };
+  }
+
+  /* V4.122 — part of the paper was just put back as a version had it
+   * (paper-restore.js: an ordinary Yjs transaction on this page). The
+   * paragraphs repaint themselves through their own observers; a section
+   * that came back, went, or changed its list of paragraphs needs the
+   * outline and the main pane drawn again. */
+  function _afterRestore() {
+    if (!state.sectionsArr) return;
+    if (state.activeSectionId && !findSection(state.activeSectionId)) {
+      var arr = state.sectionsArr.toArray();
+      state.activeSectionId = arr[0] ? arr[0].get('id') : null;
+    }
+    render();
+    window.dispatchEvent(new CustomEvent('paper-panel-changed'));
   }
 
   function openVersionsPanel() {
@@ -4462,38 +4482,12 @@
         function (err) { setSaveStatus('Snapshot failed', 'err'); throw err; });
   }
 
-  /* The restore of before V4.121, kept for an admin until the safe one
-   * (phase 3) replaces it: it deletes the whole edit log and overwrites the
-   * saved state, so everyone with the paper open must reload. The panel
-   * asks first, in the page; the rules allow only an admin. */
-  async function _legacyRestoreSnapshot(data, id) {
-    setSaveStatus('Restoring…', 'saving');
-    try {
-      var paperRef = firebridge.db().collection('papers').doc(state.paperId);
-      var updatesSnap = await paperRef.collection('yjs_updates').get();
-      var pending = updatesSnap.docs.slice();
-      while (pending.length) {
-        var chunk = pending.splice(0, 400);
-        var batch = firebridge.db().batch();
-        chunk.forEach(function (d) { batch.delete(d.ref); });
-        await batch.commit();
-      }
-      // A plain set(): it must NOT keep the `chain` field the server job writes (V4.120). Without it the job
-      // knows this saved state is not one it folded into, and forgets the edits it was waiting to delete.
-      await paperRef.collection('yjs_snapshot').doc('state').set({
-        stateBase64: data.stateBase64,
-        seq: '',
-        savedAt: firebase.firestore.FieldValue.serverTimestamp(),
-        savedBy: firebridge.getUser().uid,
-        fromSnapshot: id,
-      });
-      try { state.conn.disconnect(); } catch (e) {}
-      window.location.reload();
-    } catch (err) {
-      setSaveStatus('Restore failed', 'err');
-      throw err;
-    }
-  }
+  /* The restore of before V4.122 is gone from this file. It deleted the
+   * whole edit log and overwrote the saved state, so everyone else with the
+   * paper open went on writing edits no later reader could apply. Restoring
+   * is now an ordinary edit (rm/js/paper-restore.js, started from the
+   * Versions panel), and the rules no longer let any browser delete an edit
+   * or write the saved state. */
 
   /* ── V3.231 Paper Export Workspace ── */
   function openExportWorkspace() {
@@ -4584,47 +4578,64 @@
     }
   }
 
-  /* Wipe this paper's Yjs subcollections so the next page load re-runs
-   * migration from data/paper-imports/<id>.json. Useful when the editor was
-   * opened before the import file existed and template-seeded the Yjs doc. */
+  /* Replace this paper's content with data/paper-imports/<id>.json (admin;
+   * the button shows only when that file exists). Useful when the editor was
+   * opened before the import file existed and seeded the template instead.
+   *
+   * V4.122 — an ordinary edit. It used to delete the saved state and every
+   * edit and reload, which no browser may do any more (firestore.rules), and
+   * which left anyone else with the paper open writing into nothing. Now: a
+   * copy of the paper as it is now is kept first (no copy, no reset), then
+   * one transaction empties the sections and the four libraries and builds
+   * the import's tree. Co-authors see it arrive; nobody reloads. */
   async function resetAndReimport() {
     var confirmed = window.confirm(
-      'This will DELETE the current Yjs state for "' + state.paperId + '" ' +
-      '(snapshot + every update) and re-import from data/paper-imports/' +
-      state.paperId + '.json on reload.\n\nThis cannot be undone. Continue?'
+      'This replaces everything in "' + state.paperId + '" with data/paper-imports/' +
+      state.paperId + '.json, for everyone who has it open.\n\n' +
+      'The paper as it is now is kept first, as a version you can restore from. Continue?'
     );
     if (!confirmed) return;
     resetBtnEl.disabled = true;
     resetBtnEl.textContent = 'Resetting…';
+    var kept = null;
     try {
-      var db = firebridge.db();
-      var paperRef = db.collection('papers').doc(state.paperId);
-      // 1. Delete every doc in yjs_updates (in chunks to dodge batch limits).
-      var updatesSnap = await paperRef.collection('yjs_updates').get();
-      var docs = updatesSnap.docs.slice();
-      while (docs.length) {
-        var chunk = docs.splice(0, 400);
-        var batch = db.batch();
-        chunk.forEach(function (d) { batch.delete(d.ref); });
-        await batch.commit();
-      }
-      // 2. Delete the snapshot doc.
-      await paperRef.collection('yjs_snapshot').doc('state').delete().catch(function () {});
-      // 2b. V4.119 — and the seed claim: with it in place the reload would
-      // find "already seeded" and leave the paper empty.
-      await paperRef.collection('yjs_control').doc('seed').delete().catch(function () {});
-      // 2c. V4.120 — and the server job's notes about the state just deleted
-      // (which edits it folded, whether it had given up on the paper).
-      await paperRef.collection('yjs_control').doc('job').delete().catch(function () {});
-      // 3. Clear our own presence (others will time out via stale check).
-      var uid = firebridge.getUser().uid;
-      await paperRef.collection('presence').doc(uid).delete().catch(function () {});
-      // 4. Disconnect so beforeunload doesn't re-write a flushed update on top.
-      try { state.conn.disconnect(); } catch (e) {}
-      // 5. Hard reload — re-runs the migration path against the import file.
-      window.location.reload();
+      var importDoc = await api.load('paper-imports/' + state.paperId + '.json');
+      var tree = importDoc && importDoc.tree;
+      if (!tree || !Array.isArray(tree.sections) || !tree.sections.length) throw new Error('the import file has no sections');
+      /* Built once into a throwaway document first: a section the builder cannot read stops it there, and not
+       * half-way through the paper (a Yjs transaction that throws is not undone). */
+      var scratch = new state.Y.Doc();
+      try {
+        scratch.transact(function () {
+          var arr = scratch.getArray('sections');
+          tree.sections.forEach(function (sec) { appendSectionFromTree(arr, sec); });
+        });
+      } finally { scratch.destroy(); }
+      kept = await state.conn.keepBefore('Before Reset & re-import');
+      state.conn.yDoc.transact(function () {
+        ['equation_library', 'figure_unplaced', 'table_unplaced', 'value_library'].forEach(function (k) {
+          var lib = state.paperMap.get(k);
+          if (lib && lib.length) lib.delete(0, lib.length);
+        });
+        if (state.sectionsArr.length) state.sectionsArr.delete(0, state.sectionsArr.length);
+        if (state.titleY.length) state.titleY.delete(0, state.titleY.length);
+        var title = (tree.meta && tree.meta.title) || (state.meta && state.meta.title) || '';
+        if (title) state.titleY.insert(0, title);
+        tree.sections.forEach(function (sec) { appendSectionFromTree(state.sectionsArr, sec); });
+      }, 'reset-reimport');
+      await state.conn.flush(15000);
+      state.activeSectionId = null;
+      _afterRestore();
+      setSaveStatus('Re-imported', 'saved');
     } catch (err) {
-      alert('Reset failed: ' + err.message);
+      /* Before the copy was kept nothing has been touched. After it, the paper may have been: say where the
+       * paper as it was can be found. */
+      alert('Reset failed: ' + ((err && err.message) || err) + '\n\n' + (kept
+        ? 'The paper as it was is kept (' + (kept.n ? 'version ' + kept.n : 'a snapshot, under Earlier snapshots') + ' in Versions). Check the paper, and put it back from there if it is not whole.'
+        : 'The paper was not changed.'));
+      if (kept) { try { _afterRestore(); } catch (e) {} }
+    }
+    if (resetBtnEl) {
       resetBtnEl.disabled = false;
       resetBtnEl.textContent = 'Reset & re-import';
     }

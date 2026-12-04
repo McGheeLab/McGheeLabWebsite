@@ -206,6 +206,158 @@ export default async function run(page) {
     await d5.ctx.close();
     save();
 
+    /* K. V4.122 — putting things back. The lead restores; a co-author has the paper open on another device the
+     * whole time and never reloads. */
+    const rpanel = (pg) => pg.evaluate(() => {
+      const p = document.querySelector('.pver-panel'); if (!p) return null;
+      const all = (sel) => Array.from(p.querySelectorAll(sel)).map((e) => (e.innerText || e.textContent || '').replace(/\n+/g, ' | ').trim());
+      const one = (sel) => ((p.querySelector(sel) || {}).textContent || '').trim();
+      return { rbox: one('.pver-rbox-text'), buttons: all('.pver-rbtn'), ask: one('.pver-ask .pver-confirm-text'), hasGo: !!p.querySelector('.pver-ask .pver-go'),
+        notice: one('.pver-notice'), sum: one('.pver-sumline'), ins: all('.pver-out .pver-ins'), err: all('.pver-err'), rows: all('.pver-list .pver-row'),
+        hasRestore: !!p.querySelector('.pver-restore'), hasSave: !!p.querySelector('.pver-save') };
+    });
+    const openNamed = async (pg) => {          // Versions → the named version
+      await pg.click('#pe-versions-btn');
+      await pg.waitForSelector('.pver-panel', { timeout: 10000 });
+      await pg.waitForSelector('.pver-row-named', { timeout: 15000 });
+      await pg.locator('.pver-row-named').first().click();
+      await settle(pg);
+    };
+    const restoring = async (pg) => { await pg.click('.pver-restore'); await pg.waitForSelector('.pver-rbox', { timeout: 10000 }); await settle(pg); };
+    const asked = (pg) => pg.waitForFunction(() => { const a = document.querySelector('.pver-ask'); return a && a.querySelector('button'); }, null, { timeout: 30000 }).catch(() => {});
+    const finished = (pg) => pg.waitForFunction(() => /Put back|could not|stopped|nothing to put back|is putting part of this paper back|is writing|marked complete|not reached|cannot be|kept changing/.test((document.querySelector('.pver-notice') || {}).textContent || ''), null, { timeout: 60000 }).catch(() => {});
+    const typeIn = async (pg, nth, text, delay) => {
+      const sec = pg.locator('.pe-section').nth(nth);
+      const w = sec.locator('.pe-mode-toggle button', { hasText: 'Write' }).first();
+      if (await w.count()) await w.click();
+      await sec.locator('.pe-paragraph-body-wrap .pe-block-content').first().click();
+      await pg.keyboard.press('End');
+      await pg.keyboard.type(text, { delay: delay || 20 });
+    };
+    if (out.i1 && out.i1.rows && out.i1.rows.length > 1) {
+      const d6 = await device(), d7 = await device(), P6 = d6.page, P7 = d7.page;
+      await P7.goto(BASE + paper('p-new', 'coau@test.lab'));
+      await sections(P7, 6);
+      await P6.goto(BASE + paper('p-new', 'lead@test.lab'));
+      await sections(P6, 6);
+      await P6.waitForTimeout(1500);
+      out.kPaper0 = await holds('p-new');
+
+      // a paragraph
+      await openNamed(P6); await restoring(P6);
+      out.k1 = await rpanel(P6);
+      if (process.env.V4119_SHOTS) await P6.screenshot({ path: process.env.V4119_SHOTS + '/restore-offered.png' }).catch(() => {});
+      await P6.locator('.pver-out .pver-blk .pver-rbtn').first().click();
+      await asked(P6);
+      out.k2 = await rpanel(P6);
+      if (process.env.V4119_SHOTS) await P6.screenshot({ path: process.env.V4119_SHOTS + '/restore-asked.png' }).catch(() => {});
+      await P6.click('.pver-ask .pver-go');
+      await finished(P6); await settle(P6);
+      out.k3 = await rpanel(P6);
+      if (process.env.V4119_SHOTS) await P6.screenshot({ path: process.env.V4119_SHOTS + '/restore-done.png' }).catch(() => {});
+      await P6.click('.pver-close');
+      await P6.waitForTimeout(600);
+      out.k4 = await dom(P6);
+      await P7.waitForFunction(() => !/Added after the version\./.test((document.getElementById('pe-content') || {}).innerText || ''), null, { timeout: 20000 }).catch(() => {});
+      out.k5 = await dom(P7);
+      await P6.waitForTimeout(2500);                 // (the version named for the restore is asked for without waiting)
+      out.kPaperA = await holds('p-new');
+      save();
+
+      // a section, while the co-author types in another one
+      await typeIn(P6, 0, ' Second addition.');
+      await P6.waitForTimeout(2500);
+      const sec2 = P7.locator('.pe-section').nth(1);
+      const w7 = sec2.locator('.pe-mode-toggle button', { hasText: 'Write' }).first();
+      if (await w7.count()) await w7.click();
+      await sec2.locator('.pe-paragraph-body-wrap .pe-block-content').first().click();
+      const coTyping = P7.keyboard.type('The co-author is writing in the second section while the first is put back.', { delay: 90 });   // about 7 s
+      await openNamed(P6); await restoring(P6);
+      await P6.locator('.pver-out .pver-sec > .pver-rrow .pver-rbtn').first().click();
+      await asked(P6);
+      const k6ask = await rpanel(P6);
+      if (k6ask && k6ask.hasGo) { await P6.click('.pver-ask .pver-go'); await finished(P6); await settle(P6); }
+      out.k6 = await rpanel(P6);
+      if (out.k6) out.k6.ask = k6ask && k6ask.ask;
+      await coTyping;
+      await P7.waitForTimeout(2500);
+      await P6.waitForFunction(() => /while the first is put back\./.test((document.getElementById('pe-content') || {}).innerText || ''), null, { timeout: 20000 }).catch(() => {});
+      out.k7 = { lead: (await dom(P6)).content, coau: (await dom(P7)).content };
+      out.kPaperB = await holds('p-new');
+      save();
+
+      // the co-author is still in that paragraph: the whole paper cannot be put back over it
+      await P6.locator('.pver-rbox .pver-rbtn').first().click();
+      await asked(P6);
+      out.k8 = await rpanel(P6);
+      await P6.locator('.pver-ask button').first().click();          // Close
+      // the co-author steps out; someone else (not on either page) holds the claim
+      await P7.locator('#pe-title').click();
+      await P7.waitForTimeout(2500);
+      await fetch(BASE + '/__claim?id=p-new&by=someone-else&name=Maria');
+      await P6.locator('.pver-rbox .pver-rbtn').first().click();
+      await asked(P6);
+      if ((await rpanel(P6)).hasGo) { await P6.click('.pver-ask .pver-go'); await finished(P6); }
+      out.k9 = await rpanel(P6);
+      out.kPaperHeld = await holds('p-new');
+      await fetch(BASE + '/__claim?id=p-new');
+      await P6.locator('.pver-ask button').last().click().catch(() => {});   // Close
+      // and now the whole paper
+      await P6.locator('.pver-rbox .pver-rbtn').first().click();
+      await asked(P6);
+      const k10ask = await rpanel(P6);
+      if (k10ask && k10ask.hasGo) { await P6.click('.pver-ask .pver-go'); await finished(P6); await settle(P6); }
+      out.k10 = await rpanel(P6);
+      if (out.k10) out.k10.ask = k10ask && k10ask.ask;
+      if (process.env.V4119_SHOTS) await P6.screenshot({ path: process.env.V4119_SHOTS + '/restore-paper.png' }).catch(() => {});
+      await P6.waitForTimeout(3000);
+      out.kPaperC = await holds('p-new');
+      await d6.ctx.close(); await d7.ctx.close();
+      save();
+
+      // a mentor reads, and is offered nothing to press
+      const d8 = await device(), P8 = d8.page;
+      await P8.goto(BASE + paper('p-new', 'mentor@test.lab'));
+      await sections(P8, 6);
+      await P8.waitForTimeout(1200);
+      await openNamed(P8).catch(() => {});
+      out.k11 = await rpanel(P8);
+      await d8.ctx.close();
+      save();
+    }
+
+    /* L. the same from an earlier snapshot, on the paper whose job keeps no versions: the copy kept first is a snapshot. */
+    {
+      const d9 = await device(), P9 = d9.page;
+      await P9.goto(BASE + paper('p-real', 'lead@test.lab'));
+      await sections(P9, 1);
+      await P9.waitForTimeout(1200);
+      await typeIn(P9, 0, ' Extra words typed after the snapshot.');
+      await P9.waitForTimeout(2500);
+      out.lPaper0 = await holds('p-real');
+      await P9.click('#pe-versions-btn');
+      await P9.waitForSelector('.pver-panel', { timeout: 10000 });
+      await settle(P9);
+      await P9.locator('.pver-older', { hasText: 'Show earlier snapshots' }).click();
+      await P9.waitForSelector('.pver-row-snap', { timeout: 15000 }).catch(() => {});
+      const snap9 = P9.locator('.pver-row-snap', { hasText: 'Old way' }).first();
+      if (await snap9.count()) {
+        await snap9.click(); await settle(P9);
+        await restoring(P9);
+        out.l1 = await rpanel(P9);
+        await P9.locator('.pver-out .pver-blk .pver-rbtn').first().click();
+        await asked(P9);
+        const l2ask = await rpanel(P9);
+        if (l2ask && l2ask.hasGo) { await P9.click('.pver-ask .pver-go'); await finished(P9); await settle(P9); }
+        out.l2 = await rpanel(P9);
+        if (out.l2) out.l2.ask = l2ask && l2ask.ask;
+      }
+      await P9.waitForTimeout(1500);
+      out.lPaper = await holds('p-real');
+      await d9.ctx.close();
+      save();
+    }
+
     /* D and E. A device that has seen the papers LIST (so the rows and the profile are cached) and has never opened
      * this paper; then the lab cloud drops out and the paper is opened. D on this code, E on the code before V4.119. */
     const firstOpenCut = async (origin, id) => {
