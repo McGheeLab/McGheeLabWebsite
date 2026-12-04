@@ -54,8 +54,9 @@ const ALLOWED_WINDOW = new Set([
   'pageXOffset', 'pageYOffset', 'devicePixelRatio', 'matchMedia', 'getComputedStyle', 'CustomEvent', 'Event',
   'Node', 'HTMLElement', 'Element', 'Range', 'Selection', 'MutationObserver', 'ResizeObserver', 'IntersectionObserver',
   'performance', 'navigator', 'console', 'Promise', 'Map', 'Set', 'WeakMap', 'JSON', 'Math', 'Date', 'Object',
-  'Array', 'String', 'Number', 'Boolean', 'RegExp', 'Error', 'Symbol', 'crypto', 'queueMicrotask',
+  'Array', 'String', 'Number', 'Boolean', 'RegExp', 'Error', 'Symbol', 'crypto', 'queueMicrotask', 'clipboardData',
   'PaperSchemas', 'PaperVersionCore', 'PaperReviewCore', 'PaperTreeBuild', 'PaperExportBundle', 'PaperRestore',
+  'PaperProseTex',
 ]);
 const HOST_GLOBALS = ['firebridge', 'api', 'ICON', 'TOAST', 'firebase', 'katex', 'renderMathInElement', 'MathLive',
   'PaperEditor', 'PaperEquations'];

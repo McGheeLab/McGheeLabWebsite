@@ -1,0 +1,231 @@
+<!-- V4.128 selftest — a change from elsewhere keeps the writer's caret (audit C2); two views of one paragraph stay in step;
+     an input method's composition is never broken.
+     Drives the REAL paragraph binding (PaperEditor.bindYTextToContentEditable, from paper-core-bind.js) against a real Y.Doc,
+     in ?paper=selftest mode. "Elsewhere" is a transaction with another origin, as a co-author's edit arrives.
+       A. the caret and a selection move with text arriving before them, stay for text after them
+       B. two bindings of one Y.Text: writing in one redraws the other, focused or not, and keeps its caret
+       C. composition: nothing is written or redrawn while composing; at the end the composed text lands where it
+          belongs, after anything that arrived meanwhile
+     The caret helpers below are this page's own (source offsets: a chip counts as its source token), not the binding's.
+     Run: node scripts/tests/paper-core-pages.run.mjs v4128-bind-selftest -->
+<!doctype html><html><head><meta charset="utf-8"><title>V4.128 selftest</title>
+<script>if (!/[?&]paper=/.test(location.search)) location.replace(location.pathname + "?paper=selftest");</script>
+<link rel="stylesheet" href="/rm/css/paper-editor.css">
+<style>.para { width: 520px; font: 16px/1.6 Georgia, serif; padding: 8px; border: 1px solid #ccc; margin: 6px 0; }</style>
+</head><body>
+<h1>V4.128 selftest</h1>
+<pre id="r" data-pass="0" data-fail="0" data-detail="">running…</pre>
+<div class="pe-topbar" hidden><input type="text" id="pe-title"><select id="pe-status"></select><div id="pe-savestate"></div></div>
+<div id="pe-readonly-banner" hidden></div><ul id="pe-outline"></ul>
+<button id="pe-add-section-btn"></button><button id="pe-appendix-btn"></button>
+<div id="pe-paragraph-skel"></div><select id="pe-view-filter"></select><select id="pe-status-filter"></select>
+<div id="pe-content" hidden></div>
+<div id="pe-global-toolbar"></div>
+<div id="a" class="para"></div>
+<div id="b" class="para"></div>
+<div id="c" class="para"></div>
+<script>
+  window.__errs = [];
+  addEventListener('error', function (e) { window.__errs.push(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
+  window.alert = function (m) { window.__errs.push('alert(): ' + m); };
+  window.confirm = function (m) { window.__errs.push('confirm(): ' + m); return false; };
+  window.prompt = function (m) { window.__errs.push('prompt(): ' + m); return null; };
+</script>
+<script src="/rm/js/icons.js"></script>
+<script src="/rm/js/paper-layout-rules.js"></script>
+<script src="/rm/js/paper-schemas.js"></script>
+<script src="/rm/js/paper-core-tokens.js"></script>
+<script src="/rm/js/paper-tree-build.js"></script>
+<script src="/rm/js/paper-core-session.js"></script>
+<script src="/rm/js/paper-core-render.js"></script>
+<script src="/rm/js/paper-core-bind.js"></script>
+<script src="/rm/js/paper-editor.js"></script>
+<script src="/rm/js/paper-equations.js"></script>
+<script type="module">
+import * as Y from '/rm/vendor/yjs/yjs.mjs';
+var pass = 0, fail = 0, detail = [];
+function ck(name, got, want) {
+  var ok = JSON.stringify(got) === JSON.stringify(want);
+  if (ok) pass++; else { fail++; detail.push(name + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)); }
+}
+function done() {
+  var r = document.getElementById('r');
+  r.dataset.pass = String(pass); r.dataset.fail = String(fail);
+  r.dataset.detail = detail.concat(window.__errs.map(function (e) { return 'UNCAUGHT: ' + e; })).join(' | ');
+  r.textContent = pass + ' pass, ' + fail + ' fail\n' + r.dataset.detail;
+  r.setAttribute('data-done', '1');
+}
+
+/* ── this page's own reading of the element: source text, chips as their tokens ── */
+function src(n) {
+  var s = '';
+  n.childNodes.forEach(function (c) {
+    if (c.nodeType === 3) s += c.data;
+    else if (c.nodeType === 1) {
+      if (c.dataset && c.dataset.src) s += c.dataset.src;
+      else if (c.tagName === 'BR') s += '\n';
+      else s += src(c);
+    }
+  });
+  return s;
+}
+function offsetOf(el, node, off) {
+  var r = document.createRange(); r.setStart(el, 0); r.setEnd(node, off);
+  var box = document.createElement('div'); box.appendChild(r.cloneContents());
+  return src(box).length;
+}
+function sel(el) {
+  var s = window.getSelection();
+  if (!s.rangeCount) return null;
+  var r = s.getRangeAt(0);
+  if (!el.contains(r.startContainer)) return null;
+  return [offsetOf(el, r.startContainer, r.startOffset), offsetOf(el, r.endContainer, r.endOffset)];
+}
+function pointAt(el, k) {
+  var found = null, count = 0;
+  (function visit(n) {
+    for (var i = 0; i < n.childNodes.length && !found; i++) {
+      var c = n.childNodes[i];
+      if (c.nodeType === 3) {
+        if (k <= count + c.data.length) { found = [c, k - count]; return; }
+        count += c.data.length;
+      } else if (c.nodeType === 1) {
+        if (c.dataset && c.dataset.src) {
+          if (k <= count) { found = [n, i]; return; }
+          count += c.dataset.src.length;
+          if (k === count) { found = [n, i + 1]; return; }
+        } else visit(c);
+      }
+    }
+  })(el);
+  return found || [el, el.childNodes.length];
+}
+function setSel(el, a, b) {
+  var p = pointAt(el, a), q = pointAt(el, b == null ? a : b);
+  var r = document.createRange(); r.setStart(p[0], p[1]); r.setEnd(q[0], q[1]);
+  var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+/* the browser typing a character at the caret, as an input method's preview does */
+function typeAtCaret(el, ch) {
+  var s = window.getSelection(), r = s.getRangeAt(0);
+  var t = document.createTextNode(ch);
+  r.insertNode(t);
+  var after = document.createRange(); after.setStartAfter(t); after.collapse(true);
+  s.removeAllRanges(); s.addRange(after);
+}
+
+try {
+  var PE = window.PaperEditor;
+  ck('the paragraph binding is exported', typeof PE.bindYTextToContentEditable, 'function');
+  var opts = { renderHtml: PE.renderParagraphBodyHtml, renderChipsHtml: PE.renderChipsOnlyBodyHtml };
+  var ELSEWHERE = { coauthor: true };
+  var T = 'Gels stiffened over time [@a] and cells spread.';
+
+  /* ── A. the caret moves with what arrives before it ── */
+  var docA = new Y.Doc(), tA = docA.getText('t');
+  tA.insert(0, T);
+  var elA = document.getElementById('a');
+  var unA = PE.bindYTextToContentEditable(tA, elA, opts);
+  elA.focus();
+  ck('focused, the element shows the source (chips as their tokens)', src(elA), T);
+  var k = T.indexOf('cells');
+  setSel(elA, k);
+  ck('this page can place and read the caret', sel(elA), [k, k]);
+
+  docA.transact(function () { tA.insert(0, 'Soft '); }, ELSEWHERE);
+  ck('text arriving before the caret is drawn in', src(elA), 'Soft ' + T);
+  ck('… and the caret moves with its word', sel(elA), [k + 5, k + 5]);
+
+  docA.transact(function () { tA.insert(tA.length, ' Then more.'); }, ELSEWHERE);
+  ck('text arriving after the caret leaves it where it was', sel(elA), [k + 5, k + 5]);
+
+  docA.transact(function () { tA.delete(0, 5); }, ELSEWHERE);
+  ck('text removed before the caret moves it back', sel(elA), [k, k]);
+
+  docA.transact(function () { tA.delete(k - 4, 7); }, ELSEWHERE);
+  ck('text removed around the caret leaves it where the removal was', sel(elA), [k - 4, k - 4]);
+  ck('… and the element still shows exactly the paper\'s text', src(elA), tA.toString());
+
+  var w = tA.toString().indexOf('spread');
+  setSel(elA, w, w + 6);
+  docA.transact(function () { tA.insert(0, 'X'); }, ELSEWHERE);
+  var sA = sel(elA);
+  ck('a selection moves as a whole', sA, [w + 1, w + 7]);
+  ck('… still around the same word', tA.toString().slice(sA[0], sA[1]), 'spread');
+
+  var cite = tA.toString().indexOf('[@a]') + 4;
+  setSel(elA, cite);
+  docA.transact(function () { tA.insert(1, 'Y'); }, ELSEWHERE);
+  ck('a caret just after a chip stays just after it', sel(elA), [cite + 1, cite + 1]);
+  ck('the element is still the focused one', document.activeElement === elA, true);
+  elA.blur(); unA();
+
+  /* ── B. two bindings of one paragraph ── */
+  var docB = new Y.Doc(), tB = docB.getText('t');
+  tB.insert(0, T);
+  var elB1 = document.getElementById('b'), elB2 = document.getElementById('c');
+  var unB1 = PE.bindYTextToContentEditable(tB, elB1, opts);
+  var unB2 = PE.bindYTextToContentEditable(tB, elB2, opts);
+
+  elB1.focus();
+  setSel(elB1, src(elB1).length);
+  typeAtCaret(elB1, ' Fast.');
+  elB1.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  ck('typing in one view writes the paragraph', tB.toString(), T + ' Fast.');
+  ck('… and the other view, not focused, shows it', elB2.textContent.indexOf('Fast.') !== -1, true);
+  elB1.blur();
+
+  elB2.focus();
+  var kB = src(elB2).indexOf('cells');
+  setSel(elB2, kB);
+  /* the first view written without focus (the notebook card while the page holds the caret) */
+  elB1.textContent = 'Now ' + tB.toString();
+  elB1.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  ck('a write in the first view reaches the paragraph', tB.toString(), 'Now ' + T + ' Fast.');
+  ck('… and the focused second view shows it', src(elB2), tB.toString());
+  ck('… with its caret moved along', sel(elB2), [kB + 4, kB + 4]);
+  elB2.blur();
+  unB1(); unB2();
+
+  /* ── C. an input method composing ── */
+  var docC = new Y.Doc(), tC = docC.getText('t');
+  tC.insert(0, T);
+  var elC = document.getElementById('a');
+  elC.replaceWith(elC = elC.cloneNode(false));   // a fresh node: A's listeners stay on the old one
+  var unC = PE.bindYTextToContentEditable(tC, elC, opts);
+  elC.focus();
+  var kc = T.indexOf(' spread');
+  setSel(elC, kc);
+  elC.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  typeAtCaret(elC, 'ō');
+  elC.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+  ck('nothing is written while composing', tC.toString(), T);
+  docC.transact(function () { tC.insert(0, 'Soft '); }, ELSEWHERE);
+  ck('a change from elsewhere does not redraw the element mid-composition', src(elC), T.slice(0, kc) + 'ō' + T.slice(kc));
+  typeAtCaret(elC, 'u');
+  elC.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'ōu' }));
+  var wantC = 'Soft ' + T.slice(0, kc) + 'ōu' + T.slice(kc);
+  ck('when composing ends, the composed text lands where it was typed', tC.toString(), wantC);
+  ck('… the element shows the paper\'s text', src(elC), wantC);
+  ck('… and the caret sits just after the composed text', sel(elC), [kc + 5 + 2, kc + 5 + 2]);
+
+  var k2 = sel(elC)[0];
+  elC.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  typeAtCaret(elC, 'é');
+  elC.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'é' }));
+  ck('a composition with nothing arriving meanwhile is written once', tC.toString(), wantC.slice(0, k2) + 'é' + wantC.slice(k2));
+
+  elC.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+  typeAtCaret(elC, 'ü');
+  docC.transact(function () { tC.insert(tC.length, ' End.'); }, ELSEWHERE);
+  var beforeBlur = tC.toString();
+  elC.blur();   // some browsers blur before they end the composition
+  ck('a blur mid-composition keeps the composed text and what arrived', tC.toString(),
+     beforeBlur.slice(0, k2 + 1) + 'ü' + beforeBlur.slice(k2 + 1));
+  unC();
+} catch (e) {
+  fail++; detail.push('THREW: ' + (e && e.stack || e));
+}
+done();
+</script>
+</body></html>

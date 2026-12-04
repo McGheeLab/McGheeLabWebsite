@@ -33,6 +33,63 @@
     userName: function () { var prof = firebridge.getProfile(), user = firebridge.getUser(); return (prof && prof.name) || (user && user.email) || 'unknown'; },
   } });
   var state = _session.state;
+  /* V4.128 — the paragraph renderers (rm/js/paper-core-render.js) and the bindings between a paragraph's text and
+   * the element it is written in, with the focus they track (rm/js/paper-core-bind.js), are the core's. The names
+   * below point at them; what they need from this page comes through the two hosts. */
+  var KATEX_CDN = 'https://cdn.jsdelivr.net/npm/katex@0.16/+esm';
+  var _render = window.PaperCoreRender.create(_session, {
+    loadMath: function () { return import(KATEX_CDN).then(function (mod) { return mod.default || mod; }); },
+    citeStyle: function () { return window.PaperCiteStyle || null; },
+  });
+  var _bind = window.PaperCoreBind.create(_session, _render, {
+    openPicker: function (x, y, spec) { return window.PaperEquations && window.PaperEquations.openPicker ? window.PaperEquations.openPicker(x, y, spec) : null; },
+    openCitationEditor: function (opts) { return openCitationPopover(opts); },
+    onFocus: function (el) { return _updateSidebarParagraphMirror(el); },
+  });
+  var ensureKatex = _render.ensureKatex,
+    renderOneMath = _render.renderOneMath,
+    renderEquationHtml = _render.renderEquationHtml,
+    escapeHtmlChar = _render.escapeHtmlChar,
+    escapeHtmlForCE = _render.escapeHtmlForCE,
+    escapeAttr = _render.escapeAttr,
+    escapeHtml = _render.escapeHtml,
+    applyRendered = _render.applyRendered,
+    _proseTexCtx = _render._proseTexCtx,
+    renderParagraphHtml = _render.renderParagraphHtml,
+    renderChipsOnlyHtml = _render.renderChipsOnlyHtml,
+    renderParagraphBodyHtml = _render.renderParagraphBodyHtml,
+    renderChipsOnlyBodyHtml = _render.renderChipsOnlyBodyHtml,
+    renderBodyListHtml = _render.renderBodyListHtml,
+    renderCitationChip = _render.renderCitationChip,
+    findFootnoteEnd = _render.findFootnoteEnd,
+    _sanitizeFootnoteText = _render._sanitizeFootnoteText,
+    renderFootnoteChip = _render.renderFootnoteChip,
+    renderInlineEqLibraryChip = _render.renderInlineEqLibraryChip,
+    renderEqRefChip = _render.renderEqRefChip,
+    renderFigRefChip = _render.renderFigRefChip,
+    renderTabRefChip = _render.renderTabRefChip,
+    renderSecRefChip = _render.renderSecRefChip,
+    renderValChip = _render.renderValChip,
+    renderItemChip = _render.renderItemChip;
+  var bindYTextToContentEditable = _bind.bindYTextToContentEditable,
+    bindYTextToInput = _bind.bindYTextToInput,
+    textDiff = _bind.textDiff,
+    applyDeltaToOffset = _bind.applyDeltaToOffset,
+    readCaretCharOffset = _bind.readCaretCharOffset,
+    setCaretCharOffset = _bind.setCaretCharOffset,
+    setCaretFromPoint = _bind.setCaretFromPoint,
+    _findContenteditableAncestor = _bind._findContenteditableAncestor,
+    readRangeCharOffsets = _bind.readRangeCharOffsets,
+    serializeChipDom = _bind.serializeChipDom,
+    _serializeChipInto = _bind._serializeChipInto,
+    handleListKey = _bind.handleListKey,
+    rememberFocus = _bind.rememberFocus,
+    _notifyFocusChanged = _bind._notifyFocusChanged,
+    wrapSelectionInTokens = _bind.wrapSelectionInTokens,
+    toggleListAtSelection = _bind.toggleListAtSelection,
+    richTextKeydownHandler = _bind.richTextKeydownHandler,
+    _openCitationEditor = _bind._openCitationEditor,
+    replaceParagraphRange = _bind.replaceParagraphRange;
   /* V4.127 — the paper modules hear the session's events; this page's own modules (the Document view, the writing
    * guide, the evidence inbox, the claims bridge) still listen on the window and send there. The page relays both
    * ways; the flag stops an event coming back to where it started. */
@@ -4486,22 +4543,6 @@
     return _abstractCache[itemId];
   }
 
-  /* ── Citation popover ──────────────────────────────────────────────────
-   *
-   * Floating search/list dialog that lets the user pick a citation key from
-   * the lab paper library (data/items.json) and insert it as a Pandoc
-   * `[@key]` token at the active contenteditable's caret.
-   *
-   * Triggered by:
-   *   - Cmd+K / Ctrl+K when focused in any paragraph contenteditable
-   *   - The "Cite" toolbar button (added to renderParagraph in paper-blocks.js)
-   *
-   * Uses the lastFocused paragraph's element + caret position. The token is
-   * inserted via the same diff-and-update path local typing uses, so the
-   * Y.Text observers fire normally and remote clients see the insert.
-   */
-  var lastFocusedEditable = null;        // Element ref — used by Cmd+K
-  var lastFocusedCaret = 0;              // Char offset within that element
   var citationPopoverEl = null;          // Lazily-built DOM
   /* V3.157 — popover state extended for multi-pick + edit mode.
    *   onPick(entry)        legacy single-pick callback (kept for compat).
@@ -4582,34 +4623,7 @@
     }, 1500);
   });
 
-  function rememberFocus(el) {
-    lastFocusedEditable = el;
-    lastFocusedCaret = readCaretCharOffset(el) || 0;
-    /* V3.197 — mirror the focused paragraph's skeleton in the sidebar. */
-    _updateSidebarParagraphMirror(el);
-    /* V3.334 — notify the Writing Guide tab of the focused section/block.
-     * rememberFocus fires on every keystroke, so only dispatch when the
-     * resolved section or block id actually changes. */
-    _notifyFocusChanged(el);
-  }
 
-  /* V3.334 — resolve + broadcast the focus context for paper-writing-guide.js. */
-  var _lastGuideFocusKey = null;
-  function _notifyFocusChanged(el) {
-    var sectionId = null, sectionKind = null, blockId = null, blockKind = null;
-    if (el && el.closest) {
-      var secEl = el.closest('.pe-section[data-section-id]');
-      if (secEl) { sectionId = secEl.dataset.sectionId; sectionKind = secEl.dataset.sectionKind || null; }
-      var blkEl = el.closest('.pe-block[data-block-id]');
-      if (blkEl) { blockId = blkEl.dataset.blockId; blockKind = blkEl.dataset.kind || null; }
-    }
-    var key = sectionId + '|' + blockId;
-    if (key === _lastGuideFocusKey) return;
-    _lastGuideFocusKey = key;
-    try {
-      _session.emit('paper-focus-changed', { sectionId: sectionId, sectionKind: sectionKind, blockId: blockId, blockKind: blockKind });
-    } catch (e) {}
-  }
 
   /* V3.197 — sidebar tab switch + paragraph-skeleton mirror.
    *
@@ -5484,12 +5498,12 @@
    * separate inline citations whereas the former reads as one citation
    * group in academic style. */
   function insertCitationKeysAtFocus(citationKeys, opts) {
-    if (!lastFocusedEditable) return;
+    if (!_bind.focus.el) return;
     var keys = (citationKeys || []).filter(Boolean);
     if (!keys.length) return;
-    var el = lastFocusedEditable;
+    var el = _bind.focus.el;
     el.focus();
-    setCaretCharOffset(el, lastFocusedCaret);
+    setCaretCharOffset(el, _bind.focus.caret);
     /* V3.344 — opts.narrative + a single key writes the [@*key] narrative
      * token (renders "Smith et al. (2024)" inline / exports \citet). */
     var token = (opts && opts.narrative && keys.length === 1)
@@ -5506,151 +5520,7 @@
     }
   }
 
-  /* V3.157 — open the citation popover in edit mode for an existing
-   * citation chip. The chip span carries data-cite-src-start/end (the
-   * byte range in the paragraph's Y.Text source that produced this
-   * group) plus data-cite-keys (semicolon-joined initial selection).
-   * Commit replaces the byte range with a fresh `[@k1; @k2]` token
-   * (or removes it entirely when no keys remain). */
-  function _openCitationEditor(paragraphEl, yText, groupEl) {
-    var srcStart = parseInt(groupEl.dataset.citeSrcStart, 10);
-    var srcEnd = parseInt(groupEl.dataset.citeSrcEnd, 10);
-    if (isNaN(srcStart) || isNaN(srcEnd)) return;
-    var initialKeys = (groupEl.dataset.citeKeys || '').split(';').filter(Boolean);
-    var initialNarrative = groupEl.dataset.citeNarrative === '1';   // V3.344
-    /* Stash the paragraph element on lastFocused so the commit path
-     * (which routes through replaceParagraphRange + execCommand) lands
-     * in the right contenteditable. */
-    lastFocusedEditable = paragraphEl;
-    openCitationPopover({
-      anchorEl: groupEl,
-      editing: true,
-      initialKeys: initialKeys,
-      initialNarrative: initialNarrative,
-      title: 'Edit citation (' + initialKeys.length + ' key' + (initialKeys.length === 1 ? '' : 's') + ')',
-      onPickKeys: function (keys, narrative) {
-        /* Source-text offsets reflect the SOURCE state at render time.
-         * Once the contenteditable focuses, its DOM is the source text
-         * via the focus handler — so srcStart/srcEnd map directly to
-         * positions in el.textContent. */
-        var newToken = '';
-        if (keys.length) {
-          newToken = (narrative && keys.length === 1)
-            ? '[@*' + keys[0] + ']'
-            : '[@' + keys.join('; @') + ']';
-        }
-        replaceParagraphRange(paragraphEl, srcStart, srcEnd, newToken);
-      },
-      onRemove: function () {
-        replaceParagraphRange(paragraphEl, srcStart, srcEnd, '');
-      },
-    });
-  }
 
-  /* V3.157 / V3.159 — edit-mode helper. Replaces the source-text
-   * range [srcStart, srcEnd) inside `paragraphEl` with `newText`.
-   * Used by the click-on-citation-chip flow: the chip span carries
-   * data-cite-src-start/end (render-time stamp) and the popover
-   * replaces those bytes with the new `[@k1; @k2]` token.
-   *
-   * V3.159: walks BOTH text nodes (each char = 1 byte) AND atomic
-   * chips (each chip's `data-src.length` = N bytes, range must align
-   * to the chip's outer boundary since chips are contenteditable=false
-   * and can't be split). When inserting non-empty newText, builds a
-   * chip span via renderChipsOnlyHtml so the replacement renders as
-   * an atomic chip immediately rather than as raw bracket text. */
-  function replaceParagraphRange(paragraphEl, srcStart, srcEnd, newText) {
-    if (!paragraphEl) return false;
-    paragraphEl.focus();
-    var startNode = null, startOff = 0, endNode = null, endOff = 0;
-    var charCount = 0;
-    function visit(parent) {
-      for (var i = 0; i < parent.childNodes.length; i++) {
-        if (startNode && endNode) return;
-        var node = parent.childNodes[i];
-        if (node.nodeType === Node.TEXT_NODE) {
-          var len = node.length;
-          var next = charCount + len;
-          if (!startNode && srcStart >= charCount && srcStart <= next) {
-            startNode = node; startOff = srcStart - charCount;
-          }
-          if (!endNode && srcEnd >= charCount && srcEnd <= next) {
-            endNode = node; endOff = srcEnd - charCount;
-          }
-          charCount = next;
-        } else if (node.nodeType === Node.ELEMENT_NODE) {
-          if (node.dataset && node.dataset.src) {
-            var chipLen = node.dataset.src.length;
-            var nextC = charCount + chipLen;
-            if (!startNode && srcStart >= charCount && srcStart <= nextC) {
-              startNode = parent;
-              startOff = (srcStart === charCount) ? i : i + 1;
-            }
-            if (!endNode && srcEnd >= charCount && srcEnd <= nextC) {
-              endNode = parent;
-              endOff = (srcEnd === charCount) ? i : i + 1;
-            }
-            charCount = nextC;
-          } else if (node.tagName === 'BR') {
-            var nextB = charCount + 1;
-            if (!startNode && srcStart >= charCount && srcStart <= nextB) {
-              startNode = parent;
-              startOff = (srcStart === charCount) ? i : i + 1;
-            }
-            if (!endNode && srcEnd >= charCount && srcEnd <= nextB) {
-              endNode = parent;
-              endOff = (srcEnd === charCount) ? i : i + 1;
-            }
-            charCount = nextB;
-          } else {
-            visit(node);
-          }
-        }
-      }
-    }
-    visit(paragraphEl);
-    if (!startNode || !endNode) {
-      console.warn('[paper-editor] replaceParagraphRange: source range not found');
-      return false;
-    }
-    var range = document.createRange();
-    range.setStart(startNode, startOff);
-    range.setEnd(endNode, endOff);
-    var sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-    range.deleteContents();
-    if (newText) {
-      try {
-        var chipHtml = renderChipsOnlyHtml(newText);
-        var tpl = document.createElement('template');
-        tpl.innerHTML = chipHtml;
-        /* V3.649 — insert the WHOLE fragment. This used to insert
-         * `tpl.content.firstChild` only, which was invisible while every
-         * caller replaced a single token (a footnote or a citation group
-         * renders to exactly one chip node). A multi-line replacement
-         * renders to text/<br>/text/<br>/text, and all but the first node
-         * was silently dropped — turning three lines into one. Capture
-         * lastChild BEFORE inserting: insertNode empties the fragment. */
-        var frag = tpl.content;
-        var lastNode = frag.lastChild;
-        if (lastNode) {
-          range.insertNode(frag);
-          var after = document.createRange();
-          after.setStartAfter(lastNode);
-          after.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(after);
-        } else {
-          range.insertNode(document.createTextNode(newText));
-        }
-      } catch (e3) {
-        try { range.insertNode(document.createTextNode(newText)); } catch (e4) {}
-      }
-    }
-    paragraphEl.dispatchEvent(new InputEvent('input', { bubbles: true }));
-    return true;
-  }
 
   /* ── KaTeX lazy loader (Phase C preview) ───────────────────────────────
    *
@@ -5664,386 +5534,17 @@
    * inline `$...$` and `\(...\)` are recognized. Display equations remain
    * their own block kind (Phase C).
    */
-  var KATEX_CDN = 'https://cdn.jsdelivr.net/npm/katex@0.16/+esm';
-  var _katex = null;
-  var _katexPromise = null;
-  function ensureKatex() {
-    if (_katex) return Promise.resolve(_katex);
-    if (_katexPromise) return _katexPromise;
-    _katexPromise = import(KATEX_CDN).then(function (mod) {
-      _katex = mod.default || mod;
-      return _katex;
-    }).catch(function (err) {
-      console.warn('[paper-editor] KaTeX load failed:', err.message);
-      _katexPromise = null;
-      throw err;
-    });
-    return _katexPromise;
-  }
 
-  /** Render inline content in a paragraph (math + citation chips + V3.107
-   * markdown formatting) to HTML.
-   *
-   * - `$...$`, `\(...\)`            → KaTeX inline math
-   * - `[@key]`, `[@k1; @k2]`        → citation chips (resolves authors from
-   *                                   state.citationByKey when present)
-   * - `` `code` ``                  → <code>code</code>          (V3.107)
-   * - `**bold**`                    → <strong>bold</strong>      (V3.107)
-   * - `*italic*`                    → <em>italic</em>            (V3.107)
-   * - `~sub~`                       → <sub>sub</sub>             (V3.107)
-   * - `^sup^`                       → <sup>sup</sup>             (V3.107)
-   *
-   * Formatting tokens recurse through this same scanner so wrapped content
-   * can itself contain math / cite / nested formatting (e.g.
-   * `**Smith [@smith2024] showed $x^2$**`). Tokens reject when the inner
-   * content is empty, contains a newline, has whitespace at the boundary
-   * (which is the markdown convention to avoid eating prose with `*` /
-   * `~` / `^` characters in it), or contains another copy of the
-   * delimiter (single-char tokens only).
-   *
-   * Plain characters are HTML-escaped. Newlines become <br>. Math falls
-   * back to the raw delimiter-wrapped source on KaTeX error. */
-  /* V3.915 — what LaTeX in prose renders through: the builder's own
-   * reference chips (so \cref{fig:x} numbers like [!fig:x] and takes the
-   * journal's prefix in the Document view), citation and footnote chips. */
-  function _proseTexCtx() {
-    function ref(kind, label, form) {
-      var h;
-      if (kind === 'figure') h = renderFigRefChip(label, '');
-      else if (kind === 'table') h = renderTabRefChip(label);
-      else if (kind === 'equation') h = renderEqRefChip(label);
-      else if (kind === 'section') h = renderSecRefChip(label);
-      else {
-        var tries = [renderFigRefChip(label, ''), renderTabRefChip(label), renderEqRefChip(label)];
-        h = tries.filter(function (x) { return x.indexOf('-unknown') < 0; })[0] || tries[0];
-      }
-      /* \ref prints the number alone */
-      if (form === 'number') h = h.replace(/>(Fig\.|Tab\.|Eq\.)\s*/, '>');
-      return h;
-    }
-    return {
-      render: renderParagraphHtml,
-      ref: ref,
-      cite: function (keys, narrative) {
-        return keys.length ? renderCitationChip((narrative ? '*' : '') + keys.join('; @')) : '';
-      },
-      footnote: function (t) { return renderFootnoteChip(t); },
-      math: function (t) { return _katex ? renderOneMath(t, false, t) : escapeHtmlForCE(t); },
-    };
-  }
 
-  /* V4.125 — the grammar is read by rm/js/paper-core-tokens.js (one scanner for this, for the paragraph being
-   * written, and for whatever reads a paragraph next); these are the editor's renderers for what it finds. */
-  var _TOKENS_PROSE = {
-    text: escapeHtmlChar,
-    math: function (src, raw) { return _katex ? renderOneMath(src, false, raw) : escapeHtmlForCE(raw); },
-    tex: function (cmd) { return window.PaperProseTex.toHtml(cmd, _proseTexCtx()); },
-    eqi: function (id) { return renderInlineEqLibraryChip(id); },
-    eqr: function (label) { return renderEqRefChip(label); },
-    tab: function (label) { return renderTabRefChip(label); },
-    fig: function (label, panel) { return renderFigRefChip(label, panel || ''); },
-    sec: function (label) { return renderSecRefChip(label); },
-    val: function (key) { return renderValChip(key); },
-    item: function (key) { return renderItemChip(key); },
-    cite: function (inner, s0, e0) { return renderCitationChip(inner, s0, e0); },
-    footnote: function (inner, s0, e0) { return renderFootnoteChip(inner, s0, e0); },
-    code: function (inner) { return '<code>' + escapeHtmlForCE(inner) + '</code>'; },
-    bold: function (html) { return '<strong>' + html + '</strong>'; },
-    italic: function (html) { return '<em>' + html + '</em>'; },
-    sub: function (html) { return '<sub>' + html + '</sub>'; },
-    sup: function (html) { return '<sup>' + html + '</sup>'; },
-    tie: function () { return '\u00a0'; },   // a LaTeX tie (5~mm) is a no-break space
-  };
-  function renderParagraphHtml(text) {
-    return window.PaperCoreTokens.render(text, 'prose', _TOKENS_PROSE);
-  }
 
-  /* Render a Pandoc citation token. `inner` is the body between [@ and ],
-   * e.g. "key1; @key2". Looks each key up in state.citationByKey for a
-   * tooltip showing first author + year.
-   *
-   * V3.157 — also stamps `data-cite-src-start` / `-end` / `-keys` on
-   * the wrapping `.pe-cite-group` so a delegated click handler on the
-   * contenteditable can identify which source-range byte span the
-   * group came from and open the popover in edit mode pre-filled with
-   * the existing keys. */
-  function renderCitationChip(inner, srcStart, srcEnd) {
-    /* V3.344 — a leading `*` marks a NARRATIVE citation ("Smith et al.
-     * (2024) showed…"), written by the popover's narrative checkbox.
-     * Only meaningful for a single key; the `*` is not part of the key. */
-    var narrative = inner.charAt(0) === '*';
-    var keys = (narrative ? inner.slice(1) : inner)
-      .split(/\s*;\s*@?/).map(function (s) { return s.trim().replace(/^\*/, ''); }).filter(Boolean);
-    if (keys.length !== 1) narrative = false;
 
-    /* V3.344 — chips follow the export template's citation family when
-     * paper-cite-style.js has loaded one (superscript ¹ / [1] / (1) /
-     * author-year); otherwise the legacy "Author Year" short label. */
-    var family = (window.PaperCiteStyle && window.PaperCiteStyle.getFamily()) || null;
-    var numericFamily = family === 'superscript' || family === 'numeric-bracket' || family === 'numeric-paren';
 
-    /* One display span; may cover several keys (a collapsed range).
-     * data-key carries every covered key ';'-joined (no other consumer
-     * reads it — verified V3.393); the tooltip lists one "n. Title"
-     * line per key. */
-    function chipHtml(rs, label) {
-      var known = rs.every(function (r) { return !!r.hit; });
-      var tooltip = rs.map(function (r) {
-        var t = r.hit ? (r.hit.title || r.key) : ('Unknown citation key: ' + r.key);
-        return r.n != null ? (r.n + '. ' + t) : t;
-      }).join('\n');
-      var cls = known ? 'pe-cite-chip' : 'pe-cite-chip pe-cite-chip-unknown';
-      return '<span class="' + cls + '" data-key="' +
-             escapeAttr(rs.map(function (r) { return r.key; }).join(';')) +
-             '" title="' + escapeAttr(tooltip) + '">' + escapeHtmlForCE(label) + '</span>';
-    }
 
-    var parts;
-    if (numericFamily) {
-      /* V3.393 — journal-style sort & compress (what natbib's
-       * sort&compress / the cite package do at compile time): numbers
-       * sort ascending and consecutive runs of 3+ collapse to an
-       * en-dash range — [@a;@b;@c;@d] cited as 1,2,3,9 renders "1–3,9".
-       * Runs of two stay "1,2". Only the DISPLAY is sorted/collapsed;
-       * the source token (data-src below) keeps the author's key order
-       * verbatim. Keys with no number yet (index still loading) render
-       * as the bare key after the numbers. Duplicates dedupe. */
-      var seenKeys = Object.create(null);
-      var resolved = [];
-      keys.forEach(function (key) {
-        if (seenKeys[key]) return;
-        seenKeys[key] = 1;
-        resolved.push({
-          key: key,
-          hit: state.citationByKey ? state.citationByKey[key] : null,
-          n: window.PaperCiteStyle.getNumber(key),
-        });
-      });
-      var numbered = resolved.filter(function (r) { return r.n != null; })
-        .sort(function (a, b) { return a.n - b.n; });
-      var bare = resolved.filter(function (r) { return r.n == null; });
-      parts = [];
-      var ri = 0;
-      while (ri < numbered.length) {
-        var rj = ri;
-        while (rj + 1 < numbered.length && numbered[rj + 1].n === numbered[rj].n + 1) rj++;
-        if (rj - ri >= 2) {
-          parts.push(chipHtml(numbered.slice(ri, rj + 1),
-                              numbered[ri].n + '–' + numbered[rj].n));
-          ri = rj + 1;
-        } else {
-          parts.push(chipHtml([numbered[ri]], String(numbered[ri].n)));
-          ri++;
-        }
-      }
-      bare.forEach(function (r) { parts.push(chipHtml([r], r.key)); });
-    } else {
-      parts = keys.map(function (key) {
-        var hit = state.citationByKey ? state.citationByKey[key] : null;
-        var label;
-        if (narrative && hit) {
-          label = (hit.firstAuthor || key) + ' (' + (hit.year || '?') + ')';
-        } else {
-          label = hit && hit.shortLabel ? hit.shortLabel : key;
-        }
-        return chipHtml([{ key: key, hit: hit, n: null }], label);
-      });
-    }
-    var srcAttrs = '';
-    /* V3.159 — atomic chip: contenteditable=false + data-src=[@k1; @k2]
-     * so the chip-mode renderer treats it as a single non-editable
-     * unit and the serializer reads the exact source token back. */
-    var srcToken = narrative
-      ? '[@*' + keys[0] + ']'
-      : '[@' + keys.join('; @') + ']';
-    if (typeof srcStart === 'number' && typeof srcEnd === 'number') {
-      srcAttrs = ' data-cite-src-start="' + srcStart +
-                 '" data-cite-src-end="' + srcEnd +
-                 '" data-cite-keys="' + escapeAttr(keys.join(';')) + '"' +
-                 (narrative ? ' data-cite-narrative="1"' : '') +
-                 ' title="Click to edit citation"';
-    }
-    /* V3.344 — family wrapping: numeric families join with ", " and wrap
-     * the whole group; author-year keeps "; " and wraps in parens
-     * (except narrative, which reads inline in the sentence). */
-    var sep, open = '', close = '', famCls = '';
-    if (numericFamily) {
-      /* V3.393 — packed, no space ("1–3,9" like the journals set it).
-       * The old ", " separator contained a space that justified text
-       * stretched into huge gaps between superscript numbers. */
-      sep = '<span class="pe-cite-sep">,</span>';
-      if (family === 'numeric-bracket') { open = '['; close = ']'; }
-      if (family === 'numeric-paren')   { open = '('; close = ')'; }
-      famCls = ' pe-cite-family-' + family;
-    } else {
-      /* V3.453 — no raw space in the separator: the doc view justifies
-       * paragraphs, and a space here was a justification opportunity
-       * that stretched into wide gaps (same bug V3.393 fixed for
-       * numeric families). The visual gap is CSS now (editor:
-       * .pe-cite-sep padding-right; sheet: margin, which justify can't
-       * stretch). The <wbr> keeps the line-break opportunity a real
-       * space used to provide, so long author-year clusters still wrap. */
-      sep = '<span class="pe-cite-sep">;</span><wbr>';
-      if (family === 'author-year' && !narrative) { open = '('; close = ')'; famCls = ' pe-cite-family-author-year'; }
-    }
-    return '<span class="pe-cite-group' + famCls + '" contenteditable="false" data-src="' + escapeAttr(srcToken) + '"' + srcAttrs + '>' +
-             open + parts.join(sep) + close +
-           '</span>';
-  }
 
-  /* V3.345 — render a [^text] footnote chip: a superscript dagger whose
-   * tooltip shows the note text. Atomic (contenteditable=false) with the
-   * exact source token in data-src so the chip serializer round-trips it.
-   * data-fn-src-start/end let the delegated mousedown handler open a
-   * prompt-based editor over the source byte range (same mechanism as
-   * citation chips). */
-  /* V3.345 — find the closing `]` of a [^…] footnote, allowing ONE
-   * level of nested bracket tokens ([@cite] / [!fig:…]) inside the
-   * note text. Returns -1 when unterminated or a newline intervenes. */
-  function findFootnoteEnd(text, from) { return window.PaperCoreTokens.findFootnoteEnd(text, from); }
 
-  /* V3.345 — newlines always break the token; brackets are allowed when
-   * balanced (nested [@cite]/[!fig:…] tokens), stripped otherwise. */
-  function _sanitizeFootnoteText(txt) {
-    txt = String(txt || '').replace(/\n/g, ' ').trim();
-    var depth = 0, balanced = true;
-    for (var i = 0; i < txt.length; i++) {
-      if (txt[i] === '[') depth++;
-      else if (txt[i] === ']') { depth--; if (depth < 0) { balanced = false; break; } }
-    }
-    if (!balanced || depth !== 0) txt = txt.replace(/[\[\]]/g, ' ').replace(/\s+/g, ' ').trim();
-    return txt;
-  }
 
-  function renderFootnoteChip(inner, srcStart, srcEnd) {
-    var srcToken = '[^' + inner + ']';
-    var srcAttrs = '';
-    if (typeof srcStart === 'number' && typeof srcEnd === 'number') {
-      srcAttrs = ' data-fn-src-start="' + srcStart +
-                 '" data-fn-src-end="' + srcEnd + '"';
-    }
-    return '<span class="pe-footnote-chip" contenteditable="false" data-src="' + escapeAttr(srcToken) + '"' +
-           srcAttrs + ' title="Footnote: ' + escapeAttr(inner) + ' (click to edit)">†</span>';
-  }
 
-  /* V3.109 — render an inline-library equation chip. Looks up the entry
-   * by id; if found, renders KaTeX of its latex; otherwise emits a faded
-   * placeholder chip so a missing-library reference doesn't crash the
-   * paragraph render. */
-  function renderInlineEqLibraryChip(id) {
-    /* V3.159 — `id` here is whatever was between `[!eqi:` and `]` in
-     * the source — could be the entry's raw id or a slugified name
-     * (V3.152). Either way, `[!eqi:<id>]` is the exact source token
-     * we stamp as data-src so the serializer round-trips losslessly. */
-    var srcToken = '[!eqi:' + id + ']';
-    var entry = getInlineEquationById(id);
-    if (!entry) {
-      return '<span class="pe-eqi-chip pe-eqi-chip-unknown" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-             '" title="Unknown equation library entry: ' + escapeAttr(id) +
-             '" data-eqi-id="' + escapeAttr(id) + '">[?eq]</span>';
-    }
-    var name = entry.name || '';
-    var latex = entry.latex || '';
-    if (!latex) {
-      return '<span class="pe-eqi-chip pe-eqi-chip-empty" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-             '" data-eqi-id="' + escapeAttr(id) + '" title="' + escapeAttr(name || id) + ' (empty)">[' +
-             escapeHtmlForCE(name || id) + ']</span>';
-    }
-    if (!_katex) {
-      // Fall back to plain LaTeX source while KaTeX is loading.
-      return '<span class="pe-eqi-chip" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-             '" data-eqi-id="' + escapeAttr(id) + '" title="' + escapeAttr(name || id) + '">' +
-             escapeHtmlForCE(latex) + '</span>';
-    }
-    var katexHtml = renderOneMath(latex, false, latex);
-    return '<span class="pe-eqi-chip" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-           '" data-eqi-id="' + escapeAttr(id) + '" title="' + escapeAttr(name || id) + '">' +
-           katexHtml + '</span>';
-  }
 
-  /* V3.109 — render a numbered-equation reference chip. Looks up the
-   * label across the paper's numbered equations and renders `Eq. <n>`
-   * where n is the doc-order number. Unknown labels render as a faded
-   * `[?Eq. <label>]` chip. */
-  function renderEqRefChip(label) {
-    var srcToken = '[!eqr:' + label + ']';
-    var hit = getNumberedEquationByLabel(label);
-    if (!hit) {
-      return '<span class="pe-eqref-chip pe-eqref-chip-unknown" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-             '" title="No numbered equation with label: ' +
-             escapeAttr(label) + '" data-eqref-label="' + escapeAttr(label) + '">[?Eq. ' +
-             escapeHtmlForCE(label) + ']</span>';
-    }
-    return '<span class="pe-eqref-chip" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-           '" data-eqref-label="' + escapeAttr(label) +
-           '" data-block-id="' + escapeAttr(hit.blockId) + '" title="' +
-           escapeAttr(label) + ' — click to scroll">Eq. ' + hit.num + '</span>';
-  }
-
-  /* V3.115 — render a figure reference chip. */
-  function renderFigRefChip(label, panel) {
-    var srcToken = '[!fig:' + label + (panel ? ':' + panel : '') + ']';
-    var hit = getNumberedFigureByLabel(label);
-    if (!hit) {
-      return '<span class="pe-figref-chip pe-figref-chip-unknown" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-             '" title="No numbered figure with label: ' +
-             escapeAttr(label) + '" data-figref-label="' + escapeAttr(label) + '">[?Fig. ' +
-             escapeHtmlForCE(label) + (panel ? ' (' + escapeHtmlForCE(panel) + ')' : '') + ']</span>';
-    }
-    var panelSuffix = '';
-    var panelClass = '';
-    if (panel) {
-      var validPanels = (hit.subfigures || []).map(function (s) { return (s.label || '').toUpperCase(); });
-      var isRange = panel.indexOf('-') > 0;
-      var ok;
-      if (isRange) {
-        var parts = panel.split('-');
-        ok = parts.length === 2 &&
-             validPanels.indexOf(parts[0].toUpperCase()) >= 0 &&
-             validPanels.indexOf(parts[1].toUpperCase()) >= 0;
-      } else {
-        ok = validPanels.indexOf(panel.toUpperCase()) >= 0;
-      }
-      panelSuffix = ' (' + escapeHtmlForCE(panel) + ')';
-      if (!ok) panelClass = ' pe-figref-chip-panel-unknown';
-    }
-    return '<span class="pe-figref-chip' + panelClass + '" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-           '" data-figref-label="' + escapeAttr(label) +
-           '" data-figref-panel="' + escapeAttr(panel || '') +
-           '" data-block-id="' + escapeAttr(hit.blockId) + '">Fig. ' + hit.num + panelSuffix + '</span>';
-  }
-
-  /* V3.120 — render a numbered-table reference chip. Same shape as
-   * Eq./Fig. chips. Unknown labels render as a faded `[?Tab. label]`. */
-  function renderTabRefChip(label) {
-    var srcToken = '[!tab:' + label + ']';
-    var hit = getNumberedTableByLabel(label);
-    if (!hit) {
-      return '<span class="pe-tabref-chip pe-tabref-chip-unknown" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-             '" data-tabref-label="' + escapeAttr(label) +
-             '">[?Tab. ' + escapeHtmlForCE(label) + ']</span>';
-    }
-    return '<span class="pe-tabref-chip" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-           '" data-tabref-label="' + escapeAttr(label) +
-           '" data-block-id="' + escapeAttr(hit.blockId) + '">Tab. ' + hit.num + '</span>';
-  }
-
-  /* Section / subheading reference chip. Shows the target's TITLE in the
-   * editor (the editor has no journal numbering); the document viewer
-   * upgrades it to "Section N" post-mount via data-secref-label. Unknown
-   * label → faded [?§ label]. */
-  function renderSecRefChip(label) {
-    var srcToken = '[!sec:' + label + ']';
-    var tgt = getSectionRefTargets()[label];
-    if (!tgt) {
-      return '<span class="pe-secref-chip pe-secref-chip-unknown" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-             '" data-secref-label="' + escapeAttr(label) + '">[?§ ' + escapeHtmlForCE(label) + ']</span>';
-    }
-    return '<span class="pe-secref-chip" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-           '" data-secref-label="' + escapeAttr(label) +
-           (tgt.id ? '" data-section-id="' + escapeAttr(tgt.id) : '') +
-           '" title="' + escapeAttr(tgt.title) + '">§ ' + escapeHtmlForCE(tgt.title || label) + '</span>';
-  }
 
   /* ── V3.645 — value keys ────────────────────────────────────────
    * [!val:KEY] (paper-local value) and [@item:KEY] (lab inventory item)
@@ -6066,1038 +5567,34 @@
 
 
 
-  function renderValChip(key) {
-    var srcToken = '[!val:' + key + ']';
-    var entry = getValueByKey(key);
-    if (!entry) {
-      return '<span class="pe-val-chip pe-val-chip-unknown" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-             '" data-val-key="' + escapeAttr(key) + '" title="No value defined for key: ' + escapeAttr(key) +
-             '">[?' + escapeHtmlForCE(key) + ']</span>';
-    }
-    var txt = window.PaperSchemas.formatValueEntry(entry);
-    var tip = key + (entry.note ? ' — ' + entry.note : '');
-    if (!txt) {
-      return '<span class="pe-val-chip pe-val-chip-empty" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-             '" data-val-key="' + escapeAttr(key) + '" title="' + escapeAttr(tip + ' (no value yet)') +
-             '">[' + escapeHtmlForCE(key) + ']</span>';
-    }
-    return '<span class="pe-val-chip" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-           '" data-val-key="' + escapeAttr(key) + '" title="' + escapeAttr(tip) + '">' +
-           escapeHtmlForCE(txt) + '</span>';
-  }
-
-  function renderItemChip(key) {
-    var srcToken = '[@item:' + key + ']';
-    var entry = getValueByKey(key);
-    if (!entry || entry.kind !== 'inventory') {
-      return '<span class="pe-item-chip pe-item-chip-unknown" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-             '" data-item-key="' + escapeAttr(key) + '" title="No inventory item defined for key: ' + escapeAttr(key) +
-             '">[?' + escapeHtmlForCE(key) + ']</span>';
-    }
-    var txt = window.PaperSchemas.formatValueEntry(entry);
-    var tip = (entry.snapshot && entry.snapshot.name) || key;
-    if (entry.note) tip += ' — ' + entry.note;
-    return '<span class="pe-item-chip" contenteditable="false" data-src="' + escapeAttr(srcToken) +
-           '" data-item-key="' + escapeAttr(key) + '" title="' + escapeAttr(tip) + '">' +
-           escapeHtmlForCE(txt || key) + '</span>';
-  }
 
 
 
 
-  /* V3.650 — the Write view shows REAL bullets, and Enter continues the
-   * list. Alex: "it needs to display as bullet points. if i press enter at
-   * the end the next bullet point shows up. All the standard rules apply."
-   *
-   * The trick that makes this safe: the marker is rendered as a **chip** —
-   * `contenteditable="false"` with `data-src` holding its exact source
-   * prefix ("  - " / "2. "). The editor already has one atomic-token
-   * contract, and every source-mapping walker speaks it: `serializeChipDom`
-   * contributes `data-src`, `readCaretCharOffset` counts `data-src.length`,
-   * `setCaretCharOffset` / `_rangeFromCharOffset` treat it as an
-   * indivisible unit, and `replaceParagraphRange` aligns ranges to it. So
-   * the marker can look like a bullet, be uneditable, and still round-trip
-   * to the exact source — with ZERO changes to the caret machinery, which
-   * is the part of this editor least safe to touch.
-   *
-   * V3.649 showed the raw "- " instead; that read as loose prose, not a
-   * list. */
-  var _BULLET_GLYPHS = ['\u2022', '\u25E6', '\u25AA', '\u2023'];  // emoji-ok: a typographic list bullet, text presentation
 
-  function renderChipsOnlyBodyHtml(text) {
-    var PS = window.PaperSchemas;
-    if (!PS || !PS.bodyHasList || !PS.listLineMatch || !PS.bodyHasList(text)) {
-      return renderChipsOnlyHtml(text);
-    }
-    return String(text).split('\n').map(function (line) {
-      var m = PS.listLineMatch(line);
-      if (!m) return renderChipsOnlyHtml(line);
-      var prefix = m.indent + line.slice(m.indent.length, m.indent.length + m.markerLength);
-      var glyph = (m.listType === 'number')
-        ? line.slice(m.indent.length, m.indent.length + m.markerLength).trim()
-        : _BULLET_GLYPHS[Math.min(m.depth, _BULLET_GLYPHS.length - 1)];
-      return '<span class="pe-src-li" data-list-depth="' + m.depth + '">' +
-               '<span class="pe-li-mark" contenteditable="false" data-src="' +
-                 escapeAttr(prefix) + '">' + escapeHtmlForCE(glyph) + '</span>' +
-               renderChipsOnlyHtml(m.content) +
-             '</span>';
-    }).join('<br>');
-  }
 
-  /* V3.650 — the standard list keys, applied in SOURCE space and repainted,
-   * rather than by mutating the live DOM: the source is the thing that has
-   * to stay correct, and repainting through the same renderer guarantees
-   * the DOM the caret walkers see is the one the renderer would produce.
-   *
-   * Enter        — new item at the same depth (empty item → leave the list)
-   * Tab / S-Tab  — indent / outdent one level
-   * Backspace    — at the very start of an item, outdent, then unlist
-   *
-   * Returns true when it handled the key. */
-  function handleListKey(ev, el, repaint) {
-    var PS = window.PaperSchemas;
-    if (!PS || !PS.listLineMatch) return false;
-    var key = ev.key;
-    if (key !== 'Enter' && key !== 'Tab' && key !== 'Backspace') return false;
-    if (ev.metaKey || ev.ctrlKey || ev.altKey) return false;
-    if (key === 'Enter' && ev.shiftKey) return false;   // Shift+Enter = plain break
 
-    var sel = window.getSelection();
-    if (!sel || !sel.rangeCount) return false;
-    if (!sel.getRangeAt(0).collapsed) return false;     // ranged edits: browser default
 
-    var src = serializeChipDom(el);
-    var caret = readCaretCharOffset(el);
-    if (caret == null) return false;
 
-    var lineStart = src.lastIndexOf('\n', Math.max(0, caret - 1)) + 1;
-    var nlAt = src.indexOf('\n', caret);
-    var lineEnd = (nlAt === -1) ? src.length : nlAt;
-    var line = src.slice(lineStart, lineEnd);
-    var m = PS.listLineMatch(line);
-    if (!m) return false;                               // not in a list: default
 
-    var head = src.slice(0, lineStart);
-    var tail = src.slice(lineEnd);                      // starts with \n, or empty
-    var next, nextLine, nextCol;
-    /* Caret is tracked as (line index, column) across the renumber pass,
-     * because renumbering can change the width of any marker ("9. " ->
-     * "10. ") and a raw offset would drift. */
-    var lineIdx = head ? head.split('\n').length - 1 : 0;
 
-    if (key === 'Enter') {
-      if (!m.content.trim()) {
-        /* Empty item + Enter leaves the list — the item becomes a blank
-         * prose line, exactly like every other editor. */
-        next = head + tail;
-        nextLine = lineIdx;
-        nextCol = 0;
-      } else {
-        var marker = (m.listType === 'number') ? '1. ' : '- ';
-        var carried = m.indent + marker;
-        /* Split the item at the caret: text to the right of the caret moves
-         * down to the new item, which is what Enter does mid-item. */
-        var col = caret - lineStart;
-        next = head + line.slice(0, col) + '\n' + carried + line.slice(col) + tail;
-        nextLine = lineIdx + 1;
-        nextCol = carried.length;
-      }
-    } else if (key === 'Tab') {
-      if (ev.shiftKey && !m.indent.length) return false;   // already flush left
-      if (!ev.shiftKey && m.depth >= 3) return false;      // parser caps nesting at 3
-      var newIndent = ev.shiftKey ? m.indent.slice(2) : ('  ' + m.indent);
-      next = head + newIndent + line.slice(m.indent.length) + tail;
-      nextLine = lineIdx;
-      nextCol = Math.max(0, (caret - lineStart) + (ev.shiftKey ? -2 : 2));
-    } else {
-      /* Backspace, only at the very start of the item's own text: outdent
-       * one level, or strip the marker when already flush left. */
-      if (caret !== lineStart + m.indent.length + m.markerLength) return false;
-      if (m.indent.length) {
-        next = head + m.indent.slice(2) + line.slice(m.indent.length) + tail;
-        nextLine = lineIdx;
-        nextCol = (caret - lineStart) - 2;
-      } else {
-        next = head + m.content + tail;
-        nextLine = lineIdx;
-        nextCol = 0;
-      }
-    }
 
-    if (PS.renumberOrderedRuns) next = PS.renumberOrderedRuns(next);
 
-    /* (line, col) -> absolute offset against the FINAL source. */
-    var finalLines = next.split('\n');
-    var offset = 0;
-    for (var i = 0; i < Math.min(nextLine, finalLines.length - 1); i++) {
-      offset += finalLines[i].length + 1;
-    }
-    offset += Math.min(nextCol, (finalLines[Math.min(nextLine, finalLines.length - 1)] || '').length);
 
-    ev.preventDefault();
-    repaint(next, offset);
-    return true;
-  }
 
-  /* V3.649 — paragraph BODY renderer. `renderParagraphHtml` is the INLINE
-   * contract (cites, math, markdown) and is reused for captions, table
-   * cells, subheadings and list-block items — so list parsing must NOT go
-   * in there: a list item's own text runs back through it and would
-   * re-parse its own marker. This wrapper is the block-level layer, used
-   * only where a paragraph body is rendered. Prose runs fall straight
-   * through, so ordinary paragraphs are byte-identical to before. */
-  function renderParagraphBodyHtml(text) {
-    var PS = window.PaperSchemas;
-    if (!PS || !PS.bodyHasList || !PS.bodyHasList(text)) {
-      return renderParagraphHtml(text);
-    }
-    var runs = PS.parseBodyRuns(text);
-    var out = '';
-    runs.forEach(function (run) {
-      if (run.type === 'prose') { out += renderParagraphHtml(run.text); return; }
-      out += renderBodyListHtml(run);
-    });
-    return out;
-  }
-
-  /* Nested <ul>/<ol>; each item's text through the inline contract so
-   * citations, math and chips work inside list items. */
-  function renderBodyListHtml(run) {
-    var tag = run.listType === 'number' ? 'ol' : 'ul';
-    /* Both classes on purpose: `pe-body-list` is the editor's styling, and
-     * `pdv-list` is what the Document view already styles AND names in its
-     * SPLIT_GUARD_SEL — without it the column packer would be free to
-     * break a page mid-list, which it deliberately avoids for the list
-     * BLOCK. One renderer serves both surfaces, so it carries both hooks. */
-    var cls = 'pe-body-list pdv-list';
-    var html = '<' + tag + ' class="' + cls + '">';
-    var depth = 0;
-    run.items.forEach(function (it) {
-      while (depth < it.depth) { html += '<' + tag + ' class="' + cls + '">'; depth++; }
-      while (depth > it.depth) { html += '</' + tag + '>'; depth--; }
-      html += '<li>' + renderParagraphHtml(it.text) + '</li>';
-    });
-    while (depth-- > 0) html += '</' + tag + '>';
-    return html + '</' + tag + '>';
-  }
-
-  function renderOneMath(src, displayMode, fallback) {
-    try {
-      return _katex.renderToString(src, {
-        throwOnError: false,
-        displayMode: !!displayMode,
-        output: 'html',
-        strict: 'ignore',
-      });
-    } catch (e) {
-      // Mark as plain source on failure so the user sees the unparsed delimiter.
-      return '<span class="pe-math-err" title="' + escapeAttr(e.message) + '">' +
-             escapeHtmlForCE(fallback) + '</span>';
-    }
-  }
-
-  function escapeHtmlChar(c) {
-    if (c === '<') return '&lt;';
-    if (c === '>') return '&gt;';
-    if (c === '&') return '&amp;';
-    if (c === '"') return '&quot;';
-    if (c === '\n') return '<br>';
-    return c;
-  }
-  function escapeHtmlForCE(s) {
-    var out = '';
-    for (var i = 0; i < s.length; i++) out += escapeHtmlChar(s[i]);
-    return out;
-  }
-  function escapeAttr(s) {
-    return String(s || '').replace(/"/g, '&quot;');
-  }
-
-  /* V3.159 — chip-mode HTML renderer for FOCUSED contenteditables.
-   * Wraps every bracket-token ([@key], [!eqi:…], [!eqr:…], [!fig:…],
-   * [!tab:…]) in an atomic contenteditable=false chip span stamped
-   * with data-src so the serializer can round-trip back to source.
-   * Everything else — including markdown source like **bold**, *italic*,
-   * ~sub~, ^sup^, `code`, and $math$ — is left as escaped text so the
-   * user can still type/edit those characters directly. Newlines
-   * become <br> so line-break behavior matches the source. */
-  var _TOKENS_CHIPS = {
-    text: escapeHtmlChar,
-    eqi: function (id) { return renderInlineEqLibraryChip(id); },
-    eqr: function (label) { return renderEqRefChip(label); },
-    tab: function (label) { return renderTabRefChip(label); },
-    fig: function (label, panel) { return renderFigRefChip(label, panel || null); },
-    sec: function (label) { return renderSecRefChip(label); },
-    val: function (key) { return renderValChip(key); },
-    item: function (key) { return renderItemChip(key); },
-    cite: function (inner, s0, e0) { return renderCitationChip(inner, s0, e0); },
-    footnote: function (inner, s0, e0) { return renderFootnoteChip(inner, s0, e0); },
-  };
-  function renderChipsOnlyHtml(text) {
-    return window.PaperCoreTokens.render(text, 'chips', _TOKENS_CHIPS);
-  }
-
-  /* V3.159 — read back source text from a chip-mode contenteditable.
-   * Walks children: text nodes contribute their text; chip elements
-   * (anything with a data-src attribute) contribute their data-src
-   * (the original source token); <br> contributes '\n'; everything
-   * else recurses for inner content. The serialized string MUST be
-   * identical to what the user would see if the chip-mode renderer
-   * were re-applied, so the binding's diff against lastValue produces
-   * the correct Y.Text mutations. */
-  /* V3.649 — block elements are line breaks too.
-   *
-   * This used to recurse into every non-chip element with NO separator, so
-   * `- a<div>- b</div>` serialized to `- a- b`. That matters because
-   * pressing Enter in a contenteditable does not produce a <br> in Chrome
-   * or Safari — it wraps the new line in a <div>. So every newline the
-   * writer typed into a paragraph body was silently dropped on the way
-   * back into the Y.Text: multi-line prose collapsed to one line, and a
-   * typed list came back as "- a- b- c" all on one line, which is exactly
-   * what Alex reported. (V3.649 also stops the divs being created at all —
-   * see the Enter handler in bindYTextToContentEditable — but this has to
-   * be correct anyway for content typed before that landed, and for paste.)
-   */
-  var _BLOCK_TAGS = {
-    DIV: 1, P: 1, LI: 1, UL: 1, OL: 1, BLOCKQUOTE: 1, PRE: 1, SECTION: 1,
-    ARTICLE: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, TR: 1,
-  };
-  function serializeChipDom(node) {
-    var acc = { s: '' };
-    _serializeChipInto(node, acc, true);
-    return acc.s;
-  }
-  function _serializeChipInto(node, acc, isRoot) {
-    if (!node) return;
-    if (node.nodeType === Node.TEXT_NODE) { acc.s += node.nodeValue || ''; return; }
-    if (node.nodeType !== Node.ELEMENT_NODE) return;
-    /* Atomic chip — its data-src is the canonical source token. */
-    if (node.dataset && node.dataset.src) { acc.s += node.dataset.src; return; }
-    if (node.tagName === 'BR') { acc.s += '\n'; return; }
-    /* A block boundary starts a new line — unless we are at the very start
-     * or the previous node already ended one (`text<br><div>x</div>` must
-     * not produce a blank line). */
-    if (!isRoot && _BLOCK_TAGS[node.tagName] &&
-        acc.s && acc.s.charAt(acc.s.length - 1) !== '\n') {
-      acc.s += '\n';
-    }
-    /* Recurse for any other element (e.g. <span> wrappers Chrome
-     * sometimes inserts around composed text). */
-    for (var i = 0; i < node.childNodes.length; i++) {
-      _serializeChipInto(node.childNodes[i], acc, false);
-    }
-  }
-
-  /* Render the source text into a contenteditable element using a callback.
-   * If KaTeX hasn't loaded yet, shows plain text and re-renders once the
-   * lazy import resolves.
-   *
-   * V3.216 — accepts an optional `onAfterRender` callback that fires
-   * synchronously after each successful HTML render (and again once the
-   * lazy KaTeX import resolves a fallback render). This is the hook
-   * paper-blocks.js uses to wrap commented prose in highlight spans
-   * after the binding has redone the innerHTML on focus/blur/observe. */
-  function applyRendered(el, sourceText, renderFn, onAfterRender) {
-    if (!sourceText) {
-      el.textContent = '';
-      el.dataset.empty = 'true';
-      if (onAfterRender) try { onAfterRender(el); } catch (e) { console.error(e); }
-      return;
-    }
-    el.dataset.empty = 'false';
-    if (!_katex) {
-      el.textContent = sourceText;
-      if (onAfterRender) try { onAfterRender(el); } catch (e) { console.error(e); }
-      ensureKatex().then(function () {
-        if (document.activeElement !== el) {
-          el.innerHTML = renderFn(sourceText);
-          if (onAfterRender) try { onAfterRender(el); } catch (e) { console.error(e); }
-        }
-      }).catch(function () { /* leave plain */ });
-      return;
-    }
-    el.innerHTML = renderFn(sourceText);
-    if (onAfterRender) try { onAfterRender(el); } catch (e) { console.error(e); }
-  }
-
-  /* Render an entire equation source as one KaTeX block (display or inline). */
-  function renderEquationHtml(text, displayMode) {
-    if (!text) return '';
-    if (!_katex) return escapeHtmlForCE(text);
-    return renderOneMath(text, !!displayMode, text);
-  }
 
   /* ── Y.Text bindings ── */
 
-  /** Bind a Y.Text to a contenteditable element. Plain-text source under the
-   * hood; when the element isn't focused, opts.renderHtml(text) → string is
-   * called and the result is set as innerHTML. Click → revert to plain
-   * source for editing → blur → re-render.
-   *
-   * opts.renderHtml defaults to renderParagraphHtml (math + citations). */
-  function bindYTextToContentEditable(yText, el, opts) {
-    opts = opts || {};
-    var renderFn = opts.renderHtml || renderParagraphHtml;
-    /* V3.649 — chip mode (focused) has its own renderer so a paragraph body
-     * can lay its list lines out while still showing editable source. */
-    var chipFn = opts.renderChipsHtml || renderChipsOnlyHtml;
-    /* V3.216 — `onRendered(el)` fires after every full-HTML render
-     * (initial bind, blur, remote update while unfocused, equation-
-     * library refresh). Used by paper-blocks.js to overlay anchored
-     * comment highlights on freshly rendered paragraph bodies. */
-    var onRendered = opts.onRendered || null;
-    function fireOnRendered() {
-      if (!onRendered) return;
-      try { onRendered(el); } catch (e) { console.error(e); }
-    }
-    el.contentEditable = opts.readOnly ? 'false' : 'true';
-    el.spellcheck = true;
-    var lastValue = yText.toString();
-    if (document.activeElement === el) {
-      el.textContent = lastValue;
-      el.dataset.empty = lastValue ? 'false' : 'true';
-    } else {
-      applyRendered(el, lastValue, renderFn, fireOnRendered);
-    }
 
-    // Plain-text paste only.
-    el.addEventListener('paste', function (e) {
-      if (opts.readOnly) { e.preventDefault(); return; }
-      e.preventDefault();
-      var text = (e.clipboardData || window.clipboardData).getData('text/plain');
-      document.execCommand('insertText', false, text);
-    });
 
-    /* V3.647 — survive the focus-time re-render with the caret where the
-     * user actually clicked.
-     *
-     * The focus handler below replaces this element's innerHTML with
-     * chip-mode HTML, which destroys the caret the browser had just placed
-     * from the click. What's left is a selection collapsed at offset 0 —
-     * or no selection at all, in which case paper-equations'
-     * `_saveCaretFromCurrentFocus` falls back to the END of the paragraph.
-     * Either way the next "Insert citation" lands somewhere the user never
-     * pointed at: the "it bumps me off the location I'm trying to insert
-     * at, and it happens when I click into the text the first time" half of
-     * the bug. The click POINT survives the swap, so re-derive the caret
-     * from it against the freshly rendered DOM. */
-    var clickPt = null;    // last mousedown on this element
-    var pendingPt = null;  // promoted by the focus handler; consumed on mouseup
-    el.addEventListener('mousedown', function (ev) {
-      if (opts.readOnly) return;
-      clickPt = { x: ev.clientX, y: ev.clientY, t: Date.now() };
-    });
-    function applyCaretPoint(pt) {
-      if (!pt || Date.now() - pt.t > 2000) return;
-      var sel = window.getSelection();
-      /* A drag-selection that survived the swap is the user's — leave it. */
-      if (sel && sel.rangeCount && !sel.getRangeAt(0).collapsed &&
-          el.contains(sel.getRangeAt(0).startContainer)) return;
-      setCaretFromPoint(el, pt.x, pt.y);
-    }
 
-    el.addEventListener('focus', function () {
-      /* V3.159 — show chip-mode HTML when focused so atomic
-       * `[@cite]` / `[!eqi:…]` / `[!eqr:…]` / `[!fig:…]` / `[!tab:…]`
-       * tokens render as their pretty chips even while editing. Source
-       * is still tracked in `lastValue` (= yText.toString()); the
-       * input handler reads source back via `serializeChipDom(el)`. */
-      if (opts.readOnly) return;
-      var src = yText.toString();
-      el.innerHTML = chipFn(src);
-      lastValue = src;
-      el.dataset.empty = src ? 'false' : 'true';
-      /* V3.218 — re-apply highlights on top of the chip-mode HTML so
-       * commented spans stay visible while the user edits. */
-      fireOnRendered();
-      /* V3.647 — restore the caret the innerHTML above discarded, and
-       * record the focus now instead of waiting for the first
-       * keyup/mouseup (a Tab into the element never fires either). The
-       * mouseup handler re-applies the same point afterwards, so the
-       * browser's own default selection handling can't win the race. */
-      pendingPt = clickPt;
-      clickPt = null;
-      applyCaretPoint(pendingPt);
-      rememberFocus(el);
-    });
 
-    /* V3.157 — click on a rendered citation group opens the popover
-     * in edit mode pre-filled with the group's existing keys. We
-     * intercept on `mousedown` capture phase so the contenteditable's
-     * default click-to-focus behavior doesn't run (and thereby trigger
-     * the focus handler that would swap the rendered chip back to
-     * source text before we can read its data-cite-* attributes). */
-    el.addEventListener('mousedown', function (ev) {
-      if (opts.readOnly) return;
-      /* V3.345 — footnote chip → a text editor over the chip's source byte
-       * range. Checked before the cite group since both are atomic chips
-       * inside the same contenteditable.
-       * V3.648 — edited in the picker's inline form anchored on the chip,
-       * not a window.prompt box. */
-      var fnEl = ev.target && ev.target.closest && ev.target.closest('.pe-footnote-chip');
-      if (fnEl && el.contains(fnEl) && fnEl.dataset.fnSrcStart != null) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        var fnStart = parseInt(fnEl.dataset.fnSrcStart, 10);
-        var fnEnd = parseInt(fnEl.dataset.fnSrcEnd, 10);
-        var currentText = (fnEl.dataset.src || '').replace(/^\[\^/, '').replace(/\]$/, '');
-        var fnRect = fnEl.getBoundingClientRect();
-        if (!window.PaperEquations || !window.PaperEquations.openPicker) return;
-        window.PaperEquations.openPicker(fnRect.left, fnRect.bottom + 6, {
-          title: 'Footnote', emptyMsg: '', renderRowMode: 'plain', rows: [],
-          form: {
-            title: 'Edit footnote',
-            fields: [{
-              key: 'text', label: 'Note text', value: currentText,
-              placeholder: 'Measured on the 2026-04 calibration.',
-              hint: 'Clear the field and save to remove the footnote.',
-            }],
-            submitLabel: 'Save',
-            backLabel: 'Cancel',
-            onSubmit: function (vals, handle) {
-              handle.close();
-              var next = _sanitizeFootnoteText(vals.text);
-              replaceParagraphRange(el, fnStart, fnEnd, next ? '[^' + next + ']' : '');
-            },
-          },
-        });
-        return;
-      }
-      /* V3.645 — value / inventory chip → the "where is this used"
-       * fold-out. Same capture-phase reasoning as above: the chip's
-       * data-* attributes are gone once focus swaps in chip-mode HTML. */
-      var valEl = ev.target && ev.target.closest &&
-        ev.target.closest('.pe-val-chip, .pe-item-chip');
-      if (valEl && el.contains(valEl)) {
-        var vKey = valEl.dataset.valKey || valEl.dataset.itemKey || '';
-        if (vKey) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          _session.emit('paper-value-chip-click', { key: vKey, anchor: valEl });
-          return;
-        }
-      }
-      var groupEl = ev.target && ev.target.closest && ev.target.closest('.pe-cite-group');
-      if (!groupEl || !el.contains(groupEl)) return;
-      if (groupEl.dataset.citeSrcStart == null) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      _openCitationEditor(el, yText, groupEl);
-    }, true);
 
-    /* Track caret across blur so Cmd+K's citation popover can insert at the
-     * right spot in the right element. The contenteditable loses native
-     * selection on blur; we save the offset to a module-level var. */
-    /* V3.649 — Enter must produce a <br>, not a <div>.
-     *
-     * Chrome and Safari wrap a new line in a <div>; the chip-mode renderer
-     * emits <br>. Two things break when the DOM disagrees with the
-     * renderer: `serializeChipDom` has to guess at block boundaries, and —
-     * worse — `readCaretCharOffset` / `_rangeFromCharOffset` count a <br>
-     * as one source character but a <div> boundary as zero, so every caret
-     * offset past the first line was short by one per line. That silently
-     * misplaced inserted citations and values in any multi-line paragraph.
-     * Forcing the line break keeps the live DOM identical to what the
-     * renderer would produce for the same source. */
-    el.addEventListener('keydown', function (ev) {
-      if (opts.readOnly) return;
-      if (ev.defaultPrevented) return;
-      /* V3.650 — Enter / Tab / Backspace inside a list line get the standard
-       * list behaviour. Only bindings that opted into the body renderer have
-       * lists at all, so the plain chip renderer is untouched. */
-      if (opts.renderChipsHtml && handleListKey(ev, el, function (nextSrc, nextCaret) {
-        el.innerHTML = chipFn(nextSrc);
-        el.dataset.empty = nextSrc ? 'false' : 'true';
-        setCaretCharOffset(el, nextCaret);
-        /* The input handler diffs serializeChipDom(el) against lastValue and
-         * writes the minimal Y.Text mutation — one path for every edit. */
-        el.dispatchEvent(new InputEvent('input', { bubbles: true }));
-        rememberFocus(el);
-      })) return;
-      if (ev.key !== 'Enter' || ev.shiftKey || ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      var ok = false;
-      try { ok = document.execCommand('insertLineBreak'); } catch (e) { ok = false; }
-      if (!ok) {
-        try {
-          var sel = window.getSelection();
-          if (sel && sel.rangeCount) {
-            var r = sel.getRangeAt(0);
-            r.deleteContents();
-            var br = document.createElement('br');
-            r.insertNode(br);
-            var after = document.createRange();
-            after.setStartAfter(br);
-            after.collapse(true);
-            sel.removeAllRanges();
-            sel.addRange(after);
-            ok = true;
-          }
-        } catch (e2) { ok = false; }
-      }
-      if (!ok) return;                       // let the browser do its thing
-      ev.preventDefault();
-      el.dispatchEvent(new InputEvent('input', { bubbles: true }));
-    });
 
-    el.addEventListener('keyup',     function () { rememberFocus(el); });
-    el.addEventListener('mouseup',   function () {
-      /* V3.647 — the click that focused this element re-rendered it out
-       * from under the browser's caret. Re-apply the click point here, once
-       * the default mousedown/mouseup selection handling has finished. */
-      if (pendingPt) { applyCaretPoint(pendingPt); pendingPt = null; }
-      rememberFocus(el);
-    });
-    el.addEventListener('input',     function () { rememberFocus(el); }, true);
 
-    el.addEventListener('blur', function () {
-      // Re-render on blur using the provided renderFn.
-      pendingPt = null;   // V3.647 — never replay a point into a later click
-      clickPt = null;
-      var v = yText.toString();
-      lastValue = v;
-      applyRendered(el, v, renderFn, fireOnRendered);
-    });
 
-    el.addEventListener('input', function () {
-      if (opts.readOnly) return;
-      /* V3.159 — serialize via data-src so chips contribute their
-       * original source token. `el.textContent` would return the
-       * visible chip-label text (e.g. "Smith 2024" not "[@smith2024]"),
-       * making the diff wrong. */
-      var newVal = serializeChipDom(el);
-      if (newVal === lastValue) return;
-      var diff = textDiff(lastValue, newVal);
-      lastValue = newVal;
-      if (!diff) return;
-      yText.doc.transact(function () {
-        if (diff.removed > 0) yText.delete(diff.pos, diff.removed);
-        if (diff.inserted) yText.insert(diff.pos, diff.inserted);
-      }, 'local-input');
-      el.dataset.empty = newVal ? 'false' : 'true';
-      if (opts.onLocalChange) opts.onLocalChange();
-    });
 
-    var observer = function (event, transaction) {
-      if (transaction.origin === 'local-input') return;
-      var newVal = yText.toString();
-      if (document.activeElement === el) {
-        /* V3.159 — while focused with chip-mode rendering, remote
-         * edits arriving via Yjs are rare in single-user editing.
-         * Repaint chips to keep the visible state in sync with
-         * remote source; caret position falls back to end-of-element
-         * since we can't trivially preserve it across an innerHTML
-         * swap with chip nodes. (Local typing never reaches this
-         * branch — transaction.origin === 'local-input' returns
-         * early above.) */
-        if (newVal === lastValue) return;
-        lastValue = newVal;
-        el.innerHTML = chipFn(newVal);
-        el.dataset.empty = newVal ? 'false' : 'true';
-        fireOnRendered();
-      } else {
-        // Not focused — re-render via the provided renderFn (full
-        // rendering with KaTeX, etc.).
-        if (newVal === lastValue) return;
-        lastValue = newVal;
-        applyRendered(el, newVal, renderFn, fireOnRendered);
-      }
-      if (opts.onRemoteChange) opts.onRemoteChange();
-    };
-    yText.observe(observer);
 
-    /* V3.109 — re-render the rendered HTML when the equation library
-     * or document-order numbering changes, so [!eqi:] / [!eqr:] chips
-     * stay in sync without requiring a focus blur on every binding.
-     * Skipped while the element is focused (user is editing source). */
-    var onEquationsChanged = function () {
-      if (document.activeElement === el) return;
-      var v = yText.toString();
-      // Cheap optimization: only re-render if the source actually
-      // contains an equation token. Saves work on prose without any.
-      /* V3.344 — `[@` included so numeric citation chips renumber when
-       * citations are added/moved elsewhere in the doc. */
-      /* V3.645 — `[!val:` added so a value edit repaints chips already
-       * on screen. `[@item:` needs no entry: it is covered by the
-       * `[@` test. Miss this and changing a value looks exactly like
-       * the edit failed to save. */
-      if (v.indexOf('[!eqi:') === -1 && v.indexOf('[!eqr:') === -1 && v.indexOf('[!fig:') === -1 && v.indexOf('[!tab:') === -1 && v.indexOf('[!val:') === -1 && v.indexOf('[@') === -1) return;
-      applyRendered(el, v, renderFn, fireOnRendered);
-    };
-    var offEquations = _session.on('paper-equations-changed', onEquationsChanged);
-    /* V3.645 — the Values page fires its own event; same repaint. */
-    var offValues = _session.on('paper-values-changed', onEquationsChanged);
-
-    return function unbind() {
-      yText.unobserve(observer);
-      offEquations();
-      offValues();
-    };
-  }
-
-  /** Bind a Y.Text to an <input type="text"> or <textarea>. */
-  function bindYTextToInput(yText, el, opts) {
-    opts = opts || {};
-    el.disabled = !!opts.readOnly;
-    var lastValue = yText.toString();
-    el.value = lastValue;
-
-    el.addEventListener('input', function () {
-      if (opts.readOnly) return;
-      var newVal = el.value;
-      if (newVal === lastValue) return;
-      var diff = textDiff(lastValue, newVal);
-      lastValue = newVal;
-      if (!diff) return;
-      yText.doc.transact(function () {
-        if (diff.removed > 0) yText.delete(diff.pos, diff.removed);
-        if (diff.inserted) yText.insert(diff.pos, diff.inserted);
-      }, 'local-input');
-      if (opts.onLocalChange) opts.onLocalChange();
-    });
-
-    var observer = function (event, transaction) {
-      if (transaction.origin === 'local-input') return;
-      var newVal = yText.toString();
-      if (newVal === lastValue && newVal === el.value) return;
-      var caretStart = el.selectionStart, caretEnd = el.selectionEnd;
-      if (caretStart != null) caretStart = applyDeltaToOffset(caretStart, event.delta);
-      if (caretEnd   != null) caretEnd   = applyDeltaToOffset(caretEnd,   event.delta);
-      el.value = newVal;
-      lastValue = newVal;
-      if (document.activeElement === el && caretStart != null) {
-        try { el.setSelectionRange(caretStart, caretEnd != null ? caretEnd : caretStart); } catch (e) {}
-      }
-      if (opts.onRemoteChange) opts.onRemoteChange();
-    };
-    yText.observe(observer);
-    return function unbind() { yText.unobserve(observer); };
-  }
-
-  /** Compute a minimal {pos, removed, inserted} diff between two strings. */
-  function textDiff(oldStr, newStr) {
-    var prefix = 0;
-    var minLen = Math.min(oldStr.length, newStr.length);
-    while (prefix < minLen && oldStr.charCodeAt(prefix) === newStr.charCodeAt(prefix)) prefix++;
-    var suffix = 0;
-    var maxSuffix = minLen - prefix;
-    while (suffix < maxSuffix &&
-           oldStr.charCodeAt(oldStr.length - 1 - suffix) === newStr.charCodeAt(newStr.length - 1 - suffix)) {
-      suffix++;
-    }
-    var removed = oldStr.length - prefix - suffix;
-    var inserted = newStr.slice(prefix, newStr.length - suffix);
-    if (removed === 0 && !inserted) return null;
-    return { pos: prefix, removed: removed, inserted: inserted };
-  }
-
-  /** Adjust a caret offset based on a Yjs delta (array of {retain,insert,delete}). */
-  function applyDeltaToOffset(offset, delta) {
-    var pos = 0;
-    for (var i = 0; i < delta.length; i++) {
-      var op = delta[i];
-      if (op.retain != null) {
-        pos += op.retain;
-      } else if (op.insert != null) {
-        var len = typeof op.insert === 'string' ? op.insert.length : 1;
-        if (pos < offset) offset += len;
-        pos += len;
-      } else if (op.delete != null) {
-        if (pos < offset) {
-          offset = pos + Math.max(0, offset - pos - op.delete);
-        }
-      }
-    }
-    return offset;
-  }
-
-  /* V3.159 — chip-aware caret-offset helpers. The source-space char
-   * offset must count chip `data-src.length` bytes (not the chip's
-   * visible label text) so the saved offset round-trips correctly
-   * when we restore the caret post-blur or post-rerender. */
-  function readCaretCharOffset(el) {
-    var sel = window.getSelection();
-    if (!sel || !sel.rangeCount) return null;
-    var range = sel.getRangeAt(0);
-    if (!el.contains(range.endContainer)) return null;
-    var target = range.endContainer;
-    var targetOff = range.endOffset;
-    var count = 0;
-    var done = false;
-    function visit(parent) {
-      for (var i = 0; i < parent.childNodes.length; i++) {
-        if (done) return;
-        var node = parent.childNodes[i];
-        /* When target === parent and i === targetOff, we've passed
-         * the caret's parent-relative position. */
-        if (node === target && target.nodeType === Node.TEXT_NODE) {
-          count += targetOff;
-          done = true;
-          return;
-        }
-        if (parent === target && i === targetOff) {
-          done = true;
-          return;
-        }
-        if (node.nodeType === Node.TEXT_NODE) {
-          count += node.length;
-        } else if (node.nodeType === Node.ELEMENT_NODE) {
-          if (node.dataset && node.dataset.src) {
-            count += node.dataset.src.length;
-          } else if (node.tagName === 'BR') {
-            count += 1;
-          } else {
-            visit(node);
-          }
-        }
-      }
-      /* Caret is at end of `parent` (target === parent, targetOff === childCount). */
-      if (parent === target && targetOff === parent.childNodes.length) {
-        done = true;
-      }
-    }
-    visit(el);
-    return count;
-  }
-  function setCaretCharOffset(el, offset) {
-    var sel = window.getSelection();
-    var range = document.createRange();
-    var found = false;
-    var charCount = 0;
-    function visit(parent) {
-      for (var i = 0; i < parent.childNodes.length; i++) {
-        if (found) return;
-        var node = parent.childNodes[i];
-        if (node.nodeType === Node.TEXT_NODE) {
-          var next = charCount + node.length;
-          if (offset >= charCount && offset <= next) {
-            range.setStart(node, offset - charCount);
-            range.collapse(true);
-            found = true;
-            return;
-          }
-          charCount = next;
-        } else if (node.nodeType === Node.ELEMENT_NODE) {
-          if (node.dataset && node.dataset.src) {
-            var nextC = charCount + node.dataset.src.length;
-            if (offset >= charCount && offset <= nextC) {
-              range.setStart(parent, (offset === charCount) ? i : i + 1);
-              range.collapse(true);
-              found = true;
-              return;
-            }
-            charCount = nextC;
-          } else if (node.tagName === 'BR') {
-            var nextB = charCount + 1;
-            if (offset >= charCount && offset <= nextB) {
-              range.setStart(parent, (offset === charCount) ? i : i + 1);
-              range.collapse(true);
-              found = true;
-              return;
-            }
-            charCount = nextB;
-          } else {
-            visit(node);
-          }
-        }
-      }
-    }
-    visit(el);
-    if (!found) {
-      range.selectNodeContents(el);
-      range.collapse(false);
-    }
-    sel.removeAllRanges();
-    sel.addRange(range);
-  }
-
-  /* V3.647 — place a collapsed caret at a viewport point inside `el`.
-   *
-   * Used to re-derive the caret after the focus-time chip-mode re-render
-   * has thrown away the one the browser placed from the click. A point that
-   * resolves inside an atomic chip is nudged to just after it: chips are
-   * contenteditable=false and `readCaretCharOffset` counts them as
-   * `data-src.length` without walking in, so a caret parked inside one
-   * reads back as the wrong source offset. */
-  function setCaretFromPoint(el, x, y) {
-    var range = null;
-    try {
-      if (document.caretRangeFromPoint) {
-        range = document.caretRangeFromPoint(x, y);
-      } else if (document.caretPositionFromPoint) {
-        var pos = document.caretPositionFromPoint(x, y);
-        if (pos && pos.offsetNode) {
-          range = document.createRange();
-          range.setStart(pos.offsetNode, pos.offset);
-        }
-      }
-    } catch (e) { return false; }
-    if (!range || !el.contains(range.startContainer)) return false;
-    range.collapse(true);
-    var node = range.startContainer;
-    var host = (node.nodeType === Node.ELEMENT_NODE) ? node : node.parentElement;
-    var chip = (host && host.closest) ? host.closest('[data-src]') : null;
-    if (chip && chip !== el && el.contains(chip)) {
-      try { range.setStartAfter(chip); range.collapse(true); } catch (e) { return false; }
-    }
-    try {
-      var sel = window.getSelection();
-      sel.removeAllRanges();
-      sel.addRange(range);
-    } catch (e) { return false; }
-    return true;
-  }
-
-  /* Expose the bindings + helpers to PaperBlocks for in-block use. */
-  /* V3.107 — rich-text utilities. The paragraph block renders a small
-   * toolbar above the body contenteditable; the toolbar's mousedown
-   * handler calls these helpers to wrap the current selection in the
-   * relevant markdown delimiters. Routes the insert through
-   * `document.execCommand('insertText', ...)` so the contenteditable's
-   * own input event fires and the existing Y.Text binding picks up the
-   * diff — no special path. */
-  function _findContenteditableAncestor(node) {
-    var n = (node && node.nodeType === 1) ? node : (node && node.parentElement);
-    while (n) {
-      if (n.contentEditable === 'true' || n.isContentEditable) return n;
-      n = n.parentElement;
-    }
-    return null;
-  }
-
-  function wrapSelectionInTokens(lhs, rhs) {
-    rhs = (rhs == null) ? lhs : rhs;
-    var sel = window.getSelection();
-    if (!sel || !sel.rangeCount) return false;
-    var range = sel.getRangeAt(0);
-    var ce = _findContenteditableAncestor(range.startContainer);
-    if (!ce) return false;
-    var selText = sel.toString();
-    var hadSelection = selText.length > 0;
-    var replacement = hadSelection ? (lhs + selText + rhs) : (lhs + rhs);
-    var ok = false;
-    try {
-      ok = document.execCommand('insertText', false, replacement);
-    } catch (e) { ok = false; }
-    if (!ok) {
-      // Fallback: replace via Range API and dispatch input.
-      try {
-        range.deleteContents();
-        range.insertNode(document.createTextNode(replacement));
-        ce.dispatchEvent(new InputEvent('input', { bubbles: true }));
-      } catch (e2) { return false; }
-    }
-    // If empty original selection, move caret back by rhs.length so user
-    // can type inside the tokens immediately.
-    if (!hadSelection) {
-      try {
-        var s2 = window.getSelection();
-        if (s2 && s2.rangeCount) {
-          var r2 = s2.getRangeAt(0);
-          var startNode = r2.startContainer;
-          var startOffset = r2.startOffset;
-          if (startNode.nodeType === 3 && startOffset >= rhs.length) {
-            r2.setStart(startNode, startOffset - rhs.length);
-            r2.setEnd(startNode, startOffset - rhs.length);
-            s2.removeAllRanges();
-            s2.addRange(r2);
-          }
-        }
-      } catch (e3) { /* caret reposition is best-effort */ }
-    }
-    return true;
-  }
-
-  /* V3.649 — bullet / numbered lists in a paragraph body.
-   *
-   * Unlike bold/italic this is a LINE operation, not a selection wrap: it
-   * takes every line the selection touches, toggles the marker on all of
-   * them, and writes the result back through `replaceParagraphRange` —
-   * which already knows how to map source offsets across atomic chips, so
-   * a line containing a citation survives being turned into a list item.
-   *
-   * Re-applying the same marker strips it, like every other toggle. */
-  function toggleListAtSelection(type) {
-    var PS = window.PaperSchemas;
-    if (!PS || !PS.toggleListLines) return false;
-
-    var el = null;
-    var active = document.activeElement;
-    if (active && active.isContentEditable) el = active;
-    else if (lastFocusedEditable && document.body.contains(lastFocusedEditable)) el = lastFocusedEditable;
-    if (!el) return false;
-
-    var src = serializeChipDom(el);
-    var off = readRangeCharOffsets(el);
-    /* No live selection (the toolbar button was clicked after a blur) —
-     * fall back to the remembered caret so the button still does something
-     * sensible instead of silently no-opping. */
-    var from = off ? off.start : (lastFocusedCaret || 0);
-    var to = off ? off.end : from;
-    if (to < from) { var tmp = from; from = to; to = tmp; }
-
-    /* Grow the range to whole lines. */
-    var lineStart = src.lastIndexOf('\n', Math.max(0, from - 1)) + 1;
-    var nl = src.indexOf('\n', to);
-    var lineEnd = (nl === -1) ? src.length : nl;
-
-    var lines = src.slice(lineStart, lineEnd).split('\n');
-    var next = PS.toggleListLines(lines, type).join('\n');
-    if (next === src.slice(lineStart, lineEnd)) return false;
-
-    replaceParagraphRange(el, lineStart, lineEnd, next);
-    return true;
-  }
-
-  /* Both ends of the current selection as source-space char offsets, or
-   * null when the selection isn't inside `el`. Mirrors
-   * readCaretCharOffset's chip-aware walk for the START container too. */
-  function readRangeCharOffsets(el) {
-    var sel = window.getSelection();
-    if (!sel || !sel.rangeCount) return null;
-    var range = sel.getRangeAt(0);
-    if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return null;
-    function walk(target, targetOff) {
-      var count = 0, done = false;
-      function visit(parent) {
-        for (var i = 0; i < parent.childNodes.length; i++) {
-          if (done) return;
-          var node = parent.childNodes[i];
-          if (node === target && target.nodeType === Node.TEXT_NODE) {
-            count += targetOff; done = true; return;
-          }
-          if (parent === target && i === targetOff) { done = true; return; }
-          if (node.nodeType === Node.TEXT_NODE) {
-            count += node.length;
-          } else if (node.nodeType === Node.ELEMENT_NODE) {
-            if (node.dataset && node.dataset.src) count += node.dataset.src.length;
-            else if (node.tagName === 'BR') count += 1;
-            else visit(node);
-          }
-        }
-        if (parent === target && targetOff === parent.childNodes.length) done = true;
-      }
-      visit(el);
-      return count;
-    }
-    return {
-      start: walk(range.startContainer, range.startOffset),
-      end: walk(range.endContainer, range.endOffset),
-    };
-  }
-
-  /* Map Cmd/Ctrl+B/I/E to the corresponding markdown wrap. Returns true
-   * when the event was consumed so callers can short-circuit other
-   * handling. Doesn't fire on Shift/Alt to leave room for native browser
-   * shortcuts (e.g. Cmd+Shift+I devtools). */
-  function richTextKeydownHandler(e) {
-    if (!(e.metaKey || e.ctrlKey)) return false;
-    if (e.shiftKey || e.altKey) return false;
-    var key = (e.key || '').toLowerCase();
-    if (key === 'b') { e.preventDefault(); return wrapSelectionInTokens('**'); }
-    if (key === 'i') { e.preventDefault(); return wrapSelectionInTokens('*'); }
-    if (key === 'e') { e.preventDefault(); return wrapSelectionInTokens('`'); }
-    return false;
-  }
 
 
 
@@ -7213,8 +5710,8 @@
     /* V3.649 — section cross-reference picker data + label minting. */
     getSectionRefChoices: getSectionRefChoices,
     ensureSectionRefLabel: ensureSectionRefLabel,
-    getLastFocusedEditable: function () { return lastFocusedEditable; },
-    getLastFocusedCaret: function () { return lastFocusedCaret; },
+    getLastFocusedEditable: function () { return _bind.focus.el; },
+    getLastFocusedCaret: function () { return _bind.focus.caret; },
     getCitationList: function () { return state.citationList || []; },
     /* Expose state.paperMap for paper-equations.js — a tiny accessor
      * keeps that module from poking into the editor's private state. */
@@ -7232,11 +5729,6 @@
 
   /* ── Misc ── */
 
-  function escapeHtml(s) {
-    return String(s || '').replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
 
   /* ── Global keybinds ── */
 
@@ -7261,10 +5753,10 @@
        * toolbar isn't on the page. */
       var citeBtn = document.getElementById('pe-gt-cite');
       openCitationPopover({
-        anchorEl: citeBtn || lastFocusedEditable,
+        anchorEl: citeBtn || _bind.focus.el,
         /* V3.192 — pass the source paragraph so the popover can
          * surface its claims + linked highlights. */
-        paragraphEl: lastFocusedEditable,
+        paragraphEl: _bind.focus.el,
         onPickKeys: function (keys, narrative) { insertCitationKeysAtFocus(keys, { narrative: narrative }); },
       });
     }

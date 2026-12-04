@@ -20,7 +20,7 @@ const BROWSER = process.env.BROWSER_MJS || [
 ].find((p) => fs.existsSync(p));
 if (!BROWSER) { console.error('browser-automation driver not found (set BROWSER_MJS)'); process.exit(2); }
 
-const ALL = ['paper-tokens-golden', 'v3647-caret', 'v3649-selftest', 'v3650-selftest', 'v4127-events-selftest'];
+const ALL = ['paper-tokens-golden', 'v3647-caret', 'v3649-selftest', 'v3650-selftest', 'v4127-events-selftest', 'v4128-bind-selftest'];
 const want = process.argv.slice(2).filter((a) => !a.startsWith('-'));
 const PAGES = want.length ? ALL.filter((p) => want.includes(p)) : ALL;
 

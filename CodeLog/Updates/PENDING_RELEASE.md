@@ -24,8 +24,9 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (231 changes — ready to push)
+## Pending (232 changes — ready to push)
 
+- **Papers: your cursor stays where you are writing (V4.128).** When a co-author typed in the paragraph you were writing in, your cursor jumped to the start of it and your next letters went there. Now their words appear and your cursor stays put. Typing with a Japanese, Chinese or Korean keyboard, or accents that take two keys, is no longer broken by someone else's edit.
 - **Papers: typing is lighter (V4.127).** Every letter you typed in a paper used to redraw every other paragraph on the screen that had a citation, a figure reference or a value in it, which made long papers sluggish. Now only adding or changing a citation, reference or value does.
 - **Papers, behind the scenes (V4.124–V4.126).** Nothing changes on the page yet. The paper editor is being taken apart, one piece at a time, so that the lab notebook can open the same paper. So far: the checks that keep each piece safe to move, one reader for what can be written in a paragraph (citations, references, footnotes, values, math), where there were two, and the paper itself (adding, moving and deleting paragraphs and sections) as a piece of its own.
 - **Papers: suggest a rewrite, and comments that stay put (V4.123).** A reviewer can now **suggest a rewrite** of a paragraph (the pencil beside the comment bubble) instead of describing the change in a comment; mentors can too. The paper does not change until an author accepts it. **Review**, at the top of the paper, steps through every open suggestion and comment. An author can accept a suggestion whole, accept only some of its changes, or reject it. If the paragraph has been changed since, what was written since stays, and a change that lands on edited words is shown, not applied. Comments now stay on the words they were made on when text is added above them, have replies, and **Show resolved** brings back resolved ones.

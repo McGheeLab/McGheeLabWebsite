@@ -4,6 +4,34 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.128] — 2026-12-04 — Paper core, slice 5: the paragraph binding and its renderers, and a caret that stays put
+
+Plan: [CodeLog/ClaudesPlan/V4.128_paper_core_bind.md](../ClaudesPlan/V4.128_paper_core_bind.md). Phase 5 of the
+paper program, slice 5 of 9. RM page files only.
+
+### Fixed
+- **A co-author's edit no longer moves your caret (audit C2).** An edit from elsewhere to the paragraph you were
+  writing in redrew it and put the caret at its start. It is now drawn in, and the caret (or a selection) moves with
+  the text it was in.
+- **Two views of one paragraph stay in step.** Every binding wrote and ignored the same origin, so a second view of a
+  paragraph never heard the first. Each binding now has its own.
+- **Input methods are not broken mid-character.** Nothing is written or redrawn while an input method composes; the
+  composed text is written once at the end, where it was typed, after anything that arrived meanwhile.
+
+### Changed
+- **`rm/js/paper-core-render.js`** (new, `PaperCoreRender.create(session, { loadMath, citeStyle })`): the paragraph
+  renderers and every chip, moved from `paper-editor.js` unchanged.
+- **`rm/js/paper-core-bind.js`** (new, `PaperCoreBind.create(session, render, { openPicker, openCitationEditor,
+  onFocus })`): the paragraph and input bindings, the caret and selection helpers (`setRangeCharOffsets` new), list
+  and format keys; `focus` replaces the editor's `lastFocusedEditable` / `lastFocusedCaret`.
+- `paper-editor.js` keeps every name as a delegate; 7,344 → 5,836 lines. The papers page loads the two files.
+- The gate allows `window.clipboardData` and `window.PaperProseTex`; the editor's `hostGlobal` falls 248 → 244.
+
+### Tests
+- `scripts/tests/v4128-bind-selftest.html` (25, real binding and Yjs): the caret and a selection under remote
+  inserts and removals, two views of one paragraph, composition held and reconciled, a blur mid-composition. 17 fail
+  on V4.127's editor. The five earlier pages load the two new files and pass unchanged.
+
 ## [V4.127] — 2026-12-04 — Paper core, slice 4: a paper's own events, and typing that repaints nothing else
 
 Plan: [CodeLog/ClaudesPlan/V4.127_paper_core_events.md](../ClaudesPlan/V4.127_paper_core_events.md). Phase 5 of the
