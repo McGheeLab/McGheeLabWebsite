@@ -369,6 +369,7 @@
         bind: bind,
         render: render,
         /* registerSubscription and requestRender are each block's own (blockCtx below) */
+        comments: host.comments || null,   // V4.130 — the paper's comments core: each block's count, thread, highlights
         getPresenceForBlock: session.presenceFor,
         /* V3.217 — soft per-block lock. The first presence record with
          * `focusBlockId === blockId` (deterministic tie-break by lowest

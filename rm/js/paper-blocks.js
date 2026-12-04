@@ -107,15 +107,15 @@
     commentBtn.className = 'pe-comment-btn';
     commentBtn.title = 'Open comments for this paragraph';
     function refreshCommentCount() {
-      var n = (window.PaperComments && window.PaperComments.countFor(blockId)) || 0;
+      var n = (ctx.comments && ctx.comments.countFor(blockId)) || 0;   // V4.130 — the paper's own comments
       ICON.label(commentBtn, 'chat-bubble-left-right', n ? ' ' + n : '');
       commentBtn.classList.toggle('pe-comment-btn-active', n > 0);
     }
     refreshCommentCount();
     commentBtn.addEventListener('click', function () {
-      if (window.PaperComments) {
+      if (ctx.comments) {
         var label = 'Paragraph (' + blockId.slice(0, 8) + ')';
-        window.PaperComments.open(blockId, label);
+        ctx.comments.open(blockId, label);
       }
     });
     bar.appendChild(commentBtn);
@@ -152,9 +152,9 @@
        * the body is focused so the caret isn't disturbed mid-edit;
        * highlights painted on focus by `onRendered` keep the in-edit
        * view consistent until blur picks up the latest comment state. */
-      if (window.PaperComments && window.PaperComments.applyHighlights &&
+      if (ctx.comments && ctx.comments.applyHighlights &&
           document.activeElement !== bdEl) {
-        window.PaperComments.applyHighlights(bdEl, blockId);
+        ctx.comments.applyHighlights(bdEl, blockId);
       }
     };
     var offCounts = ctx.on('paper-comment-counts-changed', onCountsChanged);
@@ -222,8 +222,8 @@
        * render. Skipped while the element is focused (chip-mode is on
        * and the user is editing). */
       onRendered: function (el) {
-        if (window.PaperComments && window.PaperComments.applyHighlights) {
-          window.PaperComments.applyHighlights(el, blockId);
+        if (ctx.comments && ctx.comments.applyHighlights) {
+          ctx.comments.applyHighlights(el, blockId);
         }
       },
     });

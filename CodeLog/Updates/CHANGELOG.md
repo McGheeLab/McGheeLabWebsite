@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.130] — 2026-12-04 — Paper core, slice 7: a paper's comments as a core of their own, and a citation style per paper
+
+Plan: [CodeLog/ClaudesPlan/V4.130_paper_core_comments.md](../ClaudesPlan/V4.130_paper_core_comments.md). Phase 5 of
+the paper program, slice 7 of 9. RM page files only; nothing changes on the page.
+
+### Changed
+- **`rm/js/paper-core-comments.js`** (new, `PaperCoreComments.create(session, bind, render, host)`): the comments
+  listener, the pane, threads and replies, resolve and delete, the floating Comment and Suggest buttons, "Show
+  resolved", "Text no longer found" and the anchored highlights, moved from `paper-editor.js` (about 1,150 lines)
+  without rewriting. `subscribeComments` is split into `start()` and `mountPane(refs)`; every listener the core puts
+  on the document or the window is taken off by `stop()`. What came from the page (sign-in, the database, icons,
+  toasts, the save state, the phone drawer, the Review panel) comes through `host`.
+- **`paper-blocks.js`** takes a paragraph's comment count, thread and highlights from its context (`ctx.comments`),
+  no longer from `window.PaperComments` (which stays, as the RM page's front).
+- **`rm/js/paper-cite-style.js`**: `PaperCiteStyle.create(session, host)` numbers one paper's citations from its
+  session, with `dispose()`; `window.PaperCiteStyle` is the RM page's, unchanged in behaviour.
+- `paper-editor.js` 5,316 → 4,242 lines; its `hostGlobal` 214 → 184, `paper-blocks.js` 64 → 54.
+
+### Tests
+- `scripts/tests/v4130-comments-selftest.html` (new, 28): a second host with its own cores and pane over the
+  stand-in database. One listener on the open comments; counts and highlights; post, reply, resolve (with the
+  reply); "Show resolved" reads once; a highlight follows its words; two papers on one page keep their comments and
+  their citation numbers apart; 25 rounds of create, start, mount, stop, unmount leave no listener behind.
+- `v4123-review` and `v4119-editor-boot` on the emulator; the seven self-test pages load the new core.
+
 ## [V4.129] — 2026-12-04 — Paper core, slice 6: the sections drawn by the core, and a paper that does not redraw under the writer
 
 Plan: [CodeLog/ClaudesPlan/V4.129_paper_core_mount.md](../ClaudesPlan/V4.129_paper_core_mount.md). Phase 5 of the

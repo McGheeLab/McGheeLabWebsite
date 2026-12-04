@@ -376,7 +376,9 @@ if [ -f "$BROWSER" ]; then
   # V4.129 — v4129-mount-selftest: the sections drawn by the core and kept
   # drawn (audit C1): the paragraph being written keeps its element, focus
   # and caret; 25 mount rounds leave no listener, observer or timer.
-  for page in v3646-selftest v3646-ui-journey v3647-selftest v3647-caret v3649-selftest v3650-selftest paper-tokens-golden v4127-events-selftest v4128-bind-selftest v4129-mount-selftest v3724-selftest v3743-meetings-selftest v3813-procurement-selftest v3939-alias-signin-selftest; do
+  # V4.130 — v4130-comments-selftest: a paper's comments as a core of their own, a second host and a stand-in
+  #   database; one listener, threads, resolve, highlights that follow their words, two papers apart, no leaks.
+  for page in v3646-selftest v3646-ui-journey v3647-selftest v3647-caret v3649-selftest v3650-selftest paper-tokens-golden v4127-events-selftest v4128-bind-selftest v4129-mount-selftest v4130-comments-selftest v3724-selftest v3743-meetings-selftest v3813-procurement-selftest v3939-alias-signin-selftest; do
     res=$(node "$BROWSER" "http://localhost:8777/scripts/tests/$page.html" \
           --wait "#r[data-done='1']" \
           --eval "(()=>{const e=document.getElementById('r');return e.dataset.pass+' passed, '+e.dataset.fail+' failed'+(e.dataset.detail?' | '+e.dataset.detail:'');})()" 2>&1)
