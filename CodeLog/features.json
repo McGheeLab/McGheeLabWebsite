@@ -762,7 +762,11 @@
     "siunitx",
     "cleveref",
     "latex in prose",
-    "imported latex"
+    "imported latex",
+    "suggestion",
+    "track changes",
+    "review",
+    "comment"
    ],
    "paths": [
     "rm/js/paper-*.js",

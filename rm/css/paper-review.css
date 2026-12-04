@@ -1,0 +1,155 @@
+/* paper-review.css — V4.123 — the Review drawer and suggestions (rm/js/paper-review.js).
+ * Every rule is under .prv- (the drawer) or .pe-suggest- / .pe-block.prv-target
+ * (the paper's own paragraphs). Colours go through --prv-* so another host (the
+ * lab notebook, later) can map them to its own theme. An insertion is
+ * underlined and a deletion struck through as well as coloured: the marks
+ * must read without colour. */
+
+.prv-drawer {
+  --prv-bg: #ffffff;
+  --prv-fg: #1f2937;
+  --prv-muted: #6b7280;
+  --prv-line: #e5e7eb;
+  --prv-soft: #f9fafb;
+  --prv-accent: #1d4ed8;
+  --prv-ins: #166534;
+  --prv-ins-bg: #dcfce7;
+  --prv-del: #991b1b;
+  --prv-del-bg: #fee2e2;
+  --prv-warn: #92400e;
+  --prv-warn-bg: #fffbeb;
+  --prv-tint: #f5f3ff;
+  --prv-tint-line: #a78bfa;
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: min(460px, 100vw);
+  /* above the editor's top bar and popovers (4300 to 4600), below the Versions panel (4900) */
+  z-index: 4700;
+  background: var(--prv-bg); color: var(--prv-fg);
+  border-left: 1px solid var(--prv-line);
+  box-shadow: -12px 0 30px rgba(0, 0, 0, 0.12);
+  display: flex; flex-direction: column;
+  font-size: 14px; line-height: 1.5;
+}
+/* room for the drawer beside the paper on a wide screen */
+@media (min-width: 1100px) {
+  body.prv-open .pe-page { padding-right: 460px; box-sizing: border-box; }
+}
+
+.prv-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--prv-line); }
+.prv-headtext { flex: 1; min-width: 0; }
+.prv-title { font-size: 17px; font-weight: 700; }
+.prv-sub { color: var(--prv-muted); font-size: 12.5px; }
+
+.prv-tabs { display: flex; gap: 4px; padding: 8px 14px 0; border-bottom: 1px solid var(--prv-line); }
+.prv-tab {
+  background: none; border: 0; border-bottom: 2px solid transparent;
+  padding: 6px 8px; font: inherit; font-size: 13px; color: var(--prv-muted); cursor: pointer;
+}
+.prv-tab:hover:not(:disabled) { color: var(--prv-fg); }
+.prv-tab:disabled { opacity: 0.5; cursor: default; }
+.prv-tab-on { color: var(--prv-accent); border-bottom-color: var(--prv-accent); font-weight: 600; }
+
+.prv-nav { display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--prv-line); }
+.prv-nav:empty { display: none; }
+.prv-pos { flex: 1; text-align: center; color: var(--prv-muted); font-size: 12.5px; }
+.prv-on { background: var(--prv-soft); }
+
+.prv-notice { display: none; margin: 8px 14px 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; background: var(--prv-soft); }
+.prv-notice-on { display: block; }
+.prv-notice-ok { background: var(--prv-ins-bg); color: var(--prv-ins); }
+.prv-notice-err { background: var(--prv-warn-bg); color: var(--prv-warn); }
+/* a question asked in the drawer (Reject? Withdraw? Discard?) in place of a browser dialog */
+.prv-notice-ask { background: var(--prv-tint); border: 1px solid var(--prv-tint-line); color: var(--prv-fg); }
+.prv-ask-text { margin-bottom: 6px; }
+.prv-ask-row { display: flex; gap: 6px; }
+
+.prv-body { flex: 1; overflow-y: auto; padding: 10px 14px 24px; }
+
+.prv-empty { color: var(--prv-muted); padding: 18px 0 6px; text-align: center; }
+.prv-hint { color: var(--prv-muted); font-size: 12.5px; margin: 4px 0 8px; }
+.prv-off { background: var(--prv-warn-bg); color: var(--prv-warn); border-radius: 6px; padding: 8px 10px; font-size: 13px; margin-bottom: 8px; }
+.prv-group {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700;
+  color: var(--prv-muted); margin: 14px 0 6px;
+}
+.prv-group:first-child { margin-top: 4px; }
+.prv-row {
+  display: block; width: 100%; text-align: left; font: inherit;
+  background: var(--prv-bg); border: 1px solid var(--prv-line); border-radius: 6px;
+  padding: 7px 9px; margin-bottom: 6px; cursor: pointer;
+}
+.prv-row:hover { border-color: var(--prv-accent); }
+.prv-row-top { display: flex; gap: 8px; font-size: 11.5px; color: var(--prv-muted); }
+.prv-row-kind { font-weight: 700; }
+.prv-row-suggestion .prv-row-kind { color: #6d28d9; }
+.prv-row-comment .prv-row-kind { color: #b45309; }
+.prv-row-who { margin-left: auto; }
+.prv-row-line { font-size: 13px; color: var(--prv-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.prv-where { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.prv-where-text { font-weight: 600; flex: 1; min-width: 0; }
+.prv-who { font-size: 12.5px; color: var(--prv-muted); margin: 4px 0; }
+.prv-who strong { color: var(--prv-fg); }
+.prv-note { background: var(--prv-soft); border-left: 3px solid var(--prv-tint-line); padding: 6px 9px; border-radius: 3px; margin: 6px 0; white-space: pre-wrap; }
+.prv-state { background: var(--prv-warn-bg); color: var(--prv-warn); border-radius: 6px; padding: 7px 9px; font-size: 13px; margin: 8px 0; }
+.prv-why { color: var(--prv-warn); font-size: 12.5px; margin: 6px 0; }
+.prv-muted { color: var(--prv-muted); font-style: italic; }
+.prv-subhead { font-size: 11.5px; font-weight: 700; color: var(--prv-muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 12px 0 4px; }
+
+.prv-redline {
+  border: 1px solid var(--prv-line); border-radius: 6px; padding: 9px 11px; margin: 8px 0;
+  white-space: pre-wrap; word-wrap: break-word; line-height: 1.7;
+  font-family: Georgia, 'Times New Roman', serif; font-size: 14.5px;
+}
+.prv-ins { color: var(--prv-ins); background: var(--prv-ins-bg); text-decoration: underline; text-decoration-thickness: 1px; }
+.prv-del { color: var(--prv-del); background: var(--prv-del-bg); text-decoration: line-through; }
+.prv-chg { border-radius: 3px; }
+.prv-chg-off .prv-ins, .prv-chg-off .prv-del { opacity: 0.4; }
+.prv-chg-clash { outline: 2px dashed #d97706; outline-offset: 1px; }
+.prv-chg-already { outline: 1px solid var(--prv-ins); outline-offset: 1px; }
+.prv-tick {
+  font: inherit; font-family: system-ui, sans-serif; font-size: 11px; line-height: 1;
+  margin: 0 2px; padding: 1px 4px; border-radius: 3px; cursor: pointer; vertical-align: 1px;
+  border: 1px solid var(--prv-line); background: var(--prv-bg); color: var(--prv-fg);
+}
+.prv-chg-on .prv-tick { border-color: var(--prv-ins); color: var(--prv-ins); }
+.prv-chg-off .prv-tick { border-color: var(--prv-del); color: var(--prv-del); }
+
+.prv-conflict { border: 1px solid #fcd34d; background: var(--prv-warn-bg); border-radius: 6px; padding: 6px 9px; margin-bottom: 6px; }
+.prv-cline { display: flex; gap: 8px; font-size: 13px; }
+.prv-clabel { flex: 0 0 104px; color: var(--prv-muted); }
+.prv-ctext { flex: 1; white-space: pre-wrap; }
+
+.prv-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.prv-quote { background: #fffbeb; border-left: 3px solid #f59e0b; padding: 6px 9px; border-radius: 3px; font-style: italic; color: #78350f; margin: 6px 0; }
+.prv-cbody { white-space: pre-wrap; word-wrap: break-word; }
+.prv-thread { border-top: 1px solid var(--prv-line); margin-top: 12px; padding-top: 4px; }
+.prv-reply { border-left: 2px solid var(--prv-line); padding: 2px 0 2px 9px; margin: 6px 0; }
+.prv-replybox, .prv-notebox {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: 13.5px;
+  border: 1px solid #d1d5db; border-radius: 5px; padding: 6px 8px; margin: 8px 0 6px; resize: vertical;
+}
+.prv-label { display: block; font-size: 12.5px; color: var(--prv-muted); margin-top: 10px; }
+
+/* the copy being written */
+.prv-ctitle { font-weight: 700; margin-bottom: 4px; }
+.prv-edit {
+  min-height: 90px; padding: 10px 12px; border-radius: 6px;
+  background: var(--prv-tint); border: 1px solid var(--prv-tint-line);
+  outline: none; white-space: pre-wrap; word-wrap: break-word;
+  font-family: Georgia, 'Times New Roman', serif; font-size: 15px; line-height: 1.6;
+}
+.prv-edit:focus { box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.35); }
+.prv-edit[data-empty="true"]::before { content: attr(data-placeholder); color: var(--prv-muted); }
+
+/* the paper's own paragraphs */
+.pe-block.prv-target { box-shadow: -3px 0 0 0 #a78bfa; background: rgba(245, 243, 255, 0.6); }
+.pe-suggest-btn-active { color: #6d28d9; }
+
+@media (max-width: 700px) {
+  .prv-drawer { width: 100vw; }
+}
+
+/* the Suggest button beside the floating Comment button on a selection (paper-editor.js) */
+.pe-suggest-floating-btn { background: #6d28d9; border-color: #5b21b6; box-shadow: 0 4px 12px rgba(109, 40, 217, 0.35); }
+.pe-suggest-floating-btn:hover { background: #5b21b6; }

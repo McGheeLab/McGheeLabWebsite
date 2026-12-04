@@ -66,6 +66,7 @@
   var exportBtnEl   = null;
   var docViewBtnEl  = null;   // V3.387 — Document view toggle
   var versionsBtnEl = null;
+  var reviewBtnEl = null;     // V4.123
   var importRefsBtnEl = null; // V3.483 — import references → library + attach
   var commentsBtnEl = null;
   var hasImportFile = false;  // detected during connect
@@ -402,6 +403,9 @@
 
     // Live comment subscription (Phase D).
     subscribeComments();
+    /* V4.123 — the open suggestions (rm/js/paper-review.js); the Review
+     * button and each paragraph's pencil count them. */
+    if (window.PaperReview) window.PaperReview.start(session);
 
     setSaveStatus('Connected', 'saved');
     render();
@@ -3027,6 +3031,26 @@
       versionsBtnEl.addEventListener('click', openVersionsPanel);
       topbarEl.insertBefore(versionsBtnEl, saveStateEl);
     }
+    /* V4.123 — Review: every open suggestion and comment, in the order of
+     * the paper (rm/js/paper-review.js). Shown to everyone who can open the
+     * paper; a mentor proposes and replies there, an author decides. */
+    if (!reviewBtnEl && window.PaperReview) {
+      reviewBtnEl = document.createElement('button');
+      reviewBtnEl.type = 'button';
+      reviewBtnEl.className = 'btn pe-invite-btn';
+      reviewBtnEl.id = 'pe-review-btn';
+      reviewBtnEl.title = 'Review: the open suggestions and comments, one after another';
+      var drawReviewBtn = function () {
+        var n = (window.PaperReview.list().length) +
+          commentsState.docs.filter(function (d) { return !d.resolved && !_isReply(d); }).length;
+        reviewBtnEl.textContent = 'Review' + (n ? ' ' + n : '');
+      };
+      drawReviewBtn();
+      window.addEventListener('paper-review-changed', drawReviewBtn);
+      window.addEventListener('paper-comment-counts-changed', drawReviewBtn);
+      reviewBtnEl.addEventListener('click', function () { window.PaperReview.open({}); });
+      topbarEl.insertBefore(reviewBtnEl, saveStateEl);
+    }
     /* V3.483 — Import references: parse a BibTeX / DOI list into library
      * citation entries, link them to this draft, and (opt-in) rewrite
      * numeric [N] markers → [@key]. Editors only. */
@@ -3556,7 +3580,10 @@
    * memory for the chip badge on each block toolbar.
    */
   var commentsState = {
-    docs: [],                         // all current comments for this paper
+    docs: [],                         // the comments shown: open ones, and resolved ones once asked for (V4.123)
+    open: [],                         // V4.123 — from the listener (open only, COMMENTS_OPEN_MAX at most)
+    resolved: [],                     // V4.123 — read once when "Show resolved" is ticked
+    showResolved: false,
     countsByBlock: Object.create(null),
     activeBlockId: null,              // block whose thread is open in the panel
     unsub: null,
@@ -3603,13 +3630,20 @@
   function subscribeComments() {
     ensureCommentsRefs();
     if (commentsState.unsub) return;
+    /* V4.123 — open comments only, 300 at most (it was every comment the
+     * paper ever had). Resolved ones are read once, when asked for
+     * (showResolvedComments). No index needed: one equality and a limit;
+     * the order is put right here. */
     var ref = firebridge.db().collection('papers').doc(state.paperId)
-                .collection('comments').orderBy('createdAt', 'asc');
+                .collection('comments').where('resolved', '==', false).limit(COMMENTS_OPEN_MAX);
     commentsState.unsub = ref.onSnapshot({
       next: function (snap) {
-        commentsState.docs = snap.docs.map(function (d) {
+        commentsState.open = snap.docs.map(function (d) {
           return Object.assign({ id: d.id }, d.data());
         });
+        /* at the limit, some open comments are not here: say so rather than let them vanish */
+        commentsState.atCap = snap.size >= COMMENTS_OPEN_MAX;
+        _mergeCommentDocs();
         recomputeCommentCounts();
         /* V3.204 — refresh whenever any filter has an active scope.
          * Block mode needs activeBlockId; view mode shows whatever
@@ -3646,6 +3680,20 @@
         renderCommentsList();
       });
     }
+    /* V4.123 — resolved comments are no longer read with the open ones;
+     * this reads them (200 at most) when ticked. */
+    var filterBar = commentsFilterEl && commentsFilterEl.parentNode;
+    if (filterBar && !document.getElementById('pe-comments-show-resolved')) {
+      var resLabel = document.createElement('label');
+      resLabel.className = 'pe-comments-resolved-toggle';
+      var resBox = document.createElement('input');
+      resBox.type = 'checkbox';
+      resBox.id = 'pe-comments-show-resolved';
+      resLabel.appendChild(resBox);
+      resLabel.appendChild(document.createTextNode(' Show resolved'));
+      resBox.addEventListener('change', function () { showResolvedComments(resBox.checked); });
+      filterBar.appendChild(resLabel);
+    }
     /* V3.204 — in-view filter needs to refresh as the user scrolls.
      * Debounced to avoid thrashing on every scroll event. */
     window.addEventListener('scroll', function () {
@@ -3661,10 +3709,87 @@
     _installCommentSelectionWatcher();
   }
 
+  /* V4.123 — the open comments from the listener, and the resolved ones once
+   * asked for, as one list in the order they were written (a comment still
+   * being sent has no server time yet and goes last). */
+  var COMMENTS_OPEN_MAX = 300;
+  var COMMENTS_RESOLVED_MAX = 200;
+  function _commentMs(c) {
+    var t = c && c.createdAt;
+    return t && t.toMillis ? t.toMillis() : (typeof t === 'number' ? t : Infinity);
+  }
+  function _mergeCommentDocs() {
+    var byId = Object.create(null), out = [];
+    (commentsState.open || []).concat(commentsState.resolved || []).forEach(function (c) {
+      if (byId[c.id]) return;
+      byId[c.id] = true; out.push(c);
+    });
+    out.sort(function (a, b) { return _commentMs(a) - _commentMs(b); });
+    commentsState.docs = out;
+  }
+  function showResolvedComments(on) {
+    commentsState.showResolved = !!on;
+    if (!on) {
+      commentsState.resolved = [];
+      _mergeCommentDocs(); recomputeCommentCounts(); renderCommentsList();
+      window.dispatchEvent(new CustomEvent('paper-comment-counts-changed'));
+      return Promise.resolve();
+    }
+    return firebridge.db().collection('papers').doc(state.paperId).collection('comments')
+      .where('resolved', '==', true).limit(COMMENTS_RESOLVED_MAX).get()
+      .then(function (snap) {
+        if (!commentsState.showResolved) return;
+        commentsState.resolved = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
+        _mergeCommentDocs(); recomputeCommentCounts(); renderCommentsList();
+        window.dispatchEvent(new CustomEvent('paper-comment-counts-changed'));
+      }, function (err) {
+        console.warn('[paper-editor] resolved comments could not be read:', err && err.message);
+      });
+  }
+  /* A reply answers a comment (parentId) or a suggestion (suggestionId);
+   * the first comment of a thread is the one counted and anchored. */
+  function _isReply(c) { return !!(c && (c.parentId || c.suggestionId)); }
+  function _repliesTo(id) {
+    return commentsState.docs.filter(function (d) { return d.parentId === id; });
+  }
+  /* Who sees Resolve: an author of the paper (the rules let any author), the
+   * comment's writer, an admin. A mentor resolves only their own. */
+  function _isPaperAuthor() {
+    return !!(firebridge.canCheckOutPaper && firebridge.canCheckOutPaper(state.meta));
+  }
+  function _canResolveComment(c) {
+    var me = firebridge.getUser();
+    if (!me) return false;
+    return firebridge.isAdmin() || _isPaperAuthor() || c.authorUid === me.uid;
+  }
+  /* Where an anchored comment's text is in its paragraph now
+   * (PaperReviewCore.locate): null when the comment has no anchor, or its
+   * text is gone. */
+  function _bodySourceOf(blockId) {
+    var blk = _findBlockMapById && _findBlockMapById(blockId);
+    var t = blk && blk.get && blk.get('body');
+    return t && typeof t.toString === 'function' ? t.toString() : null;
+  }
+  function _anchorOf(c) {
+    if (c.anchorQuote) return { quote: c.anchorQuote, prefix: c.anchorPrefix || '', suffix: c.anchorSuffix || '', start: c.anchorStart };
+    if (typeof c.anchorStart === 'number' && typeof c.anchorEnd === 'number') return { text: c.anchorText || '', start: c.anchorStart, end: c.anchorEnd };
+    return null;
+  }
+  function locateComment(c) {
+    var an = _anchorOf(c);
+    if (!an || !window.PaperReviewCore) return null;
+    var src = _bodySourceOf(c.blockId);
+    if (src == null) return null;
+    return window.PaperReviewCore.locate(src, an);
+  }
+  function _commentTextGone(c) {
+    return !!_anchorOf(c) && _bodySourceOf(c.blockId) != null && !locateComment(c);
+  }
+
   function recomputeCommentCounts() {
     var c = Object.create(null);
     commentsState.docs.forEach(function (d) {
-      if (d.resolved) return;
+      if (d.resolved || _isReply(d)) return;
       c[d.blockId] = (c[d.blockId] || 0) + 1;
     });
     commentsState.countsByBlock = c;
@@ -3677,7 +3802,7 @@
     var badge = document.getElementById('pe-mobile-right-toggle-badge');
     if (!badge) return;
     var total = commentsState.docs.reduce(function (n, d) {
-      return n + (d.resolved ? 0 : 1);
+      return n + (d.resolved || _isReply(d) ? 0 : 1);
     }, 0);
     if (total > 0) {
       badge.hidden = false;
@@ -3838,10 +3963,15 @@
       anchorIdSet = Object.create(null);
       commentsState.anchorFilterIds.forEach(function (id) { anchorIdSet[id] = true; });
     }
+    var capHtml = '';
+    if (commentsState.atCap) {
+      capHtml = '<div class="pe-comments-cap">This paper has more than ' + COMMENTS_OPEN_MAX + ' open comments and replies; only ' +
+        COMMENTS_OPEN_MAX + ' are shown. Resolving the ones that are dealt with brings the rest back.</div>';
+    }
     if (filter === 'view') {
       var vis = _visibleBlockIds();
       rawList = commentsState.docs.filter(function (c) {
-        return c.blockId && vis.set[c.blockId];
+        return c.blockId && vis.set[c.blockId] && !_isReply(c);
       });
       labelHtml = '<div class="pe-comments-scope-label">Paragraphs currently in view — ' +
                   vis.order.length + ' block' + (vis.order.length === 1 ? '' : 's') +
@@ -3852,7 +3982,7 @@
         return;
       }
       rawList = commentsState.docs.filter(function (c) {
-        return c.blockId === commentsState.activeBlockId;
+        return c.blockId === commentsState.activeBlockId && !_isReply(c);
       });
     }
     if (anchorIdSet) {
@@ -3863,7 +3993,7 @@
     }
     /* V3.204 — when in view mode, group comments by block so the
      * reader can see which paragraph each comment is on. */
-    commentsListEl.innerHTML = labelHtml;
+    commentsListEl.innerHTML = capHtml + labelHtml;
     /* V3.216 — wire the anchor-scope clear-`×` button. Hoisted above
      * the empty-list early-return so the affordance is still
      * functional when an anchor filter narrows the list to zero. */
@@ -3939,15 +4069,36 @@
                     '“' + escapeHtmlForCE(t.length > 200 ? t.slice(0, 200) + '…' : t) + '”' +
                     '</div>';
     }
+    /* V4.123 — the comment finds its text again after the paragraph
+     * changes (PaperReviewCore.locate); when the text is gone it says so
+     * and keeps the quote, rather than marking whatever now stands there. */
+    var goneHtml = _commentTextGone(c)
+      ? '<div class="pe-comment-gone">The text this comment was on is no longer in the paragraph.</div>' : '';
     div.innerHTML =
-      snippetHtml +
+      snippetHtml + goneHtml +
       '<div class="pe-comment-meta">' +
         '<span class="pe-comment-author">' + escapeHtmlForCE(c.authorName || c.authorUid || 'Unknown') + '</span>' +
         '<span class="pe-comment-when">' + escapeHtmlForCE(when) + '</span>' +
       '</div>' +
       '<div class="pe-comment-body">' + escapeHtmlForCE(c.body || '') + '</div>';
+    /* V4.123 — the replies, oldest first. */
+    var replies = _repliesTo(c.id);
+    if (replies.length) {
+      var thread = document.createElement('div');
+      thread.className = 'pe-comment-replies';
+      replies.forEach(function (r) { thread.appendChild(_renderReply(r)); });
+      div.appendChild(thread);
+    }
     var actions = document.createElement('div');
     actions.className = 'pe-comment-actions';
+    if (!c.resolved) {
+      var replyBtn = document.createElement('button');
+      replyBtn.type = 'button';
+      replyBtn.className = 'pe-comment-action';
+      replyBtn.textContent = 'Reply';
+      replyBtn.addEventListener('click', function () { _openReplyBox(div, c); });
+      actions.appendChild(replyBtn);
+    }
     var resolveBtn = document.createElement('button');
     resolveBtn.type = 'button';
     resolveBtn.className = 'pe-comment-action';
@@ -3975,17 +4126,25 @@
           if (window.TOAST && window.TOAST.error) window.TOAST.error('Could not ' + (c.resolved ? 'reopen' : 'resolve') + ' the comment', { detail: why });
         });
     });
-    actions.appendChild(resolveBtn);
+    /* V4.123 — shown only where the rules allow it (a mentor resolves only
+     * their own comment). */
+    if (_canResolveComment(c)) actions.appendChild(resolveBtn);
     var user = firebridge.getUser();
-    if (user && (user.uid === c.authorUid || firebridge.isAdmin())) {
+    var othersReplied = replies.some(function (r) { return !user || r.authorUid !== user.uid; });
+    if (user && (firebridge.isAdmin() || (user.uid === c.authorUid && !othersReplied))) {
       var delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'pe-comment-action pe-comment-action-danger';
       delBtn.textContent = 'Delete';
       delBtn.addEventListener('click', function () {
-        if (!window.confirm('Delete this comment?')) return;
-        firebridge.db().collection('papers').doc(state.paperId)
-          .collection('comments').doc(c.id).delete();
+        if (!window.confirm(replies.length ? 'Delete this comment and its replies?' : 'Delete this comment?')) return;
+        var col = firebridge.db().collection('papers').doc(state.paperId).collection('comments');
+        /* the replies first: a reply whose comment is gone is never shown */
+        Promise.all(replies.map(function (r) { return col.doc(r.id).delete(); }))
+          .then(function () { return col.doc(c.id).delete(); })
+          .catch(function (err) {
+            if (window.TOAST && window.TOAST.error) window.TOAST.error('Could not delete the comment', { detail: (err && err.message) || String(err) });
+          });
       });
       actions.appendChild(delBtn);
     }
@@ -4002,6 +4161,106 @@
       _setBodyHighlightHover(c.id, false);
     });
     return div;
+  }
+
+  /* V4.123 — one reply under its comment. */
+  function _renderReply(r) {
+    var d = document.createElement('div');
+    d.className = 'pe-comment-reply';
+    var when = '';
+    if (r.createdAt && r.createdAt.toDate) when = r.createdAt.toDate().toISOString().slice(0, 16).replace('T', ' ');
+    d.innerHTML =
+      '<div class="pe-comment-meta">' +
+        '<span class="pe-comment-author">' + escapeHtmlForCE(r.authorName || r.authorUid || 'Unknown') + '</span>' +
+        '<span class="pe-comment-when">' + escapeHtmlForCE(when) + '</span>' +
+      '</div>' +
+      '<div class="pe-comment-body">' + escapeHtmlForCE(r.body || '') + '</div>';
+    var me = firebridge.getUser();
+    if (me && (me.uid === r.authorUid || firebridge.isAdmin())) {
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'pe-comment-action pe-comment-action-danger';
+      del.textContent = 'Delete';
+      del.addEventListener('click', function () {
+        if (!window.confirm('Delete this reply?')) return;
+        firebridge.db().collection('papers').doc(state.paperId).collection('comments').doc(r.id).delete();
+      });
+      d.appendChild(del);
+    }
+    return d;
+  }
+  /* V4.123 — a reply box in the card; Post writes a comment with parentId. */
+  function _openReplyBox(card, c) {
+    if (card.querySelector('.pe-comment-replybox')) { card.querySelector('.pe-comment-replybox textarea').focus(); return; }
+    var box = document.createElement('div');
+    box.className = 'pe-comment-replybox';
+    var ta = document.createElement('textarea');
+    ta.rows = 2;
+    ta.placeholder = 'Reply…';
+    var row = document.createElement('div');
+    row.className = 'pe-comment-replyrow';
+    var post = document.createElement('button');
+    post.type = 'button'; post.className = 'btn btn-sm btn-primary'; post.textContent = 'Reply';
+    var cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.className = 'btn btn-sm'; cancel.textContent = 'Cancel';
+    row.appendChild(post); row.appendChild(cancel);
+    box.appendChild(ta); box.appendChild(row);
+    var actions = card.querySelector('.pe-comment-actions');
+    card.insertBefore(box, actions);
+    ta.focus();
+    cancel.addEventListener('click', function () { box.remove(); });
+    function send() {
+      var body = (ta.value || '').trim();
+      if (!body) return;
+      post.disabled = true;
+      replyToComment({ parentId: c.id, blockId: c.blockId }, body).then(function () { box.remove(); }, function (err) {
+        post.disabled = false;
+        if (window.TOAST && window.TOAST.error) window.TOAST.error('Could not post the reply', { detail: (err && err.message) || String(err) });
+      });
+    }
+    post.addEventListener('click', send);
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send(); });
+  }
+  /* V4.123 — a reply to a comment ({ parentId, blockId }) or to a suggestion
+   * ({ suggestionId, blockId }). Pages from before V4.123 show it as a
+   * comment of its own on the same paragraph. */
+  function replyToComment(to, body) {
+    var user = firebridge.getUser();
+    var profile = firebridge.getProfile();
+    var doc = {
+      blockId: to.blockId || '',
+      body: String(body || '').slice(0, 5000),
+      authorUid: user.uid,
+      authorName: (profile && profile.name) || user.email || user.uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      modifiedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      resolved: false,
+    };
+    if (to.parentId) doc.parentId = to.parentId;
+    if (to.suggestionId) doc.suggestionId = to.suggestionId;
+    return firebridge.db().collection('papers').doc(state.paperId).collection('comments').add(doc);
+  }
+  /* V4.123 — resolve or reopen a comment (its thread follows it: a reply is
+   * shown only under its comment). */
+  function resolveComment(c, on) {
+    var me = firebridge.getUser();
+    var col = firebridge.db().collection('papers').doc(state.paperId).collection('comments');
+    function patchFor() {
+      var patch = { resolved: !!on, modifiedAt: firebase.firestore.FieldValue.serverTimestamp() };
+      if (on) {
+        patch.resolvedBy = (me && me.uid) || '';
+        patch.resolvedAt = firebase.firestore.FieldValue.serverTimestamp();
+      }
+      return patch;
+    }
+    return col.doc(c.id).update(patchFor()).then(function () {
+      /* V4.123 — its replies go with it, so the open-comments listener (COMMENTS_OPEN_MAX) is not filled with
+       * replies nobody sees. Each on its own: a reply this person may not resolve is left as it is. */
+      _repliesTo(c.id).forEach(function (r) {
+        if (!!r.resolved === !!on || !_canResolveComment(r)) return;
+        col.doc(r.id).update(patchFor()).catch(function () {});
+      });
+    });
   }
 
   /* V3.220 — hover-glow decay. Each commentId carries a per-id removal
@@ -4088,6 +4347,14 @@
       doc.anchorStart = anchor.anchorStart;
       doc.anchorEnd = anchor.anchorEnd;
       doc.anchorText = String(anchor.anchorText || '').slice(0, 500);
+      /* V4.123 — the source text quoted and the words either side: how the
+       * comment finds its text after the paragraph changes. (anchorText is
+       * the text as drawn, kept for pages from before V4.123.) */
+      if (anchor.anchorQuote) {
+        doc.anchorQuote = String(anchor.anchorQuote).slice(0, 2000);
+        doc.anchorPrefix = String(anchor.anchorPrefix || '');
+        doc.anchorSuffix = String(anchor.anchorSuffix || '');
+      }
     }
     try {
       await firebridge.db().collection('papers').doc(state.paperId)
@@ -4120,10 +4387,31 @@
     });
     document.body.appendChild(btn);
     commentsFloatingBtnEl = btn;
+    /* V4.123 — beside it, Suggest: a rewrite of the paragraph the selection
+     * is in (rm/js/paper-review.js). The way in for a section marked
+     * complete too, whose paragraphs show no toolbar. */
+    if (window.PaperReview) {
+      var sbtn = document.createElement('button');
+      sbtn.type = 'button';
+      sbtn.className = 'pe-comment-floating-btn pe-suggest-floating-btn';
+      sbtn.innerHTML = ICON.svg('pencil-square') + ' Suggest';
+      sbtn.hidden = true;
+      sbtn.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        var staged = btn._stagedAnchor;
+        _hideCommentFloatingBtn();
+        if (staged && staged.blockId) window.PaperReview.suggest(staged.blockId);
+      });
+      document.body.appendChild(sbtn);
+      btn._suggestBtn = sbtn;
+    }
     return btn;
   }
   function _hideCommentFloatingBtn() {
-    if (commentsFloatingBtnEl) commentsFloatingBtnEl.hidden = true;
+    if (commentsFloatingBtnEl) {
+      commentsFloatingBtnEl.hidden = true;
+      if (commentsFloatingBtnEl._suggestBtn) commentsFloatingBtnEl._suggestBtn.hidden = true;
+    }
   }
   function _installCommentSelectionWatcher() {
     document.addEventListener('selectionchange', function () {
@@ -4156,6 +4444,15 @@
         anchorEnd: Math.max(startOff, endOff),
         anchorText: sel.toString(),
       };
+      /* V4.123 — the source text under the selection, and the words either
+       * side of it, taken now (the paragraph may change before Post). */
+      var srcNow = _bodySourceOf(staged.blockId);
+      if (srcNow != null && window.PaperReviewCore) {
+        var an = window.PaperReviewCore.anchorFor(srcNow, staged.anchorStart, staged.anchorEnd);
+        staged.anchorQuote = an.quote;
+        staged.anchorPrefix = an.prefix;
+        staged.anchorSuffix = an.suffix;
+      }
       /* V3.211 — when the comments pane is already open, skip the
        * floating button entirely and auto-stage the anchor in the
        * pane's "new comment" section above the composer. The user
@@ -4180,6 +4477,9 @@
           anchorStart: staged.anchorStart,
           anchorEnd: staged.anchorEnd,
           anchorText: staged.anchorText,
+          anchorQuote: staged.anchorQuote,
+          anchorPrefix: staged.anchorPrefix,
+          anchorSuffix: staged.anchorSuffix,
         };
         _refreshAnchorPreview();
         return;
@@ -4194,6 +4494,12 @@
       btn.style.left = left + window.scrollX + 'px';
       btn.style.top = top + 'px';
       btn._stagedAnchor = staged;
+      if (btn._suggestBtn) {
+        var isPara = blockEl.dataset.kind === 'paragraph';
+        btn._suggestBtn.hidden = !isPara;
+        btn._suggestBtn.style.left = (left + window.scrollX + btn.offsetWidth + 6) + 'px';
+        btn._suggestBtn.style.top = top + 'px';
+      }
     });
   }
 
@@ -4256,6 +4562,9 @@
       anchorStart: staged.anchorStart,
       anchorEnd: staged.anchorEnd,
       anchorText: staged.anchorText,
+      anchorQuote: staged.anchorQuote,
+      anchorPrefix: staged.anchorPrefix,
+      anchorSuffix: staged.anchorSuffix,
     });
   }
 
@@ -4289,10 +4598,12 @@
     var docs = commentsState.docs || [];
     for (var i = 0; i < docs.length; i++) {
       var d = docs[i];
-      if (d.blockId !== blockId) continue;
-      if (typeof d.anchorStart !== 'number' || typeof d.anchorEnd !== 'number') continue;
-      if (d.anchorEnd <= d.anchorStart) continue;
-      anchors.push({ start: d.anchorStart, end: d.anchorEnd, id: d.id, resolved: !!d.resolved });
+      if (d.blockId !== blockId || _isReply(d)) continue;
+      /* V4.123 — where the quoted text is NOW, not where it was: the offsets
+       * drifted as soon as anything above them changed. */
+      var at = locateComment(d);
+      if (!at || at.end <= at.start) continue;
+      anchors.push({ start: at.start, end: at.end, id: d.id, resolved: !!d.resolved });
     }
     if (!anchors.length) return [];
     anchors.sort(function (a, b) { return a.start - b.start; });
@@ -4409,6 +4720,19 @@
   window.PaperComments = {
     countFor: function (blockId) { return commentsState.countsByBlock[blockId] || 0; },
     open: openCommentsForBlock,
+    /* V4.123 — for the Review panel (rm/js/paper-review.js): the comments
+     * shown, the replies to one, a reply, resolve, where one's text is. */
+    list: function () { return commentsState.docs.slice(); },
+    repliesTo: _repliesTo,
+    repliesToSuggestion: function (sid) { return commentsState.docs.filter(function (d) { return d.suggestionId === sid; }); },
+    isReply: _isReply,
+    reply: replyToComment,
+    resolve: resolveComment,
+    canResolve: _canResolveComment,
+    locate: locateComment,
+    textGone: _commentTextGone,
+    showResolved: showResolvedComments,
+    close: closeComments,
     /* V3.216 — paper-blocks.js calls this from its onRendered hook + on
      * `paper-comment-counts-changed` so highlights stay in sync with
      * the live `commentsState`. */
@@ -4439,7 +4763,66 @@
       isAdmin: !!(firebridge.isAdmin && firebridge.isAdmin()),
       legacy: { save: _legacySaveSnapshot },
       afterRestore: _afterRestore,
+      /* V4.123 — what the Review panel (rm/js/paper-review.js) needs:
+       * whether this person is an author (an author decides suggestions,
+       * even while the paper is checked out and canEdit is false), the
+       * paper's paragraphs in order, one paragraph's text, a way to show
+       * one, the editor's own binding (chips and the toolbar work in a
+       * suggestion's copy), and the comments. */
+      isAuthor: _isPaperAuthor(),
+      checkedOut: !!(firebridge.isPaperCheckedOut && firebridge.isPaperCheckedOut(state.meta)),
+      blocks: _paragraphIndex,
+      paragraph: _paragraphById,
+      reveal: _revealBlock,
+      bindText: function (yText, el, opts) {
+        return bindYTextToContentEditable(yText, el, Object.assign({
+          renderHtml: renderParagraphBodyHtml,
+          renderChipsHtml: renderChipsOnlyBodyHtml,
+        }, opts || {}));
+      },
+      richTextKeydown: richTextKeydownHandler,
+      comments: window.PaperComments,
     };
+  }
+
+  /* V4.123 — every block of the paper in reading order:
+   * [{ blockId, kind, sectionId, sectionLabel, n (its number among the blocks
+   *    of its kind in its section, from 1), complete }]. */
+  function _paragraphIndex() {
+    var out = [];
+    if (!state.sectionsArr) return out;
+    state.sectionsArr.forEach(function (sec) {
+      var kids = sec.get('children');
+      if (!kids || !kids.forEach) return;
+      var label = readSectionLabel(sec), count = {}, complete = !!sec.get('completed_at');
+      kids.forEach(function (b) {
+        if (!b || !b.get) return;
+        var kind = b.get('kind') || 'block';
+        count[kind] = (count[kind] || 0) + 1;
+        out.push({ blockId: b.get('id'), kind: kind, sectionId: sec.get('id'), sectionLabel: label, n: count[kind], complete: complete });
+      });
+    });
+    return out;
+  }
+  /* One paragraph by id, with its text: null when it is not in the paper. */
+  function _paragraphById(blockId) {
+    var list = _paragraphIndex();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].blockId !== blockId || list[i].kind !== 'paragraph') continue;
+      var blk = _findBlockMapById(blockId);
+      var text = blk && blk.get('body');
+      if (!text || typeof text.toString !== 'function' || !text.doc) return null;
+      return Object.assign({ text: text }, list[i]);
+    }
+    return null;
+  }
+  function _revealBlock(blockId) {
+    var blk = document.querySelector('.pe-block[data-block-id="' + blockId + '"]');
+    if (!blk) return false;
+    blk.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    blk.classList.add('pe-block-flash');
+    setTimeout(function () { blk.classList.remove('pe-block-flash'); }, 1200);
+    return true;
   }
 
   /* V4.122 — part of the paper was just put back as a version had it

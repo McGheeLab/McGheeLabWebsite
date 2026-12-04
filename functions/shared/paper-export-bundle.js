@@ -395,6 +395,11 @@
             authorUid: c.authorUid || '', authorName: c.authorName || '',
             resolved: !!c.resolved, createdAt: ms(c.createdAt), modifiedAt: ms(c.modifiedAt) };
           if (typeof c.anchorStart === 'number') { out.anchorStart = c.anchorStart; out.anchorEnd = c.anchorEnd; out.anchorText = c.anchorText || ''; }
+          /* V4.123 — the quoted text and the words either side (how a comment finds its text again), and the
+           * comment or suggestion a reply answers */
+          if (c.anchorQuote) { out.anchorQuote = c.anchorQuote; out.anchorPrefix = c.anchorPrefix || ''; out.anchorSuffix = c.anchorSuffix || ''; }
+          if (c.parentId) out.parentId = c.parentId;
+          if (c.suggestionId) out.suggestionId = c.suggestionId;
           return out;
         });
       })

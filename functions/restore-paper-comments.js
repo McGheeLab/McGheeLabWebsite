@@ -114,10 +114,20 @@ const restorePaperComments = onRequest({
    * client rule → true attribution). Firestore batches cap at 500. */
   let restored = 0, skipped = 0;
   const col = db.collection('papers').doc(paperId).collection('comments');
+  /* V4.123 — a reply names the comment it answers (parentId). Comments get new
+   * ids here, so each is given its id before anything is written and a reply
+   * is pointed at its comment's new one. A reply whose comment is not in the
+   * bundle becomes a comment of its own (a reply is only ever shown under its
+   * comment, so it would otherwise never be seen). A reply to a suggestion is
+   * not restored: a bundle does not carry suggestions, and an import makes a
+   * new paper, so there is nothing for it to hang under. */
+  const usable = (c) => c && c.blockId && typeof c.body === 'string' && c.body.trim() && !c.suggestionId;
+  const newId = Object.create(null);
+  comments.forEach((c) => { if (usable(c) && c.id) newId[String(c.id)] = col.doc().id; });
   let batch = db.batch(), inBatch = 0;
   for (let i = 0; i < comments.length; i++) {
     const c = comments[i] || {};
-    if (!c.blockId || typeof c.body !== 'string' || !c.body.trim()) { skipped++; continue; }
+    if (!usable(c)) { skipped++; continue; }
     const doc = {
       blockId: String(c.blockId),
       body: String(c.body).slice(0, MAX_BODY),
@@ -133,7 +143,13 @@ const restorePaperComments = onRequest({
       doc.anchorEnd = c.anchorEnd;
       doc.anchorText = c.anchorText ? String(c.anchorText).slice(0, 500) : '';
     }
-    batch.set(col.doc(), doc);   // auto-id (comment ids aren't referenced cross-doc)
+    if (typeof c.anchorQuote === 'string' && c.anchorQuote) {        // V4.123
+      doc.anchorQuote = c.anchorQuote.slice(0, 2000);
+      doc.anchorPrefix = String(c.anchorPrefix || '').slice(0, 64);
+      doc.anchorSuffix = String(c.anchorSuffix || '').slice(0, 64);
+    }
+    if (c.parentId && newId[String(c.parentId)]) doc.parentId = newId[String(c.parentId)];
+    batch.set(c.id && newId[String(c.id)] ? col.doc(newId[String(c.id)]) : col.doc(), doc);
     inBatch++; restored++;
     if (inBatch >= 450) { await batch.commit(); batch = db.batch(); inBatch = 0; }
   }

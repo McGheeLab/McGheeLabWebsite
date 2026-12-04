@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/rm/css/inventory-picker.css">
   <link rel="stylesheet" href="/rm/css/paper-editor.css">
   <link rel="stylesheet" href="/rm/css/paper-versions.css">
+  <link rel="stylesheet" href="/rm/css/paper-review.css">
   <link rel="stylesheet" href="/rm/css/paper-doc-view.css">
   <!-- V3.609 — 🧭 Figure board planning canvas (editor-mode pill page). -->
   <link rel="stylesheet" href="/rm/css/paper-figure-board.css">
@@ -367,6 +368,13 @@
         // is loaded.
         '/rm/js/paper-restore.js',
         '/rm/js/paper-versions.js',
+        // V4.123 — suggestions and the Review panel, and the pure code they
+        // and the comments share (what a suggestion changes, how it is taken
+        // into a paragraph that moved on, where a comment's text is now).
+        // paper-blocks asks for window.PaperReview only when it draws a
+        // paragraph, after every script here has loaded.
+        '/rm/js/paper-review-core.js',
+        '/rm/js/paper-review.js',
         // V3.395 — layout intent → LaTeX float rules (PaperLayout).
         // Before paper-export-tex (figureToTex/tableToTex resolve
         // anchored floats through it) and paper-doc-view (the preview

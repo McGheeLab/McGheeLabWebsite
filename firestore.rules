@@ -2934,6 +2934,13 @@ service cloud.firestore {
     // Per-paragraph comments (Phase D) — keyed by block id at the
     // paper level (not under blocks/ since we read across blocks for the
     // unified review panel).
+    // V4.123 — a reply is a comment with `parentId` (the comment it answers)
+    // or `suggestionId` (the suggestion it answers), on the same paragraph;
+    // resolving the first comment resolves its thread. An anchored comment
+    // also keeps the text it quotes and the words either side
+    // (`anchorQuote`, `anchorPrefix`, `anchorSuffix`), which is how it finds
+    // its text again after the paragraph changes. No rule change: the writer
+    // still signs the comment, and the resolve fields are as before.
     match /papers/{paperId}/comments/{commentId} {
       // V3.611 — mentors can read + post review comments (author-pinned).
       allow read:   if isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId);
@@ -2952,6 +2959,59 @@ service cloud.firestore {
       allow delete: if request.auth != null
                     && (resource.data.authorUid == request.auth.uid
                         || isAdmin());
+    }
+
+    // V4.123 — suggestions: a proposed rewrite of one paragraph, kept beside
+    // the paper (the paper's own text is untouched until an author accepts).
+    // An author or a mentor proposes one and signs it with their uid and the
+    // server's time; it holds the text it was written against (`base`), the
+    // text proposed and a note. Its writer may revise or withdraw it while it
+    // is open. An AUTHOR decides it: accepted (some or all of its changes were
+    // put into the paragraph, as an ordinary edit through yjs_updates, which
+    // the checkout lock still governs) or rejected, signed the same way. A
+    // decided suggestion is not changed again; only an admin deletes one.
+    match /papers/{paperId}/suggestions/{suggestionId} {
+      allow read:   if isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId);
+      allow create: if (isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId))
+                    && request.resource.data.keys().hasOnly(['blockId', 'sectionId', 'base', 'text', 'note', 'by', 'byName', 'at', 'status'])
+                    && request.resource.data.by == request.auth.uid
+                    && request.resource.data.at == request.time
+                    && request.resource.data.status == 'open'
+                    && request.resource.data.blockId is string
+                    && request.resource.data.blockId.size() > 0
+                    && request.resource.data.blockId.size() <= 200
+                    && request.resource.data.get('sectionId', '') is string
+                    && request.resource.data.get('sectionId', '').size() <= 200
+                    && request.resource.data.base is string
+                    && request.resource.data.base.size() <= 60000
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() <= 60000
+                    && request.resource.data.get('note', '') is string
+                    && request.resource.data.get('note', '').size() <= 2000
+                    && request.resource.data.get('byName', '') is string
+                    && request.resource.data.get('byName', '').size() <= 120;
+      allow update: if resource.data.status == 'open'
+                    && ((resource.data.by == request.auth.uid
+                         && (isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId))
+                         && request.resource.data.diff(resource.data).affectedKeys()
+                              .hasOnly(['text', 'note', 'status', 'revisedAt'])
+                         && request.resource.data.status in ['open', 'withdrawn']
+                         && request.resource.data.revisedAt == request.time
+                         && request.resource.data.text is string
+                         && request.resource.data.text.size() <= 60000
+                         && request.resource.data.get('note', '') is string
+                         && request.resource.data.get('note', '').size() <= 2000)
+                        || ((isAdmin() || isPaperAuthor(paperId))
+                         && request.resource.data.diff(resource.data).affectedKeys()
+                              .hasOnly(['status', 'decidedBy', 'decidedByName', 'decidedAt', 'took', 'of'])
+                         && request.resource.data.status in ['accepted', 'rejected']
+                         && request.resource.data.decidedBy == request.auth.uid
+                         && request.resource.data.decidedAt == request.time
+                         && request.resource.data.get('decidedByName', '') is string
+                         && request.resource.data.get('decidedByName', '').size() <= 120
+                         && request.resource.data.get('took', 0) is int
+                         && request.resource.data.get('of', 0) is int));
+      allow delete: if isAdmin();
     }
 
     // V3.609 — Figure board planning canvas (🧭 pill in the paper editor).

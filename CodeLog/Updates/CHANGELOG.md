@@ -4,6 +4,70 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.123] — 2026-12-04 — Paper builder: suggest a rewrite of a paragraph, accept it word by word; a Review drawer; comments that stay on their words, with replies
+
+Plan: [CodeLog/ClaudesPlan/V4.123_paper_review.md](../ClaudesPlan/V4.123_paper_review.md). Phase 4 of the paper
+program (audit findings B4 and C3). RM, rules and one Cloud Function.
+
+**Deploys still needed, by hand.** Until the rules are deployed the pencil says suggestions are not switched on
+yet; comments, replies, anchors and Show resolved work without them.
+1. `firebase deploy --only firestore:rules`
+2. `firebase deploy --only functions:restorePaperComments`
+
+### What was missing or wrong
+- A mentor could comment but not propose text; wording had to be described and retyped (B4).
+- A comment's highlight was fixed character positions and slid off its words once text was typed above it; its
+  stored quote was the drawn text while the positions counted the source, so they disagreed around a citation.
+  No replies. The listener read every comment the paper had ever had (C3, D4).
+
+### Added
+- **Suggestions** (`papers/{id}/suggestions/{sid}`): a pencil on every paragraph (with a count) and a Suggest
+  button beside the floating Comment button open an editable copy of the paragraph, with the paper's chips and
+  toolbar, and a live comparison. Authors and mentors propose; the writer revises or withdraws; an author accepts
+  all, accepts some (a tick on each change) or rejects.
+- **`rm/js/paper-review-core.js`**: `changes`, `apply`, `merge` (three-way: what was typed since stays; a change
+  that lands on words changed since is not applied and is shown as Was / Now in the paper / Suggested), `slide`
+  (an added sentence sits after the full stop it follows, so two additions at the end of a paragraph are seen to
+  collide), `patchText`, `anchorFor`, `locate`.
+- **`rm/js/paper-review.js`, `rm/css/paper-review.css`**: the Review drawer ("Review N" in the top bar): every open
+  suggestion and comment in paper order, tabs, Previous / Next, Show in paper; items whose paragraph or words are
+  gone are listed last, not hidden. Accept is refused with the reason for a non-author, a checked-out paper, a
+  paragraph that is gone, a section marked complete, and while a co-author is in the paragraph (named).
+- **Comments**: the quoted source text and 32 characters either side (`anchorQuote/Prefix/Suffix`), found again
+  after edits; old comments found by their drawn text, then their positions. Replies (`parentId`, `suggestionId`)
+  drawn under their comment; counts leave them out. "Show resolved" reads resolved comments on request.
+- `scripts/tests/paper-review-core.test.mjs`, `paper-comment-restore.test.mjs`, `v4123-review.run.mjs` (the real
+  page, three people), and suggestion and reply cases in `paper-sync-rules.test.mjs`.
+
+### Changed
+- `firestore.rules`: the `suggestions` match (read: author, mentor, admin; create signed, nine fields, size
+  limits; the writer revises or withdraws while open; an author accepts or rejects, signed; an admin deletes).
+- `rm/js/paper-editor.js`: the comments listener is open comments only (300); Resolve is shown only to someone
+  who may resolve; Delete for an admin, or the writer while nobody else has replied; the session gains
+  `isAuthor`, `checkedOut`, `blocks`, `paragraph`, `reveal`, `bindText`, `richTextKeydown`, `comments`.
+- `rm/js/paper-blocks.js`: the pencil and its count. `rm/pages/paper-builder.html`: one stylesheet, two scripts.
+- `rm/js/paper-export-bundle.js` (and its copy in `functions/shared/`) carries the new comment fields;
+  `functions/restore-paper-comments.js` gives each comment its new id before writing, so a reply keeps its
+  comment; a reply to a suggestion is not restored.
+- `rm/pages/training-paper-writing.html`: suggestions and Review. `scripts/tests/run-all.sh`, `sw.js`
+  (CACHE_VERSION 1096), `CodeLog/Architecture/ARCHITECTURE.md`.
+
+### Reviewed before it was committed
+A fresh independent reviewer (the earlier one had run out of its allowance). It found that Accept could put a word
+in twice when the same edit was lined up differently in two diffs (now a clash, or counted as in; when the result
+would read a word twice in a row the merge is redone more cautiously); that Accept marked a suggestion accepted when
+the edit had not been saved (now only once saved); that replies left open could push open comments out of the
+300-comment listener (resolving a comment resolves its replies; deciding a suggestion closes its thread; the pane
+says when the limit is reached); that a comment could jump to another copy of its words (it now needs its context,
+or is listed as not found); a draft discarded without asking; a closed drawer still watching a paragraph; and
+accepting twice at once (narrowed by reading the suggestion from the server first). The drawer asks its questions
+in itself instead of in browser dialogs. Details in the plan.
+
+### Firebase cost
+One listener per open paper on open suggestions (200 at most); one write to propose, revise, withdraw, reject or
+reply; accepting is one read of the suggestion, the paper edit, and one write. The comments listener reads open comments only (300 at most)
+instead of every comment ever. Nothing while idle. The budget block is in the plan.
+
 ## [V4.122] — 2026-12-04 — Paper builder: put back a paragraph, a section or the whole paper as a version had it, as an ordinary edit; no browser can rewind a paper any more
 
 Plan: [CodeLog/ClaudesPlan/V4.122_paper_restore.md](../ClaudesPlan/V4.122_paper_restore.md). Phase 3 of the paper

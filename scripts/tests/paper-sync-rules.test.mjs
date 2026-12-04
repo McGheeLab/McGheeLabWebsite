@@ -1,5 +1,6 @@
 /* V4.119 — rules for the seed claim and for resolving a comment; V4.120 — the server job's record;
- * V4.121 — versions; V4.122 — the restore claim, and the saved state and the edit log closed to every browser.
+ * V4.121 — versions; V4.122 — the restore claim, and the saved state and the edit log closed to every browser;
+ * V4.123 — suggestions, and replies on comments.
  *
  *   papers/{id}/yjs_control/seed   the ONE client that may seed a brand-new
  *                                  paper; taken in a transaction by an author
@@ -225,6 +226,48 @@ await mustDeny ('a mentor keeps one',                             () => setDoc(s
 await mustAllow('a mentor reads one',                             () => getDoc(snapDoc(mentor, 's1')));
 await mustDeny ('its author changes it afterwards',               () => updateDoc(snapDoc(coau, 's1'), { stateBase64: 'BBB=' }));
 await mustDeny ('its author deletes it',                          () => deleteDoc(snapDoc(coau, 's1')));
+
+console.log('\n── V4.123: suggestions ──');
+const sug = (db, id) => doc(db, `papers/${PAPER}/suggestions/${id}`);
+const propose = (uid, extra) => Object.assign({ blockId: 'p-1', sectionId: 's-1', base: 'Gels reached 30 kPa.', text: 'Gels reached 32 kPa.',
+  note: 'The figure says 32.', by: uid, byName: 'Someone', at: serverTimestamp(), status: 'open' }, extra || {});
+await mustAllow('a mentor proposes one, signed',                  () => setDoc(sug(mentor, 'm1'), propose('mentor')));
+await mustAllow('an author proposes one, signed',                 () => setDoc(sug(coau, 'c1'), propose('coau')));
+await mustAllow('a mentor reads them',                            () => getDoc(sug(mentor, 'c1')));
+await mustDeny ('a lab member not on the paper reads one',        () => getDoc(sug(other, 'm1')));
+await mustDeny ('a lab member not on the paper proposes one',     () => setDoc(sug(other, 'o1'), propose('other')));
+await mustDeny ('one is proposed in someone else\'s name',        () => setDoc(sug(mentor, 'm2'), propose('lead')));
+await mustDeny ('one is proposed already accepted',               () => setDoc(sug(mentor, 'm3'), propose('mentor', { status: 'accepted' })));
+await mustDeny ('one is proposed with a time of its own',         () => setDoc(sug(mentor, 'm4'), propose('mentor', { at: Timestamp.fromMillis(Date.now() - 86400000) })));
+await mustDeny ('one carries a field the rules do not know',      () => setDoc(sug(mentor, 'm5'), propose('mentor', { decidedBy: 'mentor' })));
+await mustDeny ('one proposes more than 60,000 characters',        () => setDoc(sug(mentor, 'm6'), propose('mentor', { text: 'x'.repeat(60001) })));
+await mustDeny ('one has no paragraph',                           () => setDoc(sug(mentor, 'm7'), propose('mentor', { blockId: '' })));
+await mustAllow('its writer revises it',                          () => updateDoc(sug(mentor, 'm1'), { text: 'Gels reached 33 kPa.', note: 'Or 33.', revisedAt: serverTimestamp() }));
+await mustDeny ('its writer changes what it was written against', () => updateDoc(sug(mentor, 'm1'), { base: 'Something else.', revisedAt: serverTimestamp() }));
+await mustDeny ('its writer accepts it',                          () => updateDoc(sug(mentor, 'm1'), { status: 'accepted', decidedBy: 'mentor', decidedAt: serverTimestamp(), took: 1, of: 1 }));
+await mustDeny ('a co-author revises someone else\'s',             () => updateDoc(sug(coau, 'm1'), { text: 'Mine now.', revisedAt: serverTimestamp() }));
+await mustDeny ('a mentor decides one (mentors cannot edit the paper)', () => updateDoc(sug(mentor, 'c1'), { status: 'rejected', decidedBy: 'mentor', decidedAt: serverTimestamp(), took: 0, of: 1 }));
+await mustDeny ('an author decides one in someone else\'s name',   () => updateDoc(sug(lead, 'm1'), { status: 'accepted', decidedBy: 'coau', decidedAt: serverTimestamp(), took: 1, of: 1 }));
+await mustDeny ('an author decides one and changes its text too', () => updateDoc(sug(lead, 'm1'), { status: 'accepted', text: 'Rewritten', decidedBy: 'lead', decidedAt: serverTimestamp(), took: 1, of: 1 }));
+await mustDeny ('an author marks one "withdrawn" that is not theirs', () => updateDoc(sug(lead, 'm1'), { status: 'withdrawn', decidedBy: 'lead', decidedAt: serverTimestamp() }));
+await mustAllow('an author accepts one, signed',                  () => updateDoc(sug(lead, 'm1'), { status: 'accepted', decidedBy: 'lead', decidedByName: 'Lead', decidedAt: serverTimestamp(), took: 1, of: 1 }));
+await mustDeny ('a decided one is decided again',                 () => updateDoc(sug(lead, 'm1'), { status: 'rejected', decidedBy: 'lead', decidedAt: serverTimestamp(), took: 0, of: 1 }));
+await mustDeny ('its writer revises it once decided',             () => updateDoc(sug(mentor, 'm1'), { text: 'Too late.', revisedAt: serverTimestamp() }));
+await mustAllow('its writer withdraws an open one',               () => updateDoc(sug(coau, 'c1'), { status: 'withdrawn', revisedAt: serverTimestamp() }));
+await mustDeny ('an author deletes one',                          () => deleteDoc(sug(lead, 'c1')));
+await mustAllow('an admin deletes one (cleanup)',                 () => deleteDoc(sug(admin, 'c1')));
+await raw(async (d) => { await setDoc(doc(d, `papers/${PAPER}`), { checkedOutByUid: 'coau' }, { merge: true }); });
+await mustAllow('while the paper is checked out, a mentor still proposes one', () => setDoc(sug(mentor, 'm8'), propose('mentor')));
+await mustAllow('…and an author still rejects one',              () => updateDoc(sug(lead, 'm8'), { status: 'rejected', decidedBy: 'lead', decidedByName: 'Lead', decidedAt: serverTimestamp(), took: 0, of: 1 }));
+await raw(async (d) => { await setDoc(doc(d, `papers/${PAPER}`), { checkedOutByUid: null }, { merge: true }); });
+
+console.log('\n── V4.123: replies and anchors on comments (no rule change) ──');
+await raw(async (d) => { await setDoc(comment(d, 'top'), { blockId: 'p-1', body: 'Is this 30?', authorUid: 'lead', authorName: 'Lead', resolved: false, createdAt: Timestamp.now() }); });
+await mustAllow('a mentor replies to a comment, signed',          () => setDoc(comment(mentor, 'r1'), { blockId: 'p-1', parentId: 'top', body: 'Yes.', authorUid: 'mentor', authorName: 'M', resolved: false, createdAt: serverTimestamp(), modifiedAt: serverTimestamp() }));
+await mustAllow('an author comments with the quote and the words either side', () => setDoc(comment(coau, 'a1'), { blockId: 'p-1', body: 'Check.', authorUid: 'coau', authorName: 'C', resolved: false,
+  anchorStart: 5, anchorEnd: 12, anchorText: 'reached', anchorQuote: 'reached', anchorPrefix: 'Gels ', anchorSuffix: ' 30 kPa.', createdAt: serverTimestamp(), modifiedAt: serverTimestamp() }));
+await mustDeny ('a mentor resolves an author\'s comment',          () => updateDoc(comment(mentor, 'top'), { resolved: true, resolvedBy: 'mentor', resolvedAt: serverTimestamp(), modifiedAt: serverTimestamp() }));
+await mustAllow('a mentor resolves their own reply',              () => updateDoc(comment(mentor, 'r1'), { resolved: true, resolvedBy: 'mentor', resolvedAt: serverTimestamp(), modifiedAt: serverTimestamp() }));
 
 console.log(`\n${ok} ok, ${holes} holes, ${breaks} breaks`);
 await env.cleanup();

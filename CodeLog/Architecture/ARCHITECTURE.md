@@ -1,6 +1,8 @@
 # Architecture
 
-**Version:** V4.122 (Paper builder, restore: `rm/js/paper-restore.js` puts a paragraph, a section, a library or the whole paper back as a version or an earlier snapshot had it, as one ordinary Yjs transaction — text spliced word by word, blocks patched in place, lists matched by id, each node built as the exact inverse of the serializer — worked out on a copy first and read back; `PaperRestore.run` takes the claim `yjs_control/restore` (30 s, one author), asks the server for every edit (`conn.catchUp`), keeps a copy first (`conn.keepBefore`: a version of kind `before` from the job, or a whole snapshot), refuses a paragraph a co-author is in and a section marked complete; the Versions panel offers it to every author; an import over an existing paper and Reset & re-import keep the same copy first; `firestore.rules`: no browser, an admin's included, writes the saved state or changes or deletes an edit)
+**Version:** V4.123 (Paper builder, review: `papers/{id}/suggestions/{sid}` (a proposed rewrite of one paragraph, kept beside the paper until an author accepts it); `rm/js/paper-review-core.js` (`changes`, `merge` — three-way, a change that lands on words changed since is not applied and is shown — `slide`, `patchText`, `anchorFor`, `locate`); `rm/js/paper-review.js` the Review drawer on `PaperEditor.session()` (open suggestions and comments in paper order; accept word by word, refused with the reason for a non-author, a checked-out paper, a finished section, a co-author in the paragraph); comments anchored on quoted source text with 32 characters either side, with replies (`parentId`, `suggestionId`), a listener on open comments only (300) — see the paper builder section)
+
+**Prior:** V4.122 (Paper builder, restore: `rm/js/paper-restore.js` puts a paragraph, a section, a library or the whole paper back as a version or an earlier snapshot had it, as one ordinary Yjs transaction — text spliced word by word, blocks patched in place, lists matched by id, each node built as the exact inverse of the serializer — worked out on a copy first and read back; `PaperRestore.run` takes the claim `yjs_control/restore` (30 s, one author), asks the server for every edit (`conn.catchUp`), keeps a copy first (`conn.keepBefore`: a version of kind `before` from the job, or a whole snapshot), refuses a paragraph a co-author is in and a section marked complete; the Versions panel offers it to every author; an import over an existing paper and Reset & re-import keep the same copy first; `firestore.rules`: no browser, an admin's included, writes the saved state or changes or deletes an edit)
 
 **Prior:** V4.121 (Paper builder, versions: the server job writes a version after each fold that changed the content and when an author asks — `functions/paper-version-write.js`: `papers/{id}/versions/{n}` (an index of section and block hashes, what changed and whose edits did it), `versionBlobs/{hash}` (content, written once), `yjs_control/lastBy`; `rm/js/paper-version-core.js` (canonical form, index, word-level Myers diff that never cuts a citation or formula, `compare`) shared with the functions as byte-equal copies in `functions/shared/`; `rm/js/paper-versions.js` the Versions panel (list, compare, Save version, rename, earlier snapshots) on `PaperEditor.session()` — see the paper builder section)
 
@@ -324,6 +326,26 @@ on older code and the phone app receive it as they receive typing.
 - **No browser rewinds a paper.** The rules refuse every browser, an admin's included, a write of
   `yjs_snapshot/state` and a change or delete of an edit. The old Restore and the old Reset did both; a page still
   running them is refused at its first step.
+
+### Review: suggestions and comments (V4.123)
+
+Plan: [V4.123](../ClaudesPlan/V4.123_paper_review.md).
+
+- **A suggestion is kept beside the paper**, in `papers/{id}/suggestions/{sid}`: the paragraph's id, the text it was
+  written against (`base`), the proposed text, a note, who and when, a status. The paper's text is untouched until
+  an author accepts, so exports, word counts and versions need nothing.
+- **Accepting is an ordinary edit.** [paper-review-core.js](../../rm/js/paper-review-core.js) merges three ways:
+  the changes made since the suggestion stay; each ticked change of the suggestion goes in unless it collides with
+  one of them (overlap, an insertion inside a replaced stretch, two insertions at one point); `patchText` makes the
+  fewest edits in one transaction. `slide` moves a pure insertion or deletion as late as it says the same thing,
+  so diffs of the same text line up. The page waits for the edit to reach the server before marking the
+  suggestion accepted.
+- **Comments find their words again** by the quoted source text and 32 characters either side (`locate`); older
+  comments by their drawn text, then their positions. A reply is a comment with `parentId` or `suggestionId`.
+  The listener is open comments only (`resolved == false`, 300).
+- **The drawer** ([paper-review.js](../../rm/js/paper-review.js)) uses only `PaperEditor.session()`: `blocks()`,
+  `paragraph(id)`, `reveal`, `bindText` (the editor's own paragraph binding, used on a scratch Y.Doc for the copy
+  being written), `comments`, presence through `conn`. Its classes are `.prv-`.
 
 ### Yjs is one file in the repo (V4.120)
 

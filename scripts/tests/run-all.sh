@@ -130,6 +130,18 @@ printf '   %-44s %s\n' "paper-restore.test.mjs" "$(echo "$out" | grep -E 'passed
 echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
 record $rc "paper-restore"
 
+# V4.123 — what a suggestion changes and how it is taken into a paragraph that
+# has moved on (rm/js/paper-review-core.js): every change set rebuilds the
+# suggested text, an added sentence sits after the full stop it follows, a
+# change that collides with one made since is not applied and is shown with
+# the three readings, and a comment's quote is found again after words are
+# typed before it, after its own words are edited, and for comments from
+# before V4.123.
+out=$(node scripts/tests/paper-review-core.test.mjs 2>&1); rc=$?
+printf '   %-44s %s\n' "paper-review-core.test.mjs" "$(echo "$out" | grep -E 'passed,' | tail -1)"
+echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+record $rc "paper-review-core"
+
 # V3.717 — the focus pickers over that graph: Team Focus's grants-only semester
 # dropdown and My Week's grant → aim/output cascade. Caught the analysis rows
 # being built without their card's `links`, which dropped every analysis out of
@@ -253,6 +265,16 @@ if [ "${JV:-0}" -ge 21 ] 2>/dev/null; then
   echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
   record $rc "paper-yjs-job"
 
+  # V4.123 — restorePaperComments (functions/restore-paper-comments.js) run
+  # as the host calls it on the Firestore and Auth emulators: a reply keeps
+  # its comment when the ids change on import, the quote comes through, a
+  # reply to a suggestion is not restored, and the author gate holds.
+  out=$(cd scripts/tests && firebase emulators:exec --only firestore,auth \
+        --project demo-mcgheelab-paper "node paper-comment-restore.test.mjs" 2>&1); rc=$?
+  note "paper-comment-restore: $(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
+  echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+  record $rc "paper-comment-restore"
+
   # V3.743 — Lab Meetings remodel. The load-bearing cases: a GUEST can no
   # longer read or rewrite meetings (the old block was `request.auth != null`);
   # `presenters` and chore `completions` are maps keyed by uid so a member may
@@ -346,6 +368,18 @@ if [ -f "$BROWSER" ]; then
   printf '   %-22s %s\n' "v4119-editor-boot" "$(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
   echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
   record $rc "v4119-editor-boot"
+
+  # V4.123 — suggestions and the Review drawer on the REAL editor page, three
+  # people at once (lead author, co-author, mentor; port 8781): a mentor's
+  # suggestion stored without touching the paper, Accept refused while a
+  # co-author is in the paragraph, a part accept around their words, reject,
+  # withdraw, a finished section; comments that keep to their text, replies,
+  # resolve. About three minutes.
+  out=$(cd scripts/tests && BROWSER_MJS="$BROWSER" firebase emulators:exec --only firestore,auth \
+        --project demo-mcgheelab-paper "node v4123-review.run.mjs" 2>&1); rc=$?
+  printf '   %-22s %s\n' "v4123-review" "$(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
+  echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+  record $rc "v4123-review"
 else
   note "SKIP — browser-automation skill not found at $BROWSER"
 fi

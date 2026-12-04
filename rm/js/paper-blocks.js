@@ -119,6 +119,32 @@
       }
     });
     bar.appendChild(commentBtn);
+    /* V4.123 — suggest a rewrite (rm/js/paper-review.js): an editable copy
+     * beside the paper, decided by an author. The count is the paragraph's
+     * open suggestions; with any, the button opens them in Review. Shown
+     * to mentors too: it is how a mentor, who cannot edit, proposes text. */
+    var sugBtn = null;
+    function refreshSuggestCount() {
+      if (!sugBtn) return;
+      var n = window.PaperReview.countFor(blockId);
+      ICON.label(sugBtn, 'pencil-square', n ? ' ' + n : '');
+      sugBtn.title = n ? n + ' open suggestion' + (n === 1 ? '' : 's') + ' on this paragraph: review, or suggest another'
+                       : 'Suggest a rewrite of this paragraph';
+      sugBtn.classList.toggle('pe-suggest-btn-active', n > 0);
+      wrap.classList.toggle('pe-block-has-suggestion', n > 0);
+    }
+    if (window.PaperReview) {
+      sugBtn = document.createElement('button');
+      sugBtn.type = 'button';
+      sugBtn.className = 'pe-comment-btn pe-suggest-btn';
+      refreshSuggestCount();
+      sugBtn.addEventListener('click', function () {
+        if (window.PaperReview.countFor(blockId)) window.PaperReview.open({ blockId: blockId, type: 'suggestion' });
+        else window.PaperReview.suggest(blockId);
+      });
+      bar.appendChild(sugBtn);
+    }
+    window.addEventListener('paper-review-changed', refreshSuggestCount);
     var onCountsChanged = function () {
       refreshCommentCount();
       /* V3.216 — re-overlay anchored highlights so adds / resolves /
@@ -340,6 +366,7 @@
         try { yBlock.unobserve(blockObserver); } catch (e) {}
         window.removeEventListener('paper-presence-changed', onPresenceChanged);
         window.removeEventListener('paper-comment-counts-changed', onCountsChanged);
+        window.removeEventListener('paper-review-changed', refreshSuggestCount);
         if (_releaseTimer) { clearTimeout(_releaseTimer); _releaseTimer = null; }
         if (_idleTimer) { clearTimeout(_idleTimer); _idleTimer = null; }
       });

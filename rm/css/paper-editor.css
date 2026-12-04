@@ -977,6 +977,12 @@
   margin-bottom: 6px;
 }
 
+/* V4.123 — more open comments than the listener reads */
+.pe-comments-cap {
+  font-size: 12px; color: #92400e; background: #fffbeb; border-radius: 6px;
+  padding: 6px 8px; margin-bottom: 6px;
+}
+
 /* V3.204 — scope label + block header for view-mode comments. */
 .pe-comments-scope-label {
   font-size: 11px; color: #6b7280; font-style: italic;
@@ -1097,6 +1103,29 @@
 }
 .pe-comment-action:hover { color: #2563eb; }
 .pe-comment-action-danger:hover { color: #b91c1c; }
+/* V4.123 — replies under their comment, a reply box, a comment whose text
+ * is gone, and the "Show resolved" switch. */
+.pe-comment-replies {
+  margin: 8px 0 0 8px; padding-left: 8px;
+  border-left: 2px solid #e5e7eb;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.pe-comment-reply .pe-comment-body { font-size: 12.5px; }
+.pe-comment-reply .pe-comment-action { margin-top: 2px; }
+.pe-comment-replybox { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.pe-comment-replybox textarea {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: 13px;
+  border: 1px solid #d1d5db; border-radius: 4px; padding: 6px; resize: vertical;
+}
+.pe-comment-replyrow { display: flex; gap: 6px; justify-content: flex-end; }
+.pe-comment-gone {
+  font-size: 11px; color: #92400e; margin: -2px 0 6px;
+}
+.pe-comments-filterbar .pe-comments-resolved-toggle {
+  margin-left: auto; font-size: 12px; color: #4b5563; font-weight: 400;
+  text-transform: none; letter-spacing: normal; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+}
 /* V3.211 — composer is now wrapped in a labeled .pe-comments-new
  * section that includes the anchor preview directly above the textarea,
  * so the highlighted snippet visually belongs to the "new comment"
