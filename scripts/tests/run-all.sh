@@ -426,7 +426,9 @@ if [ -f "$BROWSER" ]; then
   # from this tree (port 8786), its hub answered in the page, the paper core
   # on the emulator. Write from the Portfolio, the section page, typing through
   # twenty redraws of the notebook, Cmd+K cites, beside a note, a section card,
-  # the session closing after the last page, a mentor reading. About a minute.
+  # the session closing after the last page, a mentor reading. V4.134: a
+  # paragraph broken out onto a note as a card (typed in, redrawn, Cmd+K,
+  # wired, Links, deleted and put back, its own outline). About two minutes.
   out=$(cd scripts/tests && BROWSER_MJS="$BROWSER" firebase emulators:exec --only firestore,auth \
         --project demo-mcgheelab-paper "node v4133-manuscript.run.mjs" 2>&1); rc=$?
   printf '   %-22s %s\n' "v4133-manuscript" "$(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"

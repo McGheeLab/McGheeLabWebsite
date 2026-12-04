@@ -30,6 +30,7 @@ export default async function run(page) {
 
   try {
     /* A. the Portfolio */
+    await page.setViewportSize({ width: 1440, height: 960 });
     await page.goto(app('lead@ms.lab', '#/portfolio'));
     out.boot = await boot(page);
     if (!out.boot) throw new Error('the notebook did not start, or did not sign in');
@@ -149,12 +150,105 @@ export default async function run(page) {
     out.g.opened = await page.evaluate(() => location.hash);
     save();
 
-    /* H. leaving */
+    /* K. (V4.134) Break out: the page beside the note, a paragraph put on the note as a card */
+    await main(page, () => App.go('#/doc/d1'));
+    await until(page, () => App.route.name === 'doc', null, 10000);
+    await main(page, () => App.go('#/manuscript/p1/sec-res'));
+    await until(page, (sel) => document.querySelectorAll(sel).length >= 2, para(''), 20000);
+    await page.locator('.ms-head button', { hasText: /^Beside a note$/ }).click();
+    await until(page, (sel) => document.querySelectorAll(sel).length >= 2 && App.route.name === 'doc', para('.ms-beside'), 20000);
+    await page.locator('.ms-beside .pe-block[data-block-id="blk-r1"] .lab-para-out').click();
+    const CARD = '.box .lab-para[data-block="blk-r1"]';
+    await until(page, (sel) => !!document.querySelector(sel + ' .lab-para-live [contenteditable="true"]'), CARD, 15000);
+    out.k = await main(page, (sel) => {
+      const el = document.querySelector(sel), box = el && el.closest('.box'), b = box && M.block(box.dataset.id);
+      if (b) { b.x = 0; b.y = 300; DB.put('blocks', b); App.refresh(); }   // where the test can reach it
+      const chip = document.querySelector('.ms-beside .pe-block[data-block-id="blk-r1"] .lab-para-on');
+      return { card: !!el, id: b && b.id, label: b && b.label, live: el ? el.querySelectorAll('[contenteditable="true"]').length : 0, copy: b && b.body && b.body.text, chip: chip ? chip.textContent : '' };
+    }, CARD);
+    await page.waitForTimeout(400);
+    await shot(page, 'k-card');
+    save();
+
+    /* L. writing in the card: the paper, and the page beside it, have it; the note redrawing keeps the caret */
+    const cardPara = page.locator(CARD + ' .pe-paragraph-body-wrap .pe-block-content').first();
+    await cardPara.click();
+    await page.keyboard.press(TO_END);
+    await page.keyboard.type(' Typed in the card.', { delay: 15 });
+    await page.waitForTimeout(2500);
+    out.lChip0 = await main(page, (sel) => { const c = document.querySelector(sel + ' .pe-paragraph-body-wrap .pe-block-content [data-src]'); return c ? c.getAttribute('contenteditable') : 'none'; }, CARD);
+    out.lPaper = await holds('p1');
+    out.l = await main(page, () => {
+      const page_ = document.querySelector('.ms-beside .pe-block[data-block-id="blk-r1"]');
+      const el = document.activeElement; window.__cardEl = el;
+      for (let i = 0; i < 20; i++) App.refresh();
+      return { page: page_ ? page_.innerText : '', inCard: !!(el && el.closest && el.closest('.lab-para')), same: el.isConnected, focused: document.activeElement === el };
+    });
+    await page.keyboard.type(' Still here.', { delay: 15 });
+    await page.waitForTimeout(2500);
+    out.lPaper2 = await holds('p1');
+    /* L2. Cmd+K in the card cites; the note's Search does not open */
+    await page.keyboard.press(MOD + '+k');
+    const cardPicker = await until(page, () => Array.from(document.querySelectorAll('.ovl .modal h3')).some((e) => /Cite a paper from the lab library/.test(e.textContent)), null, 5000);
+    out.l2 = { picker: !!cardPicker, search: await page.evaluate(() => !!document.querySelector('.ovl.search')) };
+    await page.keyboard.press('Escape');
+    await until(page, () => !document.querySelector('.ovl'), null, 3000);
+    out.l2.closed = await page.evaluate(() => !document.querySelector('.ovl'));
+    save();
+
+    /* M. leaving the card: its plain copy is written back */
+    await main(page, () => { if (document.activeElement) document.activeElement.blur(); });
+    await page.waitForTimeout(800);
+    out.m = await main(page, (id) => { const b = M.block(id); return { copy: (b && b.body && b.body.text) || '', src: (b && b.para && b.para.src) || '' }; }, out.k && out.k.id);
+    save();
+
+    /* N. wired like any component; Links on the page lists it */
+    await main(page, (id) => {
+      const o = M.addBlock('d1', null, { label: 'Stiffness data', body: { text: 'AFM: 30 kPa at 10 min', marks: [] } });
+      o.x = 520; o.y = 300; DB.put('blocks', o);
+      M.wire(o.id, id, 'supports');
+    }, out.k && out.k.id);
+    await page.waitForTimeout(400);
+    await page.locator('.ms-beside .ms-head button.ms-lbtn').click();
+    await until(page, () => !!document.querySelector('.ms-beside .ms-links .ms-link'), null, 5000);
+    out.n = await page.evaluate(() => (document.querySelector('.ms-beside .ms-links') || {}).innerText || '');
+    await shot(page, 'n-links');
+    save();
+
+    /* O. the paragraph removed from the paper (as a co-author would): the card greys; Put it back */
+    await main(page, () => {
+      const S = window.SIS_MS.papers.p1.S, res = S.st.sectionsArr.toArray().filter((x) => x.get('id') === 'sec-res')[0], kids = res.get('children');
+      const i = kids.toArray().findIndex((b) => b.get('id') === 'blk-r1');
+      S.st.conn.yDoc.transact(() => kids.delete(i, 1));
+    });
+    await until(page, () => !!document.querySelector('.box .lab-para.gone'), null, 8000);
+    out.o = await page.evaluate(() => { const el = document.querySelector('.box .lab-para.gone'); return { gone: !!el, text: el ? el.innerText : '' }; });
+    await page.waitForTimeout(2500);
+    out.oPaper = await holds('p1');
+    await page.locator('.box .lab-para.gone button', { hasText: /^Put it back$/ }).click();
+    await until(page, () => { const el = document.querySelector('.box .lab-para'); return !!el && !el.classList.contains('gone') && el.dataset.block !== 'blk-r1' && !!el.querySelector('[contenteditable="true"]'); }, null, 15000);
+    await page.waitForTimeout(2500);
+    out.oBack = await page.evaluate(() => { const el = document.querySelector('.box .lab-para'); return { block: el && el.dataset.block, live: el ? el.querySelectorAll('[contenteditable="true"]').length : 0 }; });
+    out.oPaper2 = await holds('p1');
+    save();
+
+    /* P. the card's own view: Outline */
+    await page.locator('.box .lab-para .pe-mode-toggle button', { hasText: /^Outline$/ }).click();
+    out.p = await main(page, (id) => ((M.block(id) || {}).para || {}).mode || '', out.k && out.k.id);
+    await main(page, () => window.SIS_MS.unbeside());
+    save();
+
+    /* H. leaving: nothing on screen shows the paper (the card's note is not open either) */
     out.hBefore = await holds('p1');
-    await main(page, () => { window.SIS_MS.closeAfter = 1500; App.go('#/doc/d1'); });
-    await page.waitForTimeout(4500);
+    await main(page, () => { window.SIS_MS.closeAfter = 1500; App.go('#/portfolio'); });
+    await page.waitForTimeout(5500);
     out.h = await main(page, () => ({ sessions: window.SIS_MS.sessions() }));
     out.hPaper = await holds('p1');
+    /* …and a note full of cards opens on their copies, connecting nothing */
+    await main(page, () => App.go('#/doc/d1'));
+    await until(page, () => !!document.querySelector('.box .lab-para'), null, 10000);
+    await page.waitForTimeout(1000);
+    out.h2 = await main(page, () => { const el = document.querySelector('.box .lab-para'); return { copy: el ? el.innerText : '', live: el ? el.querySelectorAll('[contenteditable="true"]').length : -1, sessions: window.SIS_MS.sessions() }; });
     save();
 
     /* I. a mentor */

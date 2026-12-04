@@ -60,6 +60,7 @@
 
     /* Mode toggle (skeleton/body view per block; ephemeral, not stored in Yjs). */
     var blockMode = (yBlock.get('body') && yBlock.get('body').toString()) ? 'body' : 'skeleton';
+    if (ctx.initialMode === 'skeleton' || ctx.initialMode === 'body') blockMode = ctx.initialMode;   // V4.134 — a card's own view
     var modeWrap = document.createElement('div');
     modeWrap.className = 'pe-mode-toggle';
     var skBtn = document.createElement('button');
@@ -334,9 +335,9 @@
       skEl.style.display = (effective === 'skeleton') ? '' : 'none';
       bdWrap.style.display = (effective === 'body')   ? '' : 'none';
     }
-    var modeChosen = false;   // V4.129 — the writer picked the view; a co-author's prose does not change it
-    skBtn.addEventListener('click', function () { if (ctx.editable) { modeChosen = true; applyMode('skeleton'); } });
-    bdBtn.addEventListener('click', function () { if (ctx.editable) { modeChosen = true; applyMode('body'); } });
+    var modeChosen = !!ctx.initialMode;   // V4.129 — the writer picked the view; a co-author's prose does not change it
+    skBtn.addEventListener('click', function () { if (ctx.editable) { modeChosen = true; applyMode('skeleton'); if (ctx.onModeChange) ctx.onModeChange('skeleton'); } });
+    bdBtn.addEventListener('click', function () { if (ctx.editable) { modeChosen = true; applyMode('body'); if (ctx.onModeChange) ctx.onModeChange('body'); } });
     applyMode(blockMode);
 
     /* Observe block-level changes (status flips from remote, kind changes). */
@@ -486,11 +487,22 @@
     }
   }
 
+  /* V4.134 — unlocking puts back what locking changed, and nothing else. It used to set every [contenteditable] in the
+   * block to 'true', the atomic chips (a citation, a value, a reference: contenteditable="false") included, and it
+   * runs on your own lock too, the moment you focus a paragraph. Words typed against a chip at the end of a paragraph
+   * then went inside the chip, and the serializer, which reads a chip as its source token, dropped them. */
   function _setBlockEditablesLocked(blockWrap, ctx, locked) {
     if (!ctx.editable) return; // global read-only — already non-editable everywhere
-    var nodes = blockWrap.querySelectorAll('[contenteditable]');
+    var nodes = blockWrap.querySelectorAll(locked ? '[contenteditable]' : '[data-pe-lock-was]');
     for (var i = 0; i < nodes.length; i++) {
-      nodes[i].contentEditable = locked ? 'false' : 'true';
+      var n = nodes[i];
+      if (locked) {
+        if (!n.hasAttribute('data-pe-lock-was')) n.setAttribute('data-pe-lock-was', n.getAttribute('contenteditable') === 'false' ? 'false' : 'true');
+        n.contentEditable = 'false';
+      } else {
+        n.contentEditable = n.getAttribute('data-pe-lock-was');
+        n.removeAttribute('data-pe-lock-was');
+      }
     }
   }
 

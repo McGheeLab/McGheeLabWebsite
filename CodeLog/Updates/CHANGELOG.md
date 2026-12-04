@@ -4,6 +4,38 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.134] — 2026-12-04 — A paragraph of a paper on a note's canvas (phase 6, part 2)
+
+Plan: [CodeLog/ClaudesPlan/V4.134_manuscript_paragraph_card.md](../ClaudesPlan/V4.134_manuscript_paragraph_card.md).
+The second half of phase 6: any paragraph of a manuscript can be broken out onto a note as a card that is the
+paragraph, written in either place and wired like any component.
+
+### Added
+- **`paper-core-mount.js`**: `mountBlock(blockId, opts)` → `{ el, where(), gone(), unmount() }` draws one block away
+  from its section and keeps it (found again by its id when moved, reported when it leaves the paper; only a change to
+  a list or a section's own keys is looked at); `findBlock(blockId)`; `host.decorateBlock(el, blockMap, ctx)`
+  (`ctx.solo` for a block drawn on its own); `sectionCtx(m, opts)` split out of `buildBody`.
+- **`manuscript.js`**: `block(el, paperId, blockId, opts)` (a card's paragraph, holding the paper's session while
+  mounted), `where()`, `putBack()`, `redecorate()`, `hooks` (`decorate`, `links`); the page's **Links** pane (each
+  paragraph of the section on a note, its note, what is wired to it and how).
+- **`lab-mode.js` §20**: the card kind `rmpara` (heavy, so a note's redraw keeps its node; its caret is kept across the
+  redraw too); **Break out** and "On <note>" on each paragraph of the page; the card's plain copy, source and place
+  written back when you leave it, only if changed; **Put it back** and **Remove the card** for a paragraph that left the
+  paper; the card's own Outline / Prose; a keys group "In a manuscript" (Ctrl+K, B, I, E).
+- **`paper-blocks.js`**: a paragraph's first view from `ctx.initialMode`; `ctx.onModeChange`.
+
+### Fixed
+- **`paper-blocks.js`** `_setBlockEditablesLocked`: unlocking set every `[contenteditable]` in the block to `true`,
+  the atomic chips (citations, values, references) included, and it runs on your own lock the moment you focus a
+  paragraph. Words typed against a chip at the end of a paragraph went inside it and were not saved (the serializer
+  reads a chip as its source token). Locking now marks what it changes (`data-pe-lock-was`) and unlocking restores
+  only that. Affects the paper builder too.
+
+### Tests
+- `scripts/tests/v4133-manuscript.run.mjs` and `.browser.mjs`: steps K to P and H2 (break out, write in the card with
+  the page beside, twenty redraws, Cmd+K in the card, leaving it, wires and Links, the paragraph deleted and put back,
+  the card's own view, a note of cards opening on copies): 58 checks, all passing.
+
 ## [V4.133] — 2026-12-04 — A paper being written, open in the lab notebook (phase 6, part 1)
 
 Plan: [CodeLog/ClaudesPlan/V4.133_scientia_manuscript.md](../ClaudesPlan/V4.133_scientia_manuscript.md). Phase 6 of

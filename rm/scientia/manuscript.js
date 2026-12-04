@@ -17,6 +17,8 @@
        beside(paperId, sectionId), unbeside()                the page in half the window, the note live beside it
        open(paperId) → Promise<S>                            the paper's session (the cores, the connection)
        sessions()                                            the open papers, for the tests
+       block(el, paperId, blockId, opts) → { unmount(), where() }   V4.134: one paragraph, for a card in a note
+       where(paperId, blockId), putBack(paperId, sectionId, src, at), redecorate(paperId)   V4.134
      }
 
    What the host gives the core here, in place of the RM page's: the frame's own Firebase (cloud-sync.js signs in),
@@ -28,7 +30,7 @@
 (function () {
   'use strict';
   if (window.SIS_MS) return;
-  var V = 'V4.133';
+  var V = 'V4.134';
   var CORE_JS = ['/rm/js/icons.js', '/rm/js/paper-layout-rules.js', '/rm/js/paper-schemas.js', '/rm/js/paper-review-core.js',
     '/rm/js/paper-core-tokens.js', '/rm/js/paper-tree-build.js', '/rm/js/paper-core-session.js', '/rm/js/paper-core-render.js',
     '/rm/js/paper-core-bind.js', '/rm/js/paper-core-mount.js', '/rm/js/paper-core-comments.js', '/rm/js/paper-core-pickers.js',
@@ -37,7 +39,8 @@
   var KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.16/+esm';
   var CLOSE_AFTER = 60 * 1000;
   var BUILDER = function (paperId, sectionId) { return '/rm/pages/paper-builder.html?paper=' + encodeURIComponent(paperId) + (sectionId ? '&focus=' + encodeURIComponent(sectionId) : ''); };
-  var MS = { version: V, papers: {}, surfaces: [], loaded: false, BUILDER: BUILDER };
+  var MS = { version: V, papers: {}, surfaces: [], loaded: false, BUILDER: BUILDER,
+    hooks: {} };   // V4.134 — set by lab-mode §20: decorate(S, el, blockMap, ctx), links(paperId, blockIds)
   window.SIS_MS = MS;
 
   function lab() { return window.SIS_LAB || {}; }
@@ -219,6 +222,7 @@
       comments: S.C, pickers: S.P,
       onFocusBlock: function (blockId) { S.C.refocus(blockId); },
       onSectionChanged: function () { MS.surfaces.forEach(function (x) { if (x.S === S && x.head) x.head(); }); },
+      decorateBlock: function (el, blockMap, ctx) { if (MS.hooks.decorate) MS.hooks.decorate(S, el, blockMap, ctx || {}); },   // V4.134
       insertFromPanel: function (kind) {
         if (kind === 'paragraph' || kind === 'subheading' || kind === 'list') return false;
         say('Equations, figures and tables are placed in the paper builder for now.', 5000); return true;
@@ -323,8 +327,9 @@
         on: { click: function () { st.viewFilter = o[0]; Array.prototype.forEach.call(viewSeg.children, function (b) { b.classList.toggle('on', b === this); }, this); remount(); } } }, o[1]);
     }));
     var commentsBtn = h('button.btn.xs.ms-cbtn', { type: 'button', on: { click: function () { toggleComments(); } } }, 'Comments');
+    var linksBtn = MS.hooks.links ? h('button.btn.xs.ms-lbtn', { type: 'button', title: 'The section’s paragraphs on notes, and what is wired to them', on: { click: function () { toggleLinks(); } } }, 'Links') : null;
     var head = h('div.ms-head', h('div.ms-hl', crumbs, title, h('div.ms-meta', stat, save, who)),
-      h('div.ms-acts', commentsBtn,
+      h('div.ms-acts', commentsBtn, linksBtn,
         opts.beside ? h('button.btn.xs', { type: 'button', title: 'The page over the whole window', on: { click: function () { var sid = X.sectionId; MS.unbeside(); App.go('#/manuscript/' + encodeURIComponent(X.paperId) + '/' + encodeURIComponent(sid)); } } }, 'Full page')
           : h('button.btn.xs', { type: 'button', title: 'Half the window, beside the note you had open', on: { click: function () { MS.beside(X.paperId, X.sectionId, { back: true }); } } }, 'Beside a note'),
         opts.beside ? h('button.btn.xs', { type: 'button', title: 'Close the manuscript', on: { click: function () { MS.unbeside(); } } }, 'Close') : null,
@@ -372,8 +377,31 @@
       X.head();
     }
     var pane = null;
+    function closePane() { if (!pane) return; try { pane.un(); } catch (e) {} pane = null; side.replaceChildren(); el.classList.remove('ms-side-on'); }
+    /* V4.134 — Links: each paragraph of the section that is on a note as a card, and what is wired to that card */
+    function toggleLinks() {
+      var was = pane && pane.kind; closePane(); if (was === 'links') return;
+      var list = h('div.ms-links-l'), box = h('div.ms-links', h('div.ms-links-h', h('b', 'Links'), h('button.pe-icon-btn', { type: 'button', 'aria-label': 'Close', on: { click: function () { closePane(); } } }, '×')), list);
+      var fill = function () {
+        var c = cur(), kids = c && c.map.get('children'), ids = [], n = 0, nums = {};
+        if (kids) kids.forEach(function (b) { if (b && b.get && b.get('kind') === 'paragraph') { n++; nums[b.get('id')] = n; ids.push(b.get('id')); } });
+        var got = (MS.hooks.links && MS.hooks.links(X.paperId, ids)) || [];
+        list.replaceChildren.apply(list, got.length ? got.map(function (g) {
+          return h('div.ms-link', h('div.ms-link-p', 'Paragraph ' + (nums[g.blockId] || '?')), g.cards.map(function (cd) {
+            return h('div.ms-link-c', h('a', { href: '#/doc/' + encodeURIComponent(cd.docId), title: 'Open the note' }, 'On ' + (cd.docTitle || 'a note')),
+              cd.wires.length ? h('ul', cd.wires.map(function (w) { return h('li', h('span.ms-rel', w.rel), ' ', w.out ? '→ ' : '← ', h('a', { href: '#/doc/' + encodeURIComponent(w.docId) }, w.label || w.kind || 'component')); }))
+                : h('div.ms-none', 'Nothing wired to it yet'));
+          }));
+        }) : [h('div.ms-none', 'No paragraph of this section is on a note. Break out, on a paragraph, puts it on the note you had open, where it can be wired like any component.')]);
+      };
+      fill();
+      side.replaceChildren(box); el.classList.add('ms-side-on');
+      pane = { kind: 'links', un: function () {}, fill: fill };
+    }
+    X.links = function () { if (pane && pane.kind === 'links') pane.fill(); };
     function toggleComments() {
-      if (pane) { pane.un(); pane = null; side.replaceChildren(); el.classList.remove('ms-side-on'); return; }
+      if (pane && pane.kind !== 'comments') closePane();
+      if (pane) { closePane(); return; }
       var r = { pane: h('div.pe-comments-pane.ms-comments'), list: h('div.pe-comments-list'), input: h('textarea', { rows: 3, placeholder: 'Write a comment…' }),
         close: h('button.pe-icon-btn', { type: 'button', 'aria-label': 'Close' }, '×'), submit: h('button.btn.sm.pri', { type: 'button' }, 'Post'),
         context: h('div.pe-comments-context'), filter: h('select', h('option', { value: 'block' }, 'This paragraph only'), h('option', { value: 'view' }, 'Paragraphs in view')),
@@ -384,10 +412,10 @@
       MS.surfaces.forEach(function (o) { if (o !== X && o.S === S && o.closePane) o.closePane(); });   // one pane per paper
       var un = S.C.mountPane(r);
       r.close.addEventListener('click', function () { toggleComments(); });
-      pane = { un: un };
+      pane = { kind: 'comments', un: un };
       try { S.C.openInView(); } catch (e) {}
     }
-    X.closePane = function () { if (pane) toggleComments(); };
+    X.closePane = function () { if (pane && pane.kind === 'comments') closePane(); };
     X.offs.push(function () { if (pane) { try { pane.un(); } catch (e) {} pane = null; } });
     var onSecs = function () { X.head(); if (!cur()) remount(); };
     st.sectionsArr.observe(onSecs); X.offs.push(function () { st.sectionsArr.unobserve(onSecs); });
@@ -396,6 +424,58 @@
     var offCounts = S.session.on ? S.session.on('paper-comment-counts-changed', X.counts) : null; if (typeof offCounts === 'function') X.offs.push(offCounts);
     remount(); X.saved(); X.who(); X.counts();
   }
+
+  /* ── V4.134: one paragraph, for a card in a note ── */
+  function block(el, paperId, blockId, opts) {
+    opts = opts || {};
+    var X = { el: el, paperId: paperId, blockId: blockId, card: true, S: null, gone: false, offs: [] };
+    MS.surfaces.push(X);
+    var opening = open(paperId); hold(paperId);
+    opening.then(function (S) {
+      if (X.gone) return; X.S = S;
+      X.one = S.Mo.mountBlock(blockId, { mode: opts.mode, onModeChange: opts.onModeChange,
+        onGone: function () { if (opts.onGone) opts.onGone(); }, onPlace: function (f) { if (opts.onPlace) opts.onPlace(placeOf(S, f)); } });
+      el.replaceChildren(X.one.el);
+      if (X.one.gone() && opts.onGone) opts.onGone();
+      if (opts.onReady) opts.onReady(S);
+    }, function (err) { X.failed = true; if (!X.gone && opts.onFail) opts.onFail(err); });
+    return { surface: X, unmount: function () { X.gone = true; unmountX(X); },
+      where: function () { return X.S && X.one ? placeOf(X.S, X.one.where()) : null; } };
+  }
+  function placeOf(S, f) {
+    if (!f) return null;
+    return { sectionId: f.secMap.get('id'), sectionLabel: ytext(f.secMap.get('label')) || 'Untitled section', paragraph: f.paragraph, index: f.index,
+      src: ytext(f.blockMap.get('body')), plain: plainOf(S, ytext(f.blockMap.get('body'))) };
+  }
+  /** Where a paragraph is now and what it says (null when the paper is not open here, or it is gone). */
+  MS.where = function (paperId, blockId) { var E = MS.papers[paperId]; return E && E.S ? placeOf(E.S, E.S.Mo.findBlock(blockId)) : null; };
+  /** A paragraph that left the paper, put back: a new paragraph with its last text, in its section (else the paper's
+   *  last), at its old place. → its id. */
+  MS.putBack = function (paperId, sectionId, src, at) {
+    var p = open(paperId); hold(paperId);
+    return p.then(function (S) {
+      letGo(paperId);
+      if (!S.st.editable) throw new Error(S.why || 'You cannot write in this paper.');
+      var secs = sectionsOf(S), sec = secs.filter(function (x) { return x.id === sectionId; })[0] || secs[secs.length - 1];
+      if (!sec) throw new Error('The paper has no sections.');
+      var n = sec.map.get('children') ? sec.map.get('children').length : 0;
+      var id = S.session.insertBlockAt(sec.id, at == null ? n : Math.min(at, n), 'paragraph', { body: String(src || '') });
+      if (!id) throw new Error('The paragraph could not be put back.');
+      return id;
+    }, function (e) { letGo(paperId); throw e; });
+  };
+  /** Draw again what the host adds to each paragraph of a paper's pages (a card was placed or removed). */
+  MS.redecorate = function (paperId) {
+    MS.surfaces.forEach(function (x) {
+      if (x.card || x.paperId !== paperId || !x.S || !MS.hooks.decorate) return;
+      Array.prototype.forEach.call(x.el.querySelectorAll('.ms-main .pe-block[data-block-id]'), function (bel) {
+        var bm = x.S.session._findBlockMapById(bel.getAttribute('data-block-id'));
+        if (bm) try { MS.hooks.decorate(x.S, bel, bm, {}); } catch (e) { warn('decorate', e); }
+      });
+      if (x.links) x.links();
+    });
+  };
+  MS.block = block; MS.placeOf = placeOf;
 
   /* ── beside a note: the window in two, the note live in the other half (Freewrite's arrangement, the lab's classes) ── */
   var BES = null;

@@ -9,6 +9,9 @@
  *   all.update({ rebuild: true })           draw everything again (a filter or the citation style changed)
  *   all.unmount()                           release everything (listeners, observers, bindings, timers)
  *   var one = M.mountSection(secMap)        one section: { el, unmount() }
+ *   var b = M.mountBlock(blockId, opts)     V4.134: one block on its own, found again by its id when it is moved,
+ *                                           reported when it leaves the paper: { el, where(), gone(), unmount() }
+ *   M.findBlock(blockId)                    V4.134: { secMap, blockMap, index, paragraph } or null
  *
  * Kept up to date by the paper itself: a section's list of blocks (only blocks added or removed are drawn, a block
  * keeps its element), a section's status (its head is drawn again; its blocks too only when it is completed or
@@ -30,6 +33,8 @@
  *                                             count, thread and highlights
  *   pickers                                   the paper's pickers core (paper-core-pickers.js, V4.131): the right-click
  *                                             menu on a paragraph or caption
+ *   decorateBlock(el, blockMap, ctx)          V4.134: a block was drawn; the host may add to it (ctx.solo: drawn by
+ *                                             mountBlock, away from its section)
  *
  * Blocks are drawn by rm/js/paper-blocks.js with a context of their own: the section's, plus `session`, `bind` and
  * `render`, their own `registerSubscription` (released when the block goes) and `requestRender` (that block only).
@@ -342,11 +347,13 @@
 
     /* The section's blocks: the context each is drawn with, then the blocks themselves (updateBlocks), then what keeps
      * them up to date. Moved from the editor's renderSection; the loop that drew every block is updateBlocks now. */
-    function buildBody(m) {
+    /* The context a section gives its blocks. V4.134: also one block on its own (mountBlock), with opts:
+     *   mode            the paragraph's first view, 'skeleton' (its outline) or 'body' (its prose)
+     *   onModeChange(m) the writer switched it */
+    function sectionCtx(m, opts) {
       var secMap = m.secMap;
       var secId = secMap.get('id');
       var sectionLocked = m.locked;
-      /* Render each block. */
       var ctx = {
         Y: state.Y,
         paperId: state.paperId,
@@ -390,7 +397,18 @@
          * can avoid stomping on a lock acquired on a different block. */
         getSelfFocusBlockId: session.selfFocusBlockId,
       };
-      m.ctx = ctx;
+      if (opts) {
+        ctx.solo = true;   // V4.134 — drawn away from its section (host.decorateBlock can tell)
+        if (opts.mode === 'skeleton' || opts.mode === 'body') ctx.initialMode = opts.mode;
+        if (opts.onModeChange) ctx.onModeChange = opts.onModeChange;
+      }
+      return ctx;
+    }
+    function buildBody(m) {
+      var secMap = m.secMap;
+      var sectionLocked = m.locked;
+      /* Render each block. */
+      m.ctx = sectionCtx(m);
       m.childrenArr = secMap.get('children');
       updateBlocks(m);
 
@@ -558,6 +576,8 @@
       try {
         entry.el = window.PaperBlocks.renderYBlock(entry.blockMap, blockCtx(m, entry));
         if (m.locked) _decorateFinalBlock(entry.el, entry.blockMap);
+        /* V4.134 — the host adds to a block it draws (the lab notebook: the notes it is on, Break out) */
+        if (host.decorateBlock) { try { host.decorateBlock(entry.el, entry.blockMap, m.ctx); } catch (e) { console.error(e); } }
       } finally { entry.drawing = false; }
       return entry.el;
     }
@@ -712,6 +732,89 @@
       return { el: m.el, unmount: function () { teardown(m); }, _m: m };
     }
 
+    /* V4.134 — where a block is now: its section, its map, its place among the section's blocks and paragraphs. */
+    function findBlock(blockId) {
+      var secs = state.sectionsArr ? state.sectionsArr.toArray() : [];
+      for (var i = 0; i < secs.length; i++) {
+        var kids = secs[i] && secs[i].get && secs[i].get('children');
+        if (!kids) continue;
+        var arr = kids.toArray(), para = 0;
+        for (var j = 0; j < arr.length; j++) {
+          var b = arr[j];
+          if (b && b.get && b.get('kind') === 'paragraph') para++;
+          if (b && b.get && b.get('id') === blockId) return { secMap: secs[i], blockMap: b, index: j, paragraph: b.get('kind') === 'paragraph' ? para : 0 };
+        }
+      }
+      return null;
+    }
+
+    /* V4.134 — one block on its own, away from its section (the lab notebook's paragraph card): drawn with its
+     * section's context, kept as the paper changes. Yjs has no move: a block moved, here or in another section, is a
+     * new map with the same id, so it is found again by its id and drawn again; one that left the paper is reported.
+     *   var one = M.mountBlock(blockId, { mode, onModeChange, onGone(), onPlace(where) })
+     *   one.el, one.where() → findBlock's answer or null, one.gone(), one.unmount() */
+    function mountBlock(blockId, opts) {
+      opts = opts || {};
+      var wrap = document.createElement('div');
+      wrap.className = 'pe-block-solo';
+      var cur = null, gone = false, arr = state.sectionsArr, dead = false;
+      function release() {
+        if (!cur) return;
+        releaseBlock(cur.entry);
+        cur = null;
+      }
+      function place() {
+        var keep = holdFocus(wrap);
+        release();
+        var f = findBlock(blockId);
+        if (!f) {
+          wrap.innerHTML = '';
+          if (!gone) { gone = true; if (opts.onGone) opts.onGone(); }
+          return;
+        }
+        gone = false;
+        var m = { secMap: f.secMap, el: wrap, locked: !!f.secMap.get('completed_at'), entries: new Map(), subs: [] };
+        m.ctx = sectionCtx(m, opts);
+        var entry = { blockMap: f.blockMap, subs: [], el: null };
+        m.entries.set(f.blockMap, entry);
+        drawBlock(m, entry);
+        wrap.innerHTML = '';
+        wrap.appendChild(entry.el);
+        cur = { m: m, entry: entry, secMap: f.secMap, blockMap: f.blockMap };
+        keep();
+        if (opts.onPlace) opts.onPlace(f);
+      }
+      function still() {
+        if (!cur || !state.sectionsArr || state.sectionsArr.toArray().indexOf(cur.secMap) < 0) return false;
+        var kids = cur.secMap.get('children');
+        return !!kids && kids.toArray().indexOf(cur.blockMap) >= 0 && !!cur.secMap.get('completed_at') === cur.m.locked;
+      }
+      /* Only a change to a list (the sections, a section's blocks) or to a section's own keys can move, remove or lock
+       * a block; typing anywhere in the paper is a change to a text, and is passed over at once. */
+      var onDeep = function (events) {
+        if (dead) return;
+        var Y = state.Y, structural = false;
+        for (var i = 0; i < events.length && !structural; i++) {
+          var t = events[i].target;
+          structural = t === arr || (Y && Y.Array && t instanceof Y.Array) || (!!cur && t === cur.secMap);
+        }
+        if (!structural || still()) return;
+        place();
+      };
+      if (arr) arr.observeDeep(onDeep);
+      place();
+      return {
+        el: wrap,
+        where: function () { return findBlock(blockId); },
+        gone: function () { return gone; },
+        unmount: function () {
+          dead = true;
+          if (arr) arr.unobserveDeep(onDeep);
+          release();
+        },
+      };
+    }
+
     /* Every section of the paper, in order, kept up to date as sections are added, removed or moved (the paper's
      * list of sections is observed here; host.onSectionChanged(null) follows each change). A section still in the
      * paper keeps its element; the appendix divider and the empty-paper note are drawn again each time. */
@@ -789,6 +892,8 @@
     return {
       mountSections: mountSections,
       mountSection: mountSection,
+      mountBlock: mountBlock,   // V4.134
+      findBlock: findBlock,     // V4.134
       _appendixBoundaryIdx: _appendixBoundaryIdx,
       _setAppendixBoundary: _setAppendixBoundary,
     };

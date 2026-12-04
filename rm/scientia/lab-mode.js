@@ -2849,7 +2849,7 @@
      use, on the website only; the installed app links to the lab site. Feature `manuscript` (Settings → Features).
      Not in the simple notebook. */
   try { if (!LAB.simple) (function () {
-    var DESK = !!window.SIS_DESKTOP, MS_V = '4.133';
+    var DESK = !!window.SIS_DESKTOP, MS_V = '4.134';
     var MSF = { v: {}, at: {}, ttl: 60 * 1000, last: null, page: null, p: null };
     LAB.manuscripts = MSF;
     function msOn() { try { return !FEAT || !FEAT.on || FEAT.on('manuscript'); } catch (e) { return true; } }
@@ -2861,7 +2861,7 @@
       if (MSF.p) return MSF.p;
       MSF.p = new Promise(function (res, rej) {
         var s = document.createElement('script'); s.src = '/rm/scientia/manuscript.js?v=' + MS_V;
-        s.onload = function () { if (window.SIS_MS) res(window.SIS_MS); else { MSF.p = null; rej(new Error('manuscript.js did not start')); } };
+        s.onload = function () { if (window.SIS_MS) { hookMs(window.SIS_MS); res(window.SIS_MS); } else { MSF.p = null; rej(new Error('manuscript.js did not start')); } };
         s.onerror = function () { MSF.p = null; rej(new Error('The manuscript editor did not load. Check the connection and try again.')); };
         document.head.appendChild(s);
       });
@@ -2992,6 +2992,170 @@
       return m;
     }
     LAB.placeManuscriptSection = placeSection;
+
+    /* ---- the paragraph card (V4.134): a paragraph of the paper on a note's canvas, and the same paragraph ----
+       Break out, on a paragraph of the section page, puts it on the note you had open (beside a note: the note in the
+       other half). The card IS the paragraph: written in either place with the paper's tools and its lock, and a
+       component like any other, so it takes wires; the page's Links lists them. It keeps a plain copy of the text
+       (search, the Atlas, the installed app), rewritten when you leave the paragraph and only if it changed. Its node
+       is kept across the note's redraws (DocView.heavy), so the caret stays. It draws from its copy and connects when
+       you click into it, or at once when the paper is already open here. A paragraph that left the paper greys the
+       card: Put it back, or Remove the card. */
+    function paraLabel(p) { return (p.sectionLabel || 'Section') + (p.paragraph ? ', paragraph ' + p.paragraph : ''); }
+    function cardsFor(paperId, blockId) {
+      return DB.where('blocks', function (x) { return x.kind === 'rmpara' && x.status === 'live' && x.para && x.para.paperId === paperId && (!blockId || x.para.blockId === blockId); });
+    }
+    function placePara(docId, paperId, paperTitle, w, mode) {
+      var b = M.addBlock(docId, null, { kind: 'rmpara', label: paraLabel(w), w: 460 });
+      b.para = { paperId: paperId, blockId: w.blockId, paper: paperTitle || '', sectionId: w.sectionId, sectionLabel: w.sectionLabel, paragraph: w.paragraph, index: w.index, src: w.src || '', mode: mode || '' };
+      b.body = { text: w.plain || '', marks: [] };
+      DB.put('blocks', b); changed();
+      return b;
+    }
+    LAB.placeManuscriptParagraph = placePara;
+    function breakOut(S, blockId) {
+      var MS = window.SIS_MS, w = MS && MS.where(S.paperId, blockId);
+      if (!w) { toast('That paragraph is not in the paper any more.', 4000); return null; }
+      w.blockId = blockId;
+      var r = App.parse(), docId = r.name === 'doc' && MS.besideOpen() ? r.args[0] : LAB.lastDoc();
+      if (!docId) { toast('Open a note first: Break out puts the paragraph on the note you had open (Beside a note shows both).', 6000); return null; }
+      var d = M.doc(docId), title = (S.st.titleY && S.st.titleY.toString()) || S.meta.title || '';
+      var b = placePara(docId, S.paperId, title, w, '');
+      MS.redecorate(S.paperId);
+      toast(paraLabel(w) + ' is on ' + ((d && d.title) || 'the note') + ' now: write in it in either place.', 4000);
+      return b;
+    }
+    LAB.breakOutParagraph = breakOut;
+    /* on each paragraph of a page: the notes it is on, and Break out */
+    function decorate(S, el, blockMap, ctx) {
+      if (!blockMap || blockMap.get('kind') !== 'paragraph') return;
+      var bar = el.querySelector('.pe-block-toolbar'); if (!bar) return;
+      var old = bar.querySelector('.lab-para-deco'); if (old) old.remove();
+      if (ctx && ctx.solo) return;   // drawn in its card: the card is its place on the note
+      var id = blockMap.get('id'), cards = cardsFor(S.paperId, id);
+      bar.appendChild(h('span.lab-para-deco',
+        cards.slice(0, 2).map(function (c) { var d = M.doc(c.docId); return h('a.lab-para-on', { href: '#/doc/' + encodeURIComponent(c.docId), title: 'This paragraph is on this note, as a card' }, 'On ' + ((d && d.title) || 'a note')); }),
+        cards.length > 2 ? h('span.lab-para-more', '+' + (cards.length - 2)) : null,
+        S.st.editable ? h('button.btn.xs.lab-para-out', { type: 'button', title: 'Put this paragraph on the note you had open, as a card to write in and wire', on: { click: function (e) { e.preventDefault(); e.stopPropagation(); breakOut(S, id); } } }, 'Break out') : null));
+    }
+    /* for the page's Links: each paragraph's cards, and what is wired to each */
+    function links(paperId, ids) {
+      var out = [];
+      ids.forEach(function (bid) {
+        var cards = cardsFor(paperId, bid); if (!cards.length) return;
+        out.push({ blockId: bid, cards: cards.map(function (c) {
+          var d = M.doc(c.docId);
+          var ws = DB.all('wires').filter(function (w) { return w.from === c.id || w.to === c.id; }).map(function (w) {
+            var oid = w.from === c.id ? w.to : w.from, o = M.block(oid);
+            return { rel: w.rel || 'related', out: w.from === c.id, id: oid, kind: o && o.kind, docId: o ? o.docId : c.docId,
+              label: o ? (o.label || String((o.body && o.body.text) || '').slice(0, 60)) : 'a component' };
+          });
+          return { id: c.id, docId: c.docId, docTitle: d && d.title, wires: ws };
+        }) });
+      });
+      return out;
+    }
+    function hookMs(MS) { MS.hooks.decorate = decorate; MS.hooks.links = links; }
+    if (window.SIS_MS) hookMs(window.SIS_MS);
+
+    function paraCard(b, d, pane, ro) {
+      var p = b.para || {}, dry = false; try { dry = !!DocView.dry; } catch (e) {}
+      var live = h('div.lab-para-live', { title: DESK || ro ? '' : 'Click to write in it' }, h('div.lab-para-copy', (b.body && b.body.text) || ''));
+      var el = h('div.lab-para', { 'data-paper': p.paperId || '', 'data-block': p.blockId || '' }, h('div.lab-para-p', p.paper || 'Manuscript'), live);
+      if (dry) return el;   // the shape the note compares to keep the card (DocView.heavy): the record, not the live paragraph
+      var acts = h('div.row.lab-para-acts'); el.append(acts);
+      if (DESK) { acts.append(btn('xs pri', 'Open on the lab site', function () { openRM(siteLink(p.paperId, p.sectionId)); })); return el; }
+      if (ro || !msOn()) return el;
+      var one = null, gone = false;
+      var pageBtns = function () {
+        acts.replaceChildren(btn('xs', 'Page', function () { App.go(route(p.paperId, p.sectionId)); }, 'Its section as a page'),
+          btn('xs', 'Beside', function () { loadMs().then(function (MS) { MS.beside(p.paperId, p.sectionId); }); }, 'Its section in half the window, this note in the other'));
+      };
+      pageBtns();
+      function goneUI() {
+        gone = true; el.classList.add('gone');
+        if (one) { one.unmount(); one = null; }
+        live.replaceChildren(h('div.lab-para-copy', (b.body && b.body.text) || ''));
+        acts.replaceChildren(h('span.lab-para-why', 'No longer in the paper.'),
+          btn('xs pri', 'Put it back', function () {
+            loadMs().then(function (MS) { return MS.putBack(p.paperId, p.sectionId, p.src || (b.body && b.body.text) || '', p.index); }).then(function (nid) {
+              var bb = M.block(b.id); if (!bb || !bb.para) return;
+              bb.para.blockId = nid; DB.put('blocks', bb); changed(); toast('Put back in ' + (p.sectionLabel || 'its section') + '.', 3000);
+            }, function (e) { toast(String((e && e.message) || e), 5000); });
+          }, 'A new paragraph with this text, in its section'),
+          btn('xs', 'Remove the card', function () { EDIT.deleteBlocks([b.id]); }));
+      }
+      /* the plain copy, its place and the paragraph's source, written back when you leave it, and only if they changed */
+      function keep() {
+        var w = one && one.where(), bb = M.block(b.id); if (!w || !bb || !bb.para) return;
+        var c = false;
+        if (((bb.body && bb.body.text) || '') !== w.plain) { bb.body = { text: w.plain, marks: [] }; c = true; }
+        if (bb.para.src !== w.src) { bb.para.src = w.src; c = true; }
+        if (bb.para.sectionId !== w.sectionId || bb.para.sectionLabel !== w.sectionLabel || bb.para.paragraph !== w.paragraph) {
+          bb.para.sectionId = w.sectionId; bb.para.sectionLabel = w.sectionLabel; bb.para.paragraph = w.paragraph; bb.para.index = w.index; bb.label = paraLabel(w); c = true;
+        }
+        if (c) { DB.put('blocks', bb); changed(); }
+      }
+      function connect(focus) {
+        if (one || gone || !p.paperId || !p.blockId) return;
+        loadMs().then(function (MS) {
+          if (one || gone) return;
+          one = MS.block(live, p.paperId, p.blockId, {
+            mode: p.mode || '',
+            onModeChange: function (m) { var bb = M.block(b.id); if (bb && bb.para) { bb.para.mode = m; DB.put('blocks', bb); } },
+            onGone: goneUI,
+            onPlace: function () { if (gone) return; el.classList.remove('gone'); },
+            onReady: function () {
+              if (!focus) return;
+              var ce = live.querySelector('.pe-paragraph-body-wrap .pe-block-content[contenteditable="true"]') || live.querySelector('[contenteditable="true"]');
+              if (ce) { ce.focus(); try { var r = document.createRange(); r.selectNodeContents(ce); r.collapse(false); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e) {} }
+            },
+            onFail: function (e) { one = null; toast(String((e && e.message) || e), 5000); },
+          });
+        }, function (e) { toast(String((e && e.message) || e), 5000); });
+      }
+      /* in the card, a press is the paragraph's (selecting words), not the canvas's (moving the card); a key the paper
+       * took (Cmd+K cites) is not the notebook's */
+      live.addEventListener('pointerdown', function (e) { if (one) e.stopPropagation(); else connect(true); });
+      live.addEventListener('keydown', function (e) { if ((e.metaKey || e.ctrlKey) && e.defaultPrevented && e.target && e.target.isContentEditable) e.stopPropagation(); });
+      live.addEventListener('focusout', function (e) { if (!live.contains(e.relatedTarget)) setTimeout(keep, 0); });
+      var E = window.SIS_MS && SIS_MS.papers[p.paperId];
+      if (E && E.S) connect(false);   // the paper is open here already: the card is live at once, for nothing
+      var alive = setInterval(function () {
+        if (el.isConnected) return;
+        clearInterval(alive); if (one) { one.unmount(); one = null; }
+      }, 2000);
+      return el;
+    }
+    WIDGETS.rmpara = { label: 'manuscript paragraph', w: 460, icon: '\u00b6', body: paraCard, menu: function (b) {
+      var p = b.para || {};
+      return DESK ? [{ label: 'Open on the lab site', run: function () { openRM(siteLink(p.paperId, p.sectionId)); } }]
+        : [{ label: 'Its section as a page', run: function () { App.go(route(p.paperId, p.sectionId)); } },
+          { label: 'Beside', sub: 'Its section in half the window', run: function () { loadMs().then(function (MS) { MS.beside(p.paperId, p.sectionId); }); } },
+          { label: 'Open in the paper builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(p.paperId) + '&focus=' + encodeURIComponent(p.blockId || '')); } }];
+    } };
+    var oHeavy = DocView.heavy;
+    DocView.heavy = function (b) { return (!!b && b.kind === 'rmpara' && !DESK) || oHeavy.apply(this, arguments); };   // its node, and the caret in it, kept across redraws
+    /* the note puts a kept card back in its place with moveBefore, which keeps the focus but not the selection: the
+     * caret went to the paragraph's start. Its place is noted before the redraw and set again after (the card's own
+     * nodes are the same ones). */
+    var oFill20 = DocView.fill;
+    DocView.fill = function () {
+      var ae = document.activeElement, keepSel = null;
+      if (ae && ae.isContentEditable && ae.closest && ae.closest('.lab-para-live')) {
+        var s0 = getSelection();
+        if (s0 && s0.rangeCount) { var r0 = s0.getRangeAt(0); keepSel = { el: ae, a: r0.startContainer, ao: r0.startOffset, z: r0.endContainer, zo: r0.endOffset }; }
+      }
+      var out = oFill20.apply(this, arguments);
+      if (keepSel && keepSel.el.isConnected && keepSel.el.contains(keepSel.a) && keepSel.el.contains(keepSel.z)) {
+        try {
+          if (document.activeElement !== keepSel.el) keepSel.el.focus({ preventScroll: true });
+          var r1 = document.createRange(); r1.setStart(keepSel.a, keepSel.ao); r1.setEnd(keepSel.z, keepSel.zo);
+          var s1 = getSelection(); s1.removeAllRanges(); s1.addRange(r1);
+        } catch (e) {}
+      }
+      return out;
+    };
     WIDGETS.rmms = { label: 'manuscript section', w: 380, icon: '§', body: msCard, menu: function (b) {
       var m = b.ms || {};
       return DESK ? [{ label: 'Open on the lab site', run: function () { openRM(siteLink(m.paperId, m.sectionId)); } }]
@@ -3005,7 +3169,7 @@
     INS_PICS.manuscript = 'newspaper';
 
     if (FEAT && FEAT.def) FEAT.def({ id: 'manuscript', group: 'structures', label: 'Manuscripts from RM', isNew: true, presets: { simple: false, standard: true },
-      desc: 'A paper you write in RM’s paper builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the paper’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. A section card (+ Insert → Manuscript section…, or /manuscript) keeps a section in a note. It is the same paper as RM’s: what you write here is there at once. On the website; the installed app shows a card’s text.',
+      desc: 'A paper you write in RM’s paper builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the paper’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. Break out, on a paragraph, puts it on a note as a card that is the paragraph: write in it there, wire it like any component; Links, on the page, lists what is wired. A section card (+ Insert → Manuscript section…, or /manuscript) keeps a section in a note. It is the same paper as RM’s: what you write here is there at once. On the website; the installed app shows a card’s text.',
       tune: [{ key: 'side', label: 'Beside a note, on the', type: 'seg', def: 'right', opts: [['right', 'Right'], ['left', 'Left']] },
         { key: 'view', label: 'Paragraphs open as', type: 'seg', def: 'mixed', opts: [['mixed', 'As last shown'], ['body', 'Prose'], ['skeleton', 'Outline']] }],
       preview: function () {
@@ -3014,8 +3178,26 @@
           h('div.fpv-cap', FEAT.tune('manuscript', 'side') === 'left' ? 'Beside a note, the page takes the left half.' : 'Beside a note, the page takes the right half.')];
       } });
 
+    /* the keys of a manuscript paragraph, in the one list of keys (Settings → Keys & commands, the ? dialog) */
+    if (typeof SHORT !== 'undefined' && SHORT.items && SHORT.GROUPS) {
+      if (!SHORT.GROUPS.some(function (g) { return g[0] === 'ms'; })) SHORT.GROUPS.push(['ms', 'In a manuscript', 'writing in a paper from RM: its section page, or a paragraph card']);
+      var oShort = SHORT.items;
+      SHORT.items = function () {
+        var out = oShort.apply(SHORT, arguments);
+        [['Ctrl+K', 'Cite a paper from the lab library (elsewhere, Ctrl+K is Search)'], ['Ctrl+B', 'Bold'], ['Ctrl+I', 'Italic'], ['Ctrl+E', 'Code']].forEach(function (k) {
+          out.push({ g: 'ms', keys: [k[0]], d: k[1], feat: 'manuscript', tags: 'paper manuscript writing' });
+        });
+        return out;
+      };
+    }
+
     var st20 = document.getElementById('lab-mode-css');
-    if (st20) st20.textContent += '.lab-ms{display:flex;flex-direction:column;gap:4px;padding:6px 12px 10px}.fpv .lab-ms,.lab-ms.pv{padding:2px 0}.lab-ms-k{font:600 10px var(--f-m);letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}' +
+    if (st20) st20.textContent += '.lab-para{display:flex;flex-direction:column;gap:6px;padding:6px 12px 10px}.lab-para-p{font:12px/1.35 var(--f-d);color:var(--ink-3)}' +
+      '.lab-para-copy{font:14px/1.55 var(--f-b);color:var(--ink);white-space:pre-wrap;cursor:text;min-height:1.5em}.lab-para.gone .lab-para-copy{color:var(--ink-3);opacity:.75}' +
+      '.lab-para-live .pe-block{border:0;background:transparent;padding:0;margin:0;box-shadow:none}.lab-para-acts{gap:6px;flex-wrap:wrap;align-items:center}.lab-para-why{font:12px var(--f-d);color:var(--warn)}' +
+      '.lab-para-deco{display:inline-flex;gap:4px;align-items:center;margin-left:6px}.lab-para-on{font:11px var(--f-m);color:var(--teal);background:var(--teal-soft);border-radius:4px;padding:1px 6px;text-decoration:none;white-space:nowrap}' +
+      '.lab-para-more{font:11px var(--f-m);color:var(--ink-3)}' +
+      '.lab-ms{display:flex;flex-direction:column;gap:4px;padding:6px 12px 10px}.fpv .lab-ms,.lab-ms.pv{padding:2px 0}.lab-ms-k{font:600 10px var(--f-m);letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}' +
       '.lab-ms-t{font:600 15px/1.25 var(--f-d);color:var(--ink)}.lab-ms-p{font:12px/1.35 var(--f-d);color:var(--ink-3)}' +
       '.lab-ms-l{font:13px/1.45 var(--f-b);color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.lab-ms-m{font:11px var(--f-m);color:var(--ink-3)}.lab-ms .row{gap:6px;margin-top:4px}' +
       '.lab-ms-secs{margin:10px 0 4px;display:flex;flex-direction:column;gap:2px}.lab-ms-sh{display:flex;gap:8px;align-items:baseline;font:600 12px var(--f-d);color:var(--ink-2);margin-bottom:2px}' +

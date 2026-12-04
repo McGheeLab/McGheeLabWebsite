@@ -1,4 +1,4 @@
-/* manuscript.css — V4.133 — a paper being written, in the lab notebook (rm/scientia/manuscript.js).
+/* manuscript.css — V4.133, V4.134 — a paper being written, in the lab notebook (rm/scientia/manuscript.js).
  * Loaded with the paper core into Scientia's document on first use. Two jobs:
  *   1. the paper's colours: the core's stylesheet (rm/css/paper-core.css) names every colour as a --pe-* variable on
  *      the Tailwind scale it was drawn in; here each one is Scientia's own token, so the paper follows Scientia's
@@ -80,6 +80,16 @@ svg.hi.hi-solid { fill: currentColor; stroke: none; }
 .ms-side { border-left: 1px solid var(--rule); min-width: 0; }
 .ms-side .pe-comments-pane { position: sticky; top: 44px; max-height: calc(100vh - 140px); overflow: auto; display: flex; flex-direction: column; }
 .ms-side .pe-comments-composer textarea { width: 100%; box-sizing: border-box; font: inherit; }
+
+/* ── Links (V4.134): the section's paragraphs on notes, and what is wired to them ── */
+.ms-links { position: sticky; top: 44px; padding: 12px 14px; font: 13px/1.45 var(--f-d); color: var(--ink-2); }
+.ms-links-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; color: var(--ink); }
+.ms-link { padding: 7px 0; border-top: 1px solid var(--rule); }
+.ms-link-p { font: 600 12px var(--f-d); color: var(--ink); }
+.ms-link-c a { color: var(--teal); text-decoration: none; } .ms-link-c a:hover { text-decoration: underline; }
+.ms-link-c ul { margin: 3px 0 0; padding-left: 16px; }
+.ms-rel { font: 11px var(--f-m); color: var(--ink-3); }
+.ms-none { color: var(--ink-3); font-size: 12.5px; }
 
 /* ── beside a note: the window in two, the header across both (Freewrite's arrangement) ── */
 .ms-beside { position: fixed; left: 50%; right: 0; bottom: 0; z-index: 40; overflow: auto; background: var(--paper);

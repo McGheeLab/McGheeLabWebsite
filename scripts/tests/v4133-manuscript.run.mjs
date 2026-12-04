@@ -26,6 +26,11 @@
  *   I. a mentor: the page reads, says why it is read only, and no paragraph can be written in;
  *   J. no browser dialog, no uncaught error, nothing sent to a real Cloud Function.
  *
+ *   K–P (V4.134). Break out puts a paragraph on the note as a card; writing in the card reaches the paper and the page
+ *      beside it; twenty redraws of the note keep the caret; leaving writes the plain copy back; a wire to it is listed
+ *      in Links; the paragraph removed greys the card, and Put it back restores it; the card keeps its own view; a note
+ *      with a card opens on the card's copy without connecting.
+ *
  * Run (needs network for the Firebase SDK and KaTeX from their CDNs):
  *   cd scripts/tests
  *   JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH=$JAVA_HOME/bin:$PATH \
@@ -258,10 +263,42 @@ if (R) {
   truthy('…its plain copy is in the note for search and the installed app', R.g && /Manuscript: Gel stiffness over time — Results/.test(R.g.copy || ''), R.g && R.g.copy);
   eq('Open goes to the section', R.g && R.g.opened, '#/manuscript/p1/sec-res');
 
+  section('K. (V4.134) Break out: a paragraph on the note, as a card');
+  truthy('the card is on the note, live (the paragraph itself)', R.k && R.k.card && R.k.live >= 1, JSON.stringify(R.k));
+  eq('…named by its place', R.k && R.k.label, 'Results, paragraph 1');
+  truthy('…its plain copy read as a reader reads it', R.k && /30 kPa/.test(R.k.copy || '') && !/\[@/.test(R.k.copy || ''), R.k && R.k.copy);
+  eq('the page\'s paragraph says which note it is on', R.k && R.k.chip, 'On Gel notes');
+
+  section('L. writing in the card');
+  eq('a citation in the paragraph being written stays one piece (its own lock does not make it editable)', R.lChip0, 'false');
+  truthy('what is typed in the card is in the paper', R.lPaper && /Typed in the card\./.test(R.lPaper.text), R.lPaper && JSON.stringify(R.lPaper.text.slice(0, 300)));
+  truthy('…and in the page beside it, at once (one paragraph, two places)', R.l && /Typed in the card\./.test(R.l.page), R.l && R.l.page);
+  truthy('twenty redraws of the note keep the card\'s paragraph, its focus and its caret', R.l && R.l.inCard && R.l.same && R.l.focused, JSON.stringify(R.l));
+  truthy('…so the next words follow the last', R.lPaper2 && /Typed in the card\. Still here\./.test(R.lPaper2.text), R.lPaper2 && JSON.stringify(R.lPaper2.text.slice(0, 300)));
+  truthy('Cmd+K in the card opens the cite picker, not the note\'s Search', R.l2 && R.l2.picker && !R.l2.search, JSON.stringify(R.l2));
+  truthy('…and Escape closes it', R.l2 && R.l2.closed, JSON.stringify(R.l2));
+
+  section('M. leaving the card');
+  truthy('its plain copy is written back, as a reader reads it', R.m && /Typed in the card\. Still here\./.test(R.m.copy) && /\(Lee 2023\)/.test(R.m.copy) && !/\[@/.test(R.m.copy), R.m && R.m.copy);
+  truthy('…and the paragraph\'s source, to put it back from', R.m && /\[@lee2023\]/.test(R.m.src) && /Still here\./.test(R.m.src), R.m && R.m.src);
+
+  section('N. wired like any component');
+  truthy('Links on the page lists the card, its note, and what is wired to it', /Paragraph 1/.test(R.n || '') && /On Gel notes/.test(R.n || '') && /supports/.test(R.n || '') && /Stiffness data/.test(R.n || ''), R.n);
+
+  section('O. the paragraph removed from the paper');
+  truthy('the card greys, keeps its text, and offers Put it back', R.o && R.o.gone && /No longer in the paper/.test(R.o.text) && /Still here/.test(R.o.text), JSON.stringify(R.o));
+  truthy('…the paper no longer has it', R.oPaper && !/Still here\./.test(R.oPaper.text), R.oPaper && JSON.stringify(R.oPaper.text.slice(0, 300)));
+  truthy('Put it back: the paragraph is in the paper again, with its last text', R.oPaper2 && /Typed in the card\. Still here\./.test(R.oPaper2.text) && /\[@lee2023\]/.test(R.oPaper2.text), R.oPaper2 && JSON.stringify(R.oPaper2.text.slice(0, 300)));
+  truthy('…and the card is that paragraph, live', R.oBack && R.oBack.block && R.oBack.block !== 'blk-r1' && R.oBack.live >= 1, JSON.stringify(R.oBack));
+
+  section('P. the card\'s own view');
+  eq('Outline, chosen on the card, is the card\'s', R.p, 'skeleton');
+
   section('H. leaving');
   truthy('while open, the paper showed its writer present', R.hBefore && R.hBefore.presence.indexOf(lead.uid) >= 0, R.hBefore && JSON.stringify(R.hBefore.presence));
   eq('the page lets go of the paper; it closes a moment later', R.h && R.h.sessions, []);
   truthy('…and its presence goes with it', R.hPaper && R.hPaper.presence.indexOf(lead.uid) < 0, R.hPaper && JSON.stringify(R.hPaper.presence));
+  truthy('a note with a paragraph card opens on the card\'s copy, and connects nothing', R.h2 && /Still here/.test(R.h2.copy) && R.h2.live === 0 && R.h2.sessions.length === 0, JSON.stringify(R.h2));
 
   section('I. a mentor');
   truthy('the mentor\'s notebook started and signed in', R.iBoot);
