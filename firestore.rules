@@ -2777,7 +2777,8 @@ service cloud.firestore {
     // takenBy == request.auth.uid) are preserved. The rolling snapshot and the
     // update-log rewrites (yjs_snapshot write, yjs_updates update/delete) stay
     // admin-only: normal editing only READS the snapshot and CREATES update
-    // docs; compaction (functions/yjs-compactor.js) and restore run as admin.
+    // docs; the server job that folds the log (functions/paper-yjs-job.js,
+    // Admin SDK) and an admin's restore do the rest.
     //
     // These blocks SIT ALONGSIDE the existing
     // `papers/{paperId}/annotations/...` rule above; both can match. The
@@ -2810,12 +2811,19 @@ service cloud.firestore {
     // two minutes (its tab died) may be taken over by another author, who
     // must again name themself and the server's time. Admin delete is the
     // "Reset & re-import" path.
+    // V4.120 — `job` is the server job's own record (its lock, the edits it
+    // folded and has yet to delete, its failure count). Only the Admin SDK
+    // writes it, so a browser may create or change `seed` and nothing else.
+    // Edits an old compaction stranded are moved to papers/{id}/yjs_held by
+    // the job; that collection has no rule here, so no browser reads it.
     match /papers/{paperId}/yjs_control/{docId} {
       allow read:   if isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId);
-      allow create: if (isAdmin() || isPaperAuthor(paperId))
+      allow create: if docId == 'seed'
+                    && (isAdmin() || isPaperAuthor(paperId))
                     && request.resource.data.by == request.auth.uid
                     && request.resource.data.at == request.time;
-      allow update: if (isAdmin() || isPaperAuthor(paperId))
+      allow update: if docId == 'seed'
+                    && (isAdmin() || isPaperAuthor(paperId))
                     && request.resource.data.by == request.auth.uid
                     && (resource.data.by == request.auth.uid
                         || (resource.data.get('done', false) != true

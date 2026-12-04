@@ -39,7 +39,7 @@
 <script src="/rm/js/paper-equations.js"></script>
 <script src="/rm/js/paper-export-tex.js"></script>
 <script type="module">
-import * as Y from 'https://cdn.jsdelivr.net/npm/yjs@13/+esm';
+import * as Y from '/rm/vendor/yjs/yjs.mjs';   // V4.120: the Yjs the site ships
 
 var pass = 0, fail = 0, detail = [];
 function ck(name, got, want) {

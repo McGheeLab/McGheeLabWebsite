@@ -4,6 +4,99 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.120] — 2026-12-03 — Paper builder: one server job folds a paper's edits when the paper has changed (replaces the six-hourly compactor); the author sync copies only on change; Yjs is one file in the repo
+
+Plan: [CodeLog/ClaudesPlan/V4.120_paper_yjs_job.md](../ClaudesPlan/V4.120_paper_yjs_job.md). Phase 1 of the paper
+program (Alex, 3 Dec: "continue to the next phase"). RM and Cloud Functions.
+
+**Deploys still needed, by hand** (they were not run from the session that wrote this). Until they are, the page
+behaves as in V4.119: it asks for a function that is not there once, then not again for 30 minutes on that device.
+1. `firebase deploy --only firestore:rules,storage` (V4.119's rules and this version's)
+2. `firebase functions:delete compactYjsUpdates compactYjsNow` (first, so the compactor never runs beside the job)
+3. `firebase deploy --only functions:paperYjsJob,functions:paperYjsSweep,functions:onPaperAuthorSync`
+Then a phone build. Later, when the build is out and old tabs are reloaded: `trimAt: 0` in
+`functions/paper-yjs-job-core.js`.
+
+### What was wrong with the compactor (`functions/yjs-compactor.js`, deleted)
+- It listed every document in `papers` (about 500, the library's rows included) every six hours and read and wrote a
+  lock for each before looking for work: about 2,000 reads, 500 writes and 500 deletes a run, whoever had written.
+- It read "the edits above the saved state's mark" by `seq`, each writer's own clock, so an edit that committed late
+  was never read again.
+- It deleted the edits it had folded the moment it wrote the saved state. A page that had read the old saved state
+  and not yet the log then had neither. Shown in the new test: the page from before V4.119 (what the phone app
+  carries) opens an EMPTY paper in that case, which it would go on to seed.
+- Its lock was a read followed by a write; it had no size check, no check that the saved state was still the one it
+  had read, and no backoff.
+
+### Added
+- `functions/paper-yjs-job-core.js` (the logic, no firebase-functions import, so it runs under test) and
+  `functions/paper-yjs-job.js`: `paperYjsJob` (HTTPS; an author, a mentor or an admin of the paper, by sign-in token;
+  reasons `open`, `leave`, `now`) and `paperYjsSweep` (hourly; papers with `yjsDirty == true`, 25 a run at most).
+  One run: a lock in a transaction with the failure count and the wait stamped first; read the saved state; forget
+  any record of folded edits whose `chain` is not the saved state's, and delete the rest by id once they are 15
+  minutes old and more than 200 have gathered; read the log by `ts` (4,000 edits a run at most); move edits an old compaction
+  stranded to `yjs_held` (the same rule the page's loader applies, so nothing reappears); fold; refuse a state above
+  950,000 characters (`stuck: 'too-big'`); rebuild a second document from the new bytes and check that the old state
+  and every folded edit add nothing to it; then, in one transaction, write the saved state and the record of what
+  was folded, only if the run still holds its lock, the paper exists, the folded edits are still in the log and the
+  saved state is the one that was read. A failure waits 15 minutes doubling to 24 hours; five in a row, or five
+  killed runs, and the paper is marked stuck and left alone until a person asks.
+- The saved state the job writes has `seq: '0'` (the page from before V4.119 then reads every edit left in the log,
+  and with an empty log listens to everything; it used to listen above its own clock's "now"), a `chain` id, and
+  `through`, the commit time of the newest edit in it.
+- `papers/{id}/yjs_control/job` (the job's record) and `papers/{id}/yjs_held` (server only);
+  `papers/{id}.yjsDirty` / `.yjsStuck`.
+- `rm/vendor/yjs/yjs.mjs` (+ `LICENSE`, `README.md`): Yjs 13.6.33 with lib0 0.2.117 in one file, not minified, built
+  by `scripts/vendor_yjs.mjs` (`--check` rebuilds and compares) from `functions/node_modules`.
+- `scripts/tests/paper-yjs-job.test.mjs` (22 sections, 198 checks).
+
+### Changed
+- `functions/paper-author-sync.js`: `onPaperAuthorSync` copies onto `papers/{id}` only when a field it copies has
+  changed, the copy is missing or wrong, or a day has passed since the last full copy (`copiedAt`). An editor's five-minute activity touch otherwise
+  costs one read, and one write the first time (it raises `yjsDirty` and moves `updatedAt`); it used to read every
+  author's profile and rewrite the document each time.
+- `rm/js/paper-yjs.js`: after the log, the saved state is read from the server once more (whoever folds the log writes
+  the saved state first and trims after, so a short log is always matched by a newer saved state), and an edit is
+  held back if either saved state's mark strands it; the page asks for the job when an open read 150 or more edits
+  the saved state does not reach (`conn.logNew`) and when a tab that wrote is hidden, left or disconnected (at most once in five minutes; a failed request turns
+  asking off for 30 minutes on that device; the token kept for a leaving page is judged by its own expiry);
+  `conn.requestJob(reason)`, `conn.logRead`; Yjs from `/rm/vendor/yjs/yjs.mjs`.
+- `rm/js/protocol-yjs.js`, `rm/js/lab-notebook.js`, `scripts/tests/v3650-selftest.html`: the same Yjs address.
+- `functions/package.json`: `yjs` pinned to exactly 13.6.33 (was `^13.6.0`, 13.6.30 installed).
+- `functions/index.js`: exports `paperYjsJob`, `paperYjsSweep`; `compactYjsUpdates` and `compactYjsNow` are gone.
+- `firestore.rules`: under `papers/{id}/yjs_control` a browser may create or change only `seed`.
+- `rm/js/paper-editor.js`: Reset & re-import also deletes the job's record.
+- `scripts/paper_stranded_edits.mjs`: also prints, for each paper, what the job last did and whether it is stuck.
+- `scripts/tests/v4119-editor-boot.*`: the real page's request for the job is caught in the browser and run on the
+  emulator (section H). `scripts/tests/paper-structure.test.mjs`: the vendored Yjs is the pinned package.
+  `scripts/tests/run-all.sh`: the new suite, and `v3650-selftest` (it no longer needs a CDN).
+- `CodeLog/features.json`, `CodeLog/Architecture/ARCHITECTURE.md`, `CodeLog/Architecture/FIREBASE_COST.md`, `sw.js`
+  (CACHE_VERSION 1093).
+
+### Reviewed before it was committed
+An independent review, told to break it, found one way to lose an edit and six lesser faults; a second pass over
+the fixes found one that did not hold and an idle cost they had introduced. The plan lists each with its fix and
+test. The one that mattered: the job deleted edits by a list it had made 15 minutes earlier, and
+the compactor (while still deployed) or an admin's Restore could overwrite the job's saved state in between.
+Reproduced with the compactor's own code; closed by the `chain` id; pinned by section 18 of the test.
+
+### Firebase cost
+The job reads each edit once, when a paper has changed, and nothing for a paper nobody touched; the sweep costs one
+read an hour when nothing is flagged. Before: about 2,000 reads, 500 writes and 500 deletes four times a day,
+always. The budget block is in the plan.
+
+### Verified
+| What | Result |
+|---|---|
+| The job on the Firestore emulator, read back by the page as it is now, as in V4.119 and as before V4.119; the compactor's own code run beside it | 198 of 198, on these rules and on the rules live today |
+| The sync suite (the page's code in Node) | 40 of 40 on these rules, on the live rules, and on the vendored Yjs |
+| Rules | `paper-sync-rules` 44 of 44 (13 new); `paper-checkout-rules` 25, `paper-create-rules` 19 unchanged |
+| The real page in a browser (Firestore and Auth emulators, the job run on the emulator) | 40 of 40 on both sets of rules |
+| The fixed structs, and the vendored Yjs against the package | 24 of 24, on both builds |
+| Editor self-tests in a browser | `v3647-selftest` 51, `v3647-caret` 18, `v3649-selftest` 85, `v3650-selftest` 191, no failures |
+| Bundle round trip | 19 of 19 |
+| The protocol editor loads Yjs from the site; a second import is the same module | checked in a browser |
+
 ## [V4.119] — 2026-12-03 — Paper builder: safe sync — a paper can no longer be replaced by an empty template, an edit that commits late still reaches everyone, a refused write is kept and reported, presence stops when the tab is hidden
 
 Plan: [CodeLog/ClaudesPlan/V4.119_paper_safe_sync.md](../ClaudesPlan/V4.119_paper_safe_sync.md). Phase 0 of the paper

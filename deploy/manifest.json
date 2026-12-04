@@ -2954,8 +2954,8 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-01T15:47:12-07:00",
-   "sha256": "872e70e816ddb2d9bd327980bc2554238e04c8446bef599a11ced6208486f585",
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "67d52652551bb6ba15feacca7175a3574f45ec8926f0df67c182253552a63585",
    "size": 84,
    "via": "verify"
   },
@@ -3128,9 +3128,9 @@
    "via": "verify"
   },
   "rm/css/paper-editor.css": {
-   "deployedAt": "2026-10-22T23:49:02-07:00",
-   "sha256": "dec9b62c78d345b2dc2ed3e468b6bbfa5badb0211d0f188d261eb49619898efe",
-   "size": 162444,
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "af5715511bcc430bc2c81c61364a493af955115c5f7960561e129958bc547d9e",
+   "size": 162655,
    "via": "verify"
   },
   "rm/css/paper-export.css": {
@@ -3974,9 +3974,9 @@
    "via": "baseline"
   },
   "rm/js/lab-notebook.js": {
-   "deployedAt": "2026-10-23T10:34:36-07:00",
-   "sha256": "3383d38aba861b5677dfacc8eb3176af338b69b666aa59400e5d77dddce4527d",
-   "size": 277941,
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "3de4825999b9fc12ba64214c7047b8b014510784a73d88249d2e5a8d235163d5",
+   "size": 278054,
    "via": "verify"
   },
   "rm/js/lab-tasks.js": {
@@ -4328,9 +4328,9 @@
    "via": "verify"
   },
   "rm/js/paper-blocks.js": {
-   "deployedAt": "2026-10-23T10:34:36-07:00",
-   "sha256": "23240f6abe7c86041095277dc1eb607193a55e214b6c1d60663aabc646421657",
-   "size": 104112,
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "27c047b6542cceb08e5590b65edd7950df4e0d2686afff12e309ecdd19a9adad",
+   "size": 104326,
    "via": "verify"
   },
   "rm/js/paper-builder.js": {
@@ -4370,9 +4370,9 @@
    "via": "verify"
   },
   "rm/js/paper-editor.js": {
-   "deployedAt": "2026-10-26T08:26:51-07:00",
-   "sha256": "8dd15090b09190cd40a401cdadf987a062bacc6ea0ebfd48b8c5ec8a1b76fd15",
-   "size": 382571,
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "f1b70674ec8db44cf959b93c34fc28c24d2af00998f607dc473679cfb19f6c06",
+   "size": 391753,
    "via": "verify"
   },
   "rm/js/paper-equations.js": {
@@ -4436,10 +4436,10 @@
    "via": "verify"
   },
   "rm/js/paper-figures.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "b7b089ff63231129e62b3053beb0d48731f2d58c8f6453343786844a8aa17fdc",
-   "size": 4099,
-   "via": "baseline"
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "bcfde053d42446f40fe8237f69665c16bbf27541f1e4f94c331668a3c707c7dc",
+   "size": 4609,
+   "via": "verify"
   },
   "rm/js/paper-grant-checklist.js": {
    "deployedAt": "2026-10-23T10:34:36-07:00",
@@ -4460,9 +4460,9 @@
    "via": "verify"
   },
   "rm/js/paper-import-engine.js": {
-   "deployedAt": "2026-10-25T13:17:18-07:00",
-   "sha256": "28cad17d5821f4f100fa093754326f8e049a556f9d415a420b5cfe6309084291",
-   "size": 18691,
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "505609011284bb8fbf97aa981d0ce73bad8677e17b169ac7c7654fa80c9085f4",
+   "size": 19706,
    "via": "verify"
   },
   "rm/js/paper-label-mode.js": {
@@ -4538,10 +4538,10 @@
    "via": "baseline"
   },
   "rm/js/paper-tree-build.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "650010de1426cecc3a1d35551d1e6d7c10290680bedf457bef47ff5f18d13e28",
-   "size": 12095,
-   "via": "baseline"
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "4af363ef699c0597367ad1b124de444cffe299caf37a048ed7474f106d4f3b40",
+   "size": 12652,
+   "via": "verify"
   },
   "rm/js/paper-typeset.js": {
    "deployedAt": "2026-10-25T19:03:08-07:00",
@@ -4562,10 +4562,10 @@
    "via": "verify"
   },
   "rm/js/paper-yjs.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "d051af711f0ac705f4c13ad320e1113671f62eecdcdb17c54409b759f38a7e04",
-   "size": 20544,
-   "via": "baseline"
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "a390eec675e44ed0c1fdf2b725a02d8895bf36753fbaac53285ba3d2dc49b802",
+   "size": 44729,
+   "via": "verify"
   },
   "rm/js/pcard-helper.js": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
@@ -4766,10 +4766,10 @@
    "via": "verify"
   },
   "rm/js/protocol-yjs.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "766db3cc4aca76edee30eadf05566804bec93af9af27517fd35eb1deb962e08f",
-   "size": 11006,
-   "via": "baseline"
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "c94e8cb168a42e00be9a32e13946843a9f46078393728ebd8d1fa92df897e6a3",
+   "size": 11119,
+   "via": "verify"
   },
   "rm/js/protocols.js": {
    "deployedAt": "2026-11-13T14:14:06-07:00",
@@ -6644,8 +6644,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-01T15:47:12-07:00",
-   "sha256": "b7e6496a52f96783b92391e09d5bbca0ad347e5bb212b067f39af9e22d9b5014",
+   "deployedAt": "2026-12-03T17:16:04-07:00",
+   "sha256": "b89f404152e210497f9ad4b3ae5117caceb8fcb688c6fbeac3f486ddec6fecc8",
    "size": 10270,
    "via": "verify"
   },

@@ -21,8 +21,14 @@
  *      on a second port): the page seeds a template into an empty document.
  *      That is reported, not asserted on the coin flip that follows (whether
  *      the real paper or the seeded one wins when the writes land).
+ *   H. V4.120: the page asks the server job to fold the paper when a tab that
+ *      wrote is left. The request the page makes (to the production address)
+ *      is caught in the browser and handed to functions/paper-yjs-job-core.js
+ *      here, on the emulator, so nothing reaches the real function; the rest
+ *      of the run, and a device that opens the paper afterwards, then work on
+ *      a saved state the job wrote.
  *
- * Run (needs network for the Firebase SDK, KaTeX and Yjs from their CDNs):
+ * Run (needs network for the Firebase SDK and KaTeX from their CDNs):
  *   cd scripts/tests
  *   JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH=$JAVA_HOME/bin:$PATH \
  *     firebase emulators:exec --only firestore,auth --project demo-mcgheelab-paper \
@@ -30,6 +36,9 @@
  *   BROWSER_MJS=/path/to/browser-automation/browser.mjs to say where the
  *   browser driver is (default ~/.claude/skills/browser-automation/browser.mjs).
  * ============================================================================ */
+// The Admin SDK (for the server job) goes wherever this points, and to the real project when it is unset.
+process.env.FIRESTORE_EMULATOR_HOST = '127.0.0.1:8199';
+process.env.GCLOUD_PROJECT = 'demo-mcgheelab-paper';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -49,6 +58,18 @@ const PID = 'demo-mcgheelab-paper';
 const OLD_COMMIT = '2d238fe1';
 const PORT = 8777, PORT_OLD = 8778;
 const BROWSER_MJS = process.env.BROWSER_MJS || path.join(os.homedir(), '.claude/skills/browser-automation/browser.mjs');
+
+/* V4.120 — the server job, as the Cloud Functions run it, on the emulator. */
+const adminSdk = require(ROOT + 'functions/node_modules/firebase-admin');
+adminSdk.initializeApp({ projectId: PID });
+const jobCore = require(ROOT + 'functions/paper-yjs-job-core.js');
+const JOB_ASKS = [];
+const jobEnv = {
+  db: adminSdk.firestore(), Y: require(ROOT + 'functions/node_modules/yjs'), FieldValue: adminSdk.firestore.FieldValue, now: Date.now,
+  log: { log() {}, warn() {}, error() {} },
+  // The Auth emulator's tokens are unsigned: read the account out of the payload.
+  verifyIdToken: async (t) => { const p = JSON.parse(Buffer.from(String(t).split('.')[1] || '', 'base64url').toString('utf8')); if (!p.user_id) throw new Error('no user'); return { uid: p.user_id }; },
+};
 
 let pass = 0, fail = 0; const failures = [];
 function ok(name) { console.log('  ok    ' + name); pass++; }
@@ -93,6 +114,17 @@ function serve(port, old) {
     if (u === '/__lock') {     // check the paper out to someone else (or back in), as paper-author-sync would mirror it
       const q = new URL(req.url, 'http://x').searchParams;
       Promise.resolve(setLock ? setLock(q.get('id'), q.get('by') || null) : null).then(() => { res.writeHead(200); res.end('ok'); }, (e) => { res.writeHead(500); res.end(String(e)); });
+      return;
+    }
+    if (u === '/__job') {      // the page's request for the server job, forwarded by the browser script
+      let body = ''; req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        let json = null; try { json = body ? JSON.parse(body) : null; } catch (e) {}
+        jobCore.handleRequest(jobEnv, { method: req.method, authorization: req.headers.authorization || '', body: json }).then((r) => {
+          JOB_ASKS.push({ paperId: json && json.paperId, reason: json && json.reason, status: r.status, result: r.json, token: /^Bearer \S+\.\S+\./.test(req.headers.authorization || '') });
+          res.writeHead(r.status, { 'content-type': 'application/json' }); res.end(r.json == null ? '' : JSON.stringify(r.json));
+        }, (e) => { res.writeHead(500); res.end(String(e)); });
+      });
       return;
     }
     if (u === '/__blank') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>blank</title>'); return; }
@@ -150,11 +182,12 @@ await raw(async (d) => {
 });
 /* What the paper holds now: the saved state and every edit in the log, as any complete loader would see it. */
 async function read(id) {
-  const out = { log: 0, sections: [], text: '', title: '', seed: null };
+  const out = { log: 0, sections: [], text: '', title: '', seed: null, state: null };
   await raw(async (d) => {
     const y = new Y.Doc();
     const s = await getDoc(doc(d, `papers/${id}/yjs_snapshot/state`));
     if (s.exists() && s.data().stateBase64) Y.applyUpdate(y, Buffer.from(s.data().stateBase64, 'base64'));
+    if (s.exists()) out.state = { savedBy: s.data().savedBy || '', seq: s.data().seq || '' };
     const ups = await getDocs(collection(d, `papers/${id}/yjs_updates`));
     out.log = ups.size;
     ups.docs.forEach((u) => { try { Y.applyUpdate(y, Buffer.from(u.data().bytes, 'base64')); } catch (e) {} });
@@ -229,6 +262,19 @@ if (R) {
   eq('no seed claim was taken', real.seed, null);
   truthy('after the connection returns, Try again opens the paper', R.dAfter && R.dAfter.content.indexOf(REAL_TEXT) >= 0, R.dAfter && JSON.stringify({ banner: R.dAfter.banner, content: (R.dAfter.content || '').slice(0, 120) }));
 
+  section('H. V4.120: the page asks the server job to fold the paper');
+  const asks = JOB_ASKS.filter((a) => a.paperId === 'p-new');
+  truthy('the page asked when the tab that wrote was left', asks.length >= 1 && asks[0].reason === 'leave', JSON.stringify(JOB_ASKS).slice(0, 300));
+  truthy('with the person\'s sign-in token', asks.length >= 1 && asks.every((a) => a.token), JSON.stringify(asks.map((a) => a.token)));
+  truthy('the job folded what the page had written', asks.length >= 1 && asks[0].status === 200 && asks[0].result.folded >= 1, asks[0] && JSON.stringify(asks[0]).slice(0, 300));
+  eq('the paper\'s saved state is the job\'s', pNew.state, { savedBy: 'paper-yjs-job', seq: '0' });
+  truthy('a second ask inside the wait is answered without a run', asks.length < 2 || asks.slice(1).every((a) => a.status === 200 && (a.result.skipped === 'waiting' || a.result.skipped === 'locked')), JSON.stringify(asks.slice(1)).slice(0, 300));
+  eq('nothing was asked for a paper nobody wrote in', JOB_ASKS.filter((a) => a.paperId !== 'p-new').length, 0);
+  eq('a device that opens it afterwards shows the six sections', R.h && R.h.sections, six);
+  truthy('…and everything typed, before the fold and after', R.h && /Hello from the browser\./.test(R.h.content) && /Typed while refused\./.test(R.h.content), R.h && JSON.stringify((R.h.content || '').slice(0, 200)));
+  truthy('…with no warning', R.h && !R.h.banner && !R.h.notSaved, R.h && JSON.stringify({ banner: R.h.banner, notSaved: R.h.notSaved }));
+  eq('the paper still holds six sections, once', pNew.sections, six);
+
   section('E. the same steps on the code from before V4.119 (reported)');
   const realOld = await read('p-real-old');
   if (!Object.keys(OLD).length) console.log('  --    skipped: commit ' + OLD_COMMIT + ' is not in this clone');
@@ -251,4 +297,5 @@ if (fail) { console.log('failed: ' + failures.join(' · ')); console.log('\n--- 
 try { fs.unlinkSync(OUT); } catch (e) {}
 servers.forEach((s) => s.close());
 await env.cleanup().catch(() => {});
+await adminSdk.app().delete().catch(() => {});
 process.exit(fail ? 1 : 0);

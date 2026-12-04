@@ -1,4 +1,4 @@
-/* paper-structure.test.mjs — V4.119: the paper map's top-level keys.
+/* paper-structure.test.mjs — V4.119: the paper map's top-level keys. V4.120: the one Yjs.
  *
  * Pure Node, no emulator. Loads rm/js/paper-yjs.js verbatim and the Yjs the
  * Cloud Functions install (functions/node_modules/yjs).
@@ -129,6 +129,35 @@ console.log('\n── 4. the structs are fixed ──');
   old.transact(() => { pm.set('meta', new Y.Map()); pm.get('meta').set('title', new Y.Text('Old')); pm.set('sections', new Y.Array()); pm.get('sections').push([new Y.Map()]); });
   eq('an older paper gets only the keys it lacks', PY.ensureStructureIn(Y, old, true), ['equation_library', 'figure_unplaced', 'table_unplaced', 'value_library']);
   truthy('and keeps what it had', pm.get('sections').length === 1 && pm.get('meta').get('title').toString() === 'Old');
+}
+
+/* V4.120 — the one Yjs. The browser loads rm/vendor/yjs/yjs.mjs; the Cloud Functions install the npm package.
+ * They must be the same Yjs: the fixed structs above are only fixed if every build makes the same bytes. */
+console.log('\n── the Yjs the site ships is the Yjs the functions install ──');
+{
+  const fnPkg = JSON.parse(fs.readFileSync(ROOT + 'functions/package.json', 'utf8'));
+  const installed = JSON.parse(fs.readFileSync(ROOT + 'functions/node_modules/yjs/package.json', 'utf8')).version;
+  const lib0 = JSON.parse(fs.readFileSync(ROOT + 'functions/node_modules/lib0/package.json', 'utf8')).version;
+  const file = fs.readFileSync(ROOT + 'rm/vendor/yjs/yjs.mjs', 'utf8');
+  const banner = /^\/\*! Yjs (\S+) with lib0 (\S+) /.exec(file) || [];
+  truthy('functions/package.json pins one exact version', /^\d+\.\d+\.\d+$/.test(fnPkg.dependencies.yjs), fnPkg.dependencies.yjs);
+  eq('…and it is the one installed', installed, fnPkg.dependencies.yjs);
+  eq('rm/vendor/yjs/yjs.mjs says it is that version', [banner[1], banner[2]], [installed, lib0]);
+  const quiet = console.error; console.error = () => {};      // Yjs notes that this process now holds two copies of it
+  const V = await import(ROOT + 'rm/vendor/yjs/yjs.mjs');
+  console.error = quiet;
+  const P = require('../../functions/node_modules/yjs');
+  eq('it exports what the package exports', Object.keys(V).sort(), Object.keys(P).sort());
+  eq('the fixed structs are the same bytes from both', PY.STRUCTURE.map((sp) => Buffer.from(PY.structureUpdate(V, sp)).toString('hex')),
+    PY.STRUCTURE.map((sp) => Buffer.from(PY.structureUpdate(P, sp)).toString('hex')));
+  // a document written by one is read by the other, both ways
+  const a = new V.Doc(); a.getText('t').insert(0, 'browser'); const b = new P.Doc(); P.applyUpdate(b, V.encodeStateAsUpdate(a));
+  b.getText('t').insert(7, ' and functions'); V.applyUpdate(a, P.encodeStateAsUpdate(b));
+  eq('a document written by one is read by the other', [a.getText('t').toString(), b.getText('t').toString()], ['browser and functions', 'browser and functions']);
+  const users = ['rm/js/paper-yjs.js', 'rm/js/protocol-yjs.js', 'rm/js/lab-notebook.js'];
+  const src = users.map((f) => fs.readFileSync(ROOT + f, 'utf8'));
+  eq('the three that load Yjs load that one address', src.map((t) => t.includes("'/rm/vendor/yjs/yjs.mjs'")), [true, true, true]);
+  eq('…and none loads it from a CDN', src.map((t) => /import\(\s*['"]https?:[^'"]*yjs/.test(t) || /['"]https?:\/\/[^'"]*\/yjs@/.test(t)), [false, false, false]);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

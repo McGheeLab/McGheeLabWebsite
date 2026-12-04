@@ -15,7 +15,7 @@
 (function () {
   /* ── Yjs lazy loader ── */
 
-  var YJS_CDN = 'https://cdn.jsdelivr.net/npm/yjs@13.6.33/+esm';   // V4.119 — pinned (the build yjs@13 was serving); the same address as paper-yjs.js and lab-notebook.js
+  var YJS_CDN = '/rm/vendor/yjs/yjs.mjs';   // V4.120 — Yjs 13.6.33 from this site (rm/vendor/yjs/README.md); the same address as paper-yjs.js and lab-notebook.js, so a page gets one Yjs
   var _Y = null;
   var _yjsPromise = null;
 

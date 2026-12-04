@@ -24,8 +24,9 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (223 changes — ready to push)
+## Pending (224 changes — ready to push)
 
+- **Papers: quicker to open after a long writing session, and no outside code needed (V4.120).** When you leave a paper you have been writing in, the lab cloud now tidies what you typed into the paper's saved copy within minutes; it used to wait up to six hours, and until then every open had to read all of it again. The editor also stopped fetching part of its code from an outside server, so it opens when that server is slow or blocked (the protocol editor too). Nothing to do differently. Behind the scenes the lab cloud no longer checks every paper in the library four times a day whether anyone wrote in it.
 - **Papers: your writing is safer (V4.119).** Three ways a paper could lose work are closed. Opening a paper on a bad connection can no longer put an empty template in its place: if the paper cannot be loaded, the page says so and shows Try again. An edit that reaches the lab cloud late now still reaches your co-authors. And if the lab cloud refuses to save what you type (for example because someone checked the paper out while you were writing), the page says **Not saved** in red, keeps your words, and saves them as soon as it can. Also: a list in a paragraph now looks like a list after you click away; a paragraph or section someone else is writing in can't be moved out from under them; any author of a paper can resolve a comment; and a paper left open in a hidden tab no longer talks to the lab cloud every ten seconds.
 
 - **The lab's cloud bill (V4.118):** nothing changes in the apps. One background sync in the lab notebook read the same notes every minute and ran up the lab's cloud bill in November; there is now a written guide and a usage check for whoever builds lab tools, so that it is caught the next morning instead of the next month. The sync itself is still to be fixed.

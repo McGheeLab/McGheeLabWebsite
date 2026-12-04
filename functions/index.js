@@ -60,8 +60,10 @@ const { scrapeIcsCalendars, scrapeIcsNow } = require('./ics-scraper');
 // Per-user pre-aggregated stats (Phase 13)
 const { onEmailMessageWrite, onCalendarEventWrite } = require('./stats-updater');
 
-// Yjs update compactor for paper editor (RM Phase G)
-const { compactYjsUpdates, compactYjsNow } = require('./yjs-compactor');
+// The paper builder's saved state (V4.120): folds a paper's edits into it
+// when the paper has changed. Replaces yjs-compactor.js (compactYjsUpdates,
+// compactYjsNow: `firebase functions:delete` those two before deploying these).
+const { paperYjsJob, paperYjsSweep } = require('./paper-yjs-job');
 
 // Library lifecycle (delete paper cascade)
 const { deletePaper } = require('./library');
@@ -190,8 +192,8 @@ module.exports = {
   scrapeIcsNow,
   onEmailMessageWrite,
   onCalendarEventWrite,
-  compactYjsUpdates,
-  compactYjsNow,
+  paperYjsJob,
+  paperYjsSweep,
   deletePaper,
   deleteBuilderPaper,
   libraryLookup,

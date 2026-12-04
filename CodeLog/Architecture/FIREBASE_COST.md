@@ -228,6 +228,9 @@ writes a day = 86,400 ÷ seconds between beats        reads a day = that × (lis
   trigger that writes its own document runs until someone notices.
 - Make it safe to run twice (triggers can fire more than once).
 - Do the least reading that decides what to do. A trigger that scans a collection turns every write into a scan.
+- Compare before and after first. `onPaperAuthorSync` fires on every write to a `projects` row, and an open paper
+  editor writes its row every five minutes; until V4.120 each of those read every author's profile and rewrote
+  `papers/{id}`. It now does that only when a field it copies has changed, and otherwise reads one document.
 
 ### Scheduled functions
 
@@ -455,11 +458,18 @@ Who calls pull:
 | `equipmentBookingReminders` | every 15 min | 2,879 | 2,664 | today's confirmed bookings |
 | `scrapeCalendarForAllUsers` | every 30 min | 1,439 | 5,131 | not read for this guide |
 | `scrapeIcsCalendars` | every 30 min | 1,441 | 6,053 | not read for this guide |
-| `compactYjsUpdates` | every 6 h | 120 | 819 | not read for this guide |
+| `paperYjsSweep` (V4.120; replaces `compactYjsUpdates`) | every hour | not yet measured | not yet measured | 1 when no paper is flagged; else 1 per paper with `yjsDirty == true` (25 a run at most), then one job run each: the job's record, the saved state, the edits not yet folded (4,000 a run at most) and up to 200 folded ones it keeps. `compactYjsUpdates` ran every 6 h (120 runs, 819 busy seconds measured) and read every document in `papers`, about 500, each time. |
 | `meetingReminders` | 09:00 and 16:00 | 60 | 288 | not read for this guide |
 | `inventoryLowDigest` | daily 07:30 | 30 | 167 | not read for this guide |
 | `procurementDailySweep` | daily 08:00 | 30 | 192 | not read for this guide |
 | `equipmentWeeklyDigest` | Mondays 07:30 | 5 | 32 | not read for this guide |
+
+`paperYjsSweep` is the model for a scheduled function here (rules 1, 2 and 4): a flag set by the change itself
+(`papers/{id}.yjsDirty`, raised by `onPaperAuthorSync` from the editor's activity touch) decides which documents the
+run looks at; a paper nobody touched is never read; and each paper carries its own wait, stamped before the work,
+doubling after a failure and stopping after five (`papers/{id}/yjs_control/job`). The same job also runs on request
+(`paperYjsJob`, HTTPS, from the page when an open read 150 or more edits or a tab that wrote is left), and a request
+for a paper that is waiting costs two reads.
 
 All of these together, with every trigger on the site, read **about 10 documents in the hour the hub was silent**
 (2 December, 06:20 to 07:20), and nights with no Scientia tab open have a floor under 5,000 reads an hour. They are

@@ -4641,6 +4641,9 @@
       // 2b. V4.119 — and the seed claim: with it in place the reload would
       // find "already seeded" and leave the paper empty.
       await paperRef.collection('yjs_control').doc('seed').delete().catch(function () {});
+      // 2c. V4.120 — and the server job's notes about the state just deleted
+      // (which edits it folded, whether it had given up on the paper).
+      await paperRef.collection('yjs_control').doc('job').delete().catch(function () {});
       // 3. Clear our own presence (others will time out via stale check).
       var uid = firebridge.getUser().uid;
       await paperRef.collection('presence').doc(uid).delete().catch(function () {});

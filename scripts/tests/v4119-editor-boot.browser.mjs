@@ -26,7 +26,22 @@ export default async function run(page) {
   /* What the paper holds right now, read by the runner with the rules off. */
   const holds = async (id) => { try { return await (await fetch(BASE + '/__read?id=' + encodeURIComponent(id))).json(); } catch (e) { return null; } };
   const browser = page.context().browser();
-  const device = async () => { const ctx = await browser.newContext(); return { ctx, page: await ctx.newPage() }; };
+  /* V4.120 — the page asks the server job at its production address. Catch that in the browser and hand it to the
+   * runner, which runs the job's own code on the emulator: nothing from a test reaches the real function. */
+  const JOB = /cloudfunctions\.net\/paperYjsJob/;
+  const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' };
+  const wire = (ctx) => ctx.route(JOB, async (route) => {
+    const req = route.request();
+    if (req.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers: CORS }).catch(() => {}); return; }
+    let status = 502, text = '';
+    try {
+      const r = await fetch(BASE + '/__job', { method: 'POST', headers: { 'content-type': 'application/json', authorization: req.headers()['authorization'] || '' }, body: req.postData() || '{}' });
+      status = r.status; text = await r.text();
+    } catch (e) {}
+    await route.fulfill({ status, headers: Object.assign({ 'content-type': 'application/json' }, CORS), body: text }).catch(() => {});
+  });
+  await wire(page.context());
+  const device = async () => { const ctx = await browser.newContext(); await wire(ctx); return { ctx, page: await ctx.newPage() }; };
   /* The lab cloud drops out for one device: every request to the Firestore emulator fails. Auth and the site stay up. */
   const FIRESTORE = /127\.0\.0\.1:8199|localhost:8199/;
   const cut = (ctx) => ctx.route(FIRESTORE, (r) => r.abort());
@@ -99,6 +114,16 @@ export default async function run(page) {
     await sections(page, 1);
     await page.waitForTimeout(1200);
     out.c = await dom(page);
+    save();
+
+    /* H. by now the lead's tab has left p-new twice after writing, so the server job has folded it. A co-author
+     * on another device opens the paper as the job left it. */
+    const d3 = await device();
+    await d3.page.goto(BASE + paper('p-new', 'coau@test.lab'));
+    await sections(d3.page, 6);
+    await d3.page.waitForFunction(() => /Typed while refused\./.test((document.getElementById('pe-content') || {}).innerText || ''), null, { timeout: 20000 }).catch(() => {});
+    out.h = await dom(d3.page);
+    await d3.ctx.close();
     save();
 
     /* D and E. A device that has seen the papers LIST (so the rows and the profile are cached) and has never opened

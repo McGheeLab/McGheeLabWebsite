@@ -217,7 +217,6 @@
     "functions/helpers/**",
     "functions/auth-alias.js",
     "functions/test-notifications.js",
-    "functions/yjs-compactor.js",
     "functions/oauth.js",
     "rm/js/oauth-connections.js",
     "rm/css/**",

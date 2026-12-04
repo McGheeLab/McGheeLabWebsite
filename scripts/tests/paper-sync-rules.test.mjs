@@ -1,4 +1,4 @@
-/* V4.119 — rules for the seed claim and for resolving a comment.
+/* V4.119 — rules for the seed claim and for resolving a comment; V4.120 — the server job's record.
  *
  *   papers/{id}/yjs_control/seed   the ONE client that may seed a brand-new
  *                                  paper; taken in a transaction by an author
@@ -99,6 +99,29 @@ await mustAllow('a mentor edits their own words',               () => updateDoc(
 await mustDeny ('a lab member not on the paper resolves',       () => updateDoc(comment(other, 'c-lead'), { resolved: true, modifiedAt: serverTimestamp() }));
 await mustAllow('an admin edits any comment',                   () => updateDoc(comment(admin, 'c-lead'), { body: 'Cite here (see Fig. 2).' }));
 await mustAllow('its writer deletes their own',                 () => deleteDoc(comment(lead, 'c-lead')));
+
+/* V4.120 — the server job's record and the edits it holds aside are the Admin SDK's. A browser may read the job's
+ * record (it says whether the job has given up on the paper) and may not write it; it sees nothing of yjs_held. */
+console.log('\n── the server job\'s record, and the edits it holds aside ──');
+const jobDoc = (db) => doc(db, `papers/${PAPER}/yjs_control/job`);
+const heldDoc = (db, id) => doc(db, `papers/${PAPER}/yjs_held/${id}`);
+await mustDeny ('an author creates the job\'s record (shaped like a seed claim)', () => setDoc(jobDoc(lead), claim('lead')));
+await mustDeny ('an admin creates it from a browser',           () => setDoc(jobDoc(admin), claim('admin')));
+await raw(async (d) => {
+  await setDoc(jobDoc(d), { v: 1, lockAt: 0, notBefore: 0, fails: 0, folds: [{ at: 1, ids: ['a'] }] });
+  await setDoc(heldDoc(d, 'e1'), { bytes: 'AAA=', seq: '0000000000000001-aa-aaaaaa', authorUid: 'lead' });
+});
+await mustDeny ('an author changes it (releasing its lock, emptying what it owes)', () => updateDoc(jobDoc(lead), { lockAt: 0, folds: [] }));
+await mustDeny ('an author changes it in the shape of a claim',  () => setDoc(jobDoc(lead), { by: 'lead', at: serverTimestamp(), done: false }));
+await mustDeny ('an author deletes it',                          () => deleteDoc(jobDoc(lead)));
+await mustAllow('an author reads it',                            () => getDoc(jobDoc(lead)));
+await mustAllow('a mentor reads it',                             () => getDoc(jobDoc(mentor)));
+await mustDeny ('a lab member not on the paper reads it',        () => getDoc(jobDoc(other)));
+await mustAllow('an admin deletes it (Reset & re-import)',       () => deleteDoc(jobDoc(admin)));
+await mustDeny ('an author reads a held edit',                   () => getDoc(heldDoc(lead, 'e1')));
+await mustDeny ('an author writes a held edit',                  () => setDoc(heldDoc(lead, 'e2'), { bytes: 'AAA=' }));
+await mustDeny ('an admin reads a held edit from a browser',     () => getDoc(heldDoc(admin, 'e1')));
+await mustDeny ('an author deletes a held edit',                 () => deleteDoc(heldDoc(lead, 'e1')));
 
 console.log(`\n${ok} ok, ${holes} holes, ${breaks} breaks`);
 await env.cleanup();

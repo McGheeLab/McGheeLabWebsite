@@ -102,6 +102,8 @@ record $rc "paper-bundle-roundtrip"
 # V4.119 — the paper map's top-level keys. Pins WHY the keys are fixed structs
 # (the old "create if missing" replaced a real paper in about half of 300 runs)
 # and that ensureStructure never does, on the Yjs the functions install.
+# V4.120 — and that rm/vendor/yjs/yjs.mjs, the Yjs the site ships, IS that Yjs
+# (same version, same exports, the same bytes for every fixed struct).
 out=$(node scripts/tests/paper-structure.test.mjs 2>&1); rc=$?
 printf '   %-44s %s\n' "paper-structure.test.mjs" "$(echo "$out" | grep -E 'passed,' | tail -1)"
 echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
@@ -210,6 +212,20 @@ if [ "${JV:-0}" -ge 21 ] 2>/dev/null; then
   echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
   record $rc "paper-sync-e2e"
 
+  # V4.120 — the server job that folds a paper's edits into its saved state
+  # (functions/paper-yjs-job-core.js), run with the Admin SDK on the emulator,
+  # and what it writes read back by the page's code as it is now, as it was in
+  # V4.119 and as it was before (the phone app's copy): nothing is deleted
+  # before it has been in the saved state for the wait, the lock, the cap, the
+  # size guard, the backoff, who may ask, the sweep, onPaperAuthorSync's guard,
+  # and the page asking for the job. This file sets FIRESTORE_EMULATOR_HOST
+  # itself: the Admin SDK must never reach the real project from a test.
+  out=$(cd scripts/tests && firebase emulators:exec --only firestore \
+        --project demo-mcgheelab-paper "node paper-yjs-job.test.mjs" 2>&1); rc=$?
+  note "paper-yjs-job: $(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
+  echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+  record $rc "paper-yjs-job"
+
   # V3.743 — Lab Meetings remodel. The load-bearing cases: a GUEST can no
   # longer read or rewrite meetings (the old block was `request.auth != null`);
   # `presenters` and chore `completions` are maps keyed by uid so a member may
@@ -274,7 +290,7 @@ if [ -f "$BROWSER" ]; then
   # v3743-meetings-selftest drives the real Lab Meetings modules against an
   # in-page Firestore stub: derived agenda times, debounced minutes writes,
   # action item → My Week task hand-off, chore fill, swap accept, seed math.
-  for page in v3646-selftest v3646-ui-journey v3647-selftest v3647-caret v3649-selftest v3724-selftest v3743-meetings-selftest v3813-procurement-selftest v3939-alias-signin-selftest; do
+  for page in v3646-selftest v3646-ui-journey v3647-selftest v3647-caret v3649-selftest v3650-selftest v3724-selftest v3743-meetings-selftest v3813-procurement-selftest v3939-alias-signin-selftest; do
     res=$(node "$BROWSER" "http://localhost:8777/scripts/tests/$page.html" \
           --wait "#r[data-done='1']" \
           --eval "(()=>{const e=document.getElementById('r');return e.dataset.pass+' passed, '+e.dataset.fail+' failed'+(e.dataset.detail?' | '+e.dataset.detail:'');})()" 2>&1)
@@ -290,8 +306,10 @@ if [ -f "$BROWSER" ]; then
   # emulators (its own two servers on 8777 and 8778, so after the one above is
   # gone): a new paper seeded once, a co-author on a second device, a refused
   # write, and the first open of a paper with the lab cloud unreachable — on
-  # this code and on the code before V4.119. About three minutes; needs a JDK
-  # 21+ like layer 4 and the network for the Firebase SDK.
+  # this code and on the code before V4.119. V4.120: the page's request for
+  # the server job is caught in the browser and run here on the emulator.
+  # About three minutes; needs a JDK 21+ like layer 4 and the network for the
+  # Firebase SDK.
   out=$(cd scripts/tests && BROWSER_MJS="$BROWSER" firebase emulators:exec --only firestore,auth \
         --project demo-mcgheelab-paper "node v4119-editor-boot.run.mjs" 2>&1); rc=$?
   printf '   %-22s %s\n' "v4119-editor-boot" "$(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"

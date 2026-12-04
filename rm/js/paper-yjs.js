@@ -6,8 +6,10 @@
  *   papers/{paperId}/yjs_control/seed            — { by, at, kind, done }   (V4.119)
  *   papers/{paperId}/presence/{uid}              — { name, color, lastSeen, focusBlockId }
  *
- * The saved state is written by functions/yjs-compactor.js, which also deletes
- * the edits it folded in. Edits are append-only for authors.
+ * The saved state is written by the server job (functions/paper-yjs-job.js,
+ * V4.120; before it, yjs-compactor.js), which folds the log into it and, at
+ * least 15 minutes later, deletes the edits it folded. Edits are append-only
+ * for authors.
  *
  * V4.119 — safe sync (plan: CodeLog/ClaudesPlan/V4.119_paper_safe_sync.md).
  * Tabs running the code from before V4.119, and the phone app until its next
@@ -52,18 +54,55 @@
  *   PRESENCE. A heartbeat every 20 s, only while the tab is visible and the
  *   person has touched it in the last five minutes; the record is deleted when
  *   the tab hides. It was every 10 s, hidden or not.
+ *
+ * V4.120 — the server job (plan: CodeLog/ClaudesPlan/V4.120_paper_yjs_job.md).
+ *
+ *   OPENING, once more. After the log is read the saved state is read from the
+ *   server a second time. Whoever folds the log writes the saved state first
+ *   and trims the log after, so a log that came up short is always matched by
+ *   a newer saved state by then. (The job waits 15 minutes before it trims;
+ *   the compactor it replaces did not wait at all.)
+ *
+ *   ASKING FOR THE JOB. The page asks the job to run when an open read 150 or
+ *   more edits that are not yet folded, and when a tab that wrote is hidden, left or disconnected (at
+ *   most once in five minutes). The request is one HTTPS call and no Firestore
+ *   read. If it fails (the function is not deployed, the network is down),
+ *   asking is off for 30 minutes on this device. Nothing waits for the answer:
+ *   the paper is whole with or without the job.
+ *
+ *   YJS is loaded from this site (rm/vendor/yjs/yjs.mjs), not from a CDN.
  */
 
 (function () {
   /* ── Yjs loader ── */
 
-  /* V4.119 — pinned. It was `yjs@13`, whatever 13.x was newest that day; on
-   * 2026-12-03 that was 13.6.33, so this is the build the site was already
-   * running. protocol-yjs.js and lab-notebook.js use the same address, so a
-   * page that loads two of them still gets one Yjs. The Cloud Functions hold
-   * 13.6.30 (functions/package-lock.json); the two meet when the compaction
-   * job is rewritten. */
-  var YJS_URL = 'https://cdn.jsdelivr.net/npm/yjs@13.6.33/+esm';
+  /* V4.120 — Yjs 13.6.33 from this site: one file, built from the npm package
+   * by scripts/vendor_yjs.mjs (see rm/vendor/yjs/README.md). It was loaded
+   * from jsDelivr, so the editor could not open a paper with the CDN out of
+   * reach. protocol-yjs.js and lab-notebook.js import the same address, so a
+   * page that loads two of them still gets ONE Yjs (two copies do not share
+   * documents). functions/package.json pins the same version;
+   * scripts/tests/paper-structure.test.mjs fails if they differ. */
+  var YJS_URL = '/rm/vendor/yjs/yjs.mjs';
+  /* V4.120 — the server job (functions/paper-yjs-job.js). connect(…, { jobUrl })
+   * overrides it; '' turns asking off. */
+  var JOB_URL = 'https://us-central1-mcgheelab-f56cc.cloudfunctions.net/paperYjsJob';
+  var JOB_OFF_KEY = 'rm-paper-yjs-job-off-until';
+  var _jobOffUntil = 0;
+  /* A failed request turns asking off for a while, for every paper on this
+   * device (localStorage), so a function that is not there costs one request. */
+  function jobIsOff() {
+    var until = _jobOffUntil;
+    try {
+      var stored = window.localStorage && window.localStorage.getItem(JOB_OFF_KEY);
+      if (stored) until = Math.max(until, parseInt(stored, 10) || 0);
+    } catch (e) {}
+    return Date.now() < until;
+  }
+  function jobTurnOff(ms) {
+    _jobOffUntil = Date.now() + ms;
+    try { if (window.localStorage) window.localStorage.setItem(JOB_OFF_KEY, String(_jobOffUntil)); } catch (e) {}
+  }
   var _Y = null;
   var _yjsPromise = null;
 
@@ -233,6 +272,11 @@
     refusedRetryMax: 10 * 60 * 1000,
     disconnectWait: 8000,          // disconnect() resolves by this time at the latest
     seedClaimStale: 2 * 60 * 1000, // a seed claim this old and not done may be taken over
+    jobOpenAt: 150,                // an open that read this many edits NOT yet folded asks the server job to fold them
+    jobOpenDelay: 4000,            // …this long after the open, out of the way of the first paint
+    jobLeaveEvery: 5 * 60 * 1000,  // a tab that wrote asks on hide/leave at most this often
+    jobOffAfterFail: 30 * 60 * 1000, // a failed request: no more asking on this device for this long
+    jobTokenFresh: 5 * 60 * 1000,  // while writing, the sign-in token kept for a leaving page is re-fetched this often
   };
 
   /** Connect a Yjs document to Firestore for the given paper.
@@ -256,6 +300,9 @@
    *                    seed a brand-new paper. seedDone() closes the claim.
    *                    (If the claim's rule is not deployed it resolves true
    *                    without a claim; seedClaimMissing() then says so.)
+   *   requestJob(reason): V4.120 — ask the server job to run ('open',
+   *                    'leave', or 'now' for an author who wants it at once).
+   *                    Promise of { ok, status, json } or null when not sent.
    *   disconnect():    Promise — closes listeners, removes presence, resolves
    *                    when the last edit is written
    * }.
@@ -266,6 +313,8 @@
    * opts.touchActivity (default true): bump projects/{id}.updatedAt on the
    *   first successful write and then at most every ACTIVITY_TOUCH_MS.
    * opts.timing: overrides for TIMING.
+   * opts.jobUrl (V4.120): where the server job is asked for; default JOB_URL,
+   *   '' never asks.
    */
   async function connect(paperId, opts) {
     opts = opts || {};
@@ -274,6 +323,7 @@
     Object.keys(opts.timing || {}).forEach(function (k) { T[k] = opts.timing[k]; });
     var locked = !!opts.locked;
     var touchActivity = opts.touchActivity !== false;
+    var jobUrl = opts.jobUrl === undefined ? JOB_URL : (opts.jobUrl || '');
     var Y = await ensureYjs();
     if (typeof firebridge === 'undefined' || !firebridge.getUser()) {
       throw new Error('paper-yjs: firebridge user required');
@@ -389,6 +439,7 @@
     var snapFromCache = !!(snap0.metadata && snap0.metadata.fromCache);
     var baseSeq = '';
     var savedAtMs = 0;
+    var marks = [];          // every saved state this open has applied: { seq, savedAtMs }
     if (snapData && snapData.stateBase64) {
       try {
         Y.applyUpdate(yDoc, b64ToBytes(snapData.stateBase64), 'remote');
@@ -399,6 +450,7 @@
       baseSeq = snapData.seq || '';
       savedAtMs = tsMillis(snapData.savedAt);
       noteSeq(baseSeq);
+      marks.push({ seq: baseSeq, savedAtMs: savedAtMs });
     }
     snapGen = genOf(snapData);
 
@@ -433,6 +485,39 @@
     }
 
     var serverConfirmed = !snapFromCache && !logFromCache;
+
+    /* 2b. V4.120 — the saved state once more, now that the log is read. The
+     * job (and the compactor before it) writes the saved state and THEN trims
+     * the log. If that happened between the two reads above, the log just read
+     * is short and the saved state in hand is the old one; the one on the
+     * server now holds what was trimmed. An edit already read from the log is
+     * then held back if EITHER saved state's mark strands it: what the newer
+     * state's writer folded is in that state, and what the older state's mark
+     * stranded stays stranded (the job, taking a paper over from the
+     * compactor, moves exactly those edits aside as it writes its own mark). */
+    if (serverConfirmed) {
+      try {
+        var snap1 = await snapshotRef.get({ source: 'server' });
+        var again = snap1.exists ? snap1.data() : null;
+        if (again && again.stateBase64) {
+          if (genOf(again) !== snapGen) {       // (the listener above may have applied it already)
+            Y.applyUpdate(yDoc, b64ToBytes(again.stateBase64), 'remote');
+            snapGen = genOf(again);
+          }
+          snapData = again;
+          baseSeq = again.seq || '';
+          savedAtMs = tsMillis(again.savedAt);
+          noteSeq(baseSeq);
+          if (!marks.length || marks[marks.length - 1].seq !== baseSeq || marks[marks.length - 1].savedAtMs !== savedAtMs) {
+            marks.push({ seq: baseSeq, savedAtMs: savedAtMs });
+          }
+        }
+      } catch (err) {
+        // The server answered a moment ago and does not now: this open is not confirmed.
+        serverConfirmed = false;
+        console.warn('[paper-yjs] the saved state could not be read a second time:', err && err.message);
+      }
+    }
     var hadHistory = !!(snapData && snapData.stateBase64) || logDocs.length > 0;
     if (!serverConfirmed && !hadHistory) {
       // Nothing from the server and nothing in this browser's cache. An empty
@@ -442,6 +527,14 @@
         null, 'paper-yjs/offline-not-loaded');
     }
 
+    /* How many of the edits read are not in the saved state yet. The job
+     * keeps up to 200 folded edits in the log (for pages on older code), so
+     * the length of the log says little. A saved state the job wrote says
+     * which commit time it reaches (`through`); for any other, an edit
+     * committed after it was written (less the same ten minutes) is new. */
+    var logNew = 0;
+    var newAfter = (snapData && typeof snapData.through === 'number' && snapData.through > 0)
+      ? snapData.through : (savedAtMs ? savedAtMs - T.strayWindow : 0);
     logDocs.forEach(function (d) {
       var data = d.data();
       if (!data || !data.bytes) return;
@@ -449,9 +542,13 @@
       var tms = tsMillis(data.ts);
       noteSeq(seq);
       if (tms > maxTsMs) maxTsMs = tms;
-      var above = !baseSeq || seq > baseSeq;
-      var recent = !!(savedAtMs && tms && tms > savedAtMs - T.strayWindow);
-      if (!(above || recent)) { heldCount++; return; }
+      if (!newAfter || (tms && tms > newAfter)) logNew++;
+      var stranded = marks.some(function (m) {
+        var above = !m.seq || seq > m.seq;
+        var recent = !!(m.savedAtMs && tms && tms > m.savedAtMs - T.strayWindow);
+        return !(above || recent);
+      });
+      if (stranded) { heldCount++; return; }
       try {
         Y.applyUpdate(yDoc, b64ToBytes(data.bytes), 'remote');
       } catch (err) {
@@ -459,7 +556,7 @@
       }
     });
     if (logDocs.length > COMPACT_THRESHOLD) {
-      console.warn('[paper-yjs] ' + logDocs.length + ' edits read on open; the next compaction will fold them in.');
+      console.info('[paper-yjs] ' + logDocs.length + ' edits read on open; the server job is asked to fold them in.');
     }
     if (heldCount) {
       console.info('[paper-yjs] ' + heldCount + ' edit(s) stranded by an earlier compaction were left unapplied (papers/' +
@@ -599,6 +696,9 @@
         inflight--;
         if (item.wasRefused) refusedDelay = T.refusedRetry;
         touchActivityRow();
+        wroteSinceAsk = true;
+        if (jobUrl && Date.now() - tokenCache.at > T.jobTokenFresh) freshToken();   // one in hand for a leaving page
+        if (!closed && !isVisible()) askOnLeave();   // the tab was hidden while this write was on its way
         emitState();
       }, function (err) {
         inflight--;
@@ -631,6 +731,84 @@
       emitState();
     }
     yDoc.on('update', onLocalUpdate);
+
+    /* 4b. V4.120 — asking the server job to fold the log. One HTTPS call with
+     * the person's sign-in token; nothing here waits for it. */
+    var wroteSinceAsk = false;
+    var lastAsk = 0;
+    var tokenCache = { t: '', at: 0, exp: 0 };
+    var openAskTimer = null;
+    /* When a sign-in token says it expires (ms), or 0 if it does not say. */
+    function tokenExpiry(t) {
+      try {
+        var part = String(t).split('.')[1] || '';
+        var json = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+        return json && json.exp ? json.exp * 1000 : 0;
+      } catch (e) { return 0; }
+    }
+    function freshToken() {
+      if (!user || typeof user.getIdToken !== 'function') return Promise.resolve('');
+      var p;
+      try { p = user.getIdToken(); } catch (e) { return Promise.resolve(''); }
+      return Promise.resolve(p).then(function (t) {
+        tokenCache = { t: t || '', at: Date.now(), exp: tokenExpiry(t) };
+        return tokenCache.t;
+      }, function () { return ''; });
+    }
+    /* The token kept from the last write, if it will still be good when it
+     * arrives. Judged by its own expiry: the sign-in library renews its copy
+     * on its own schedule, and the one kept here may be the older. */
+    function tokenInHand() {
+      if (!tokenCache.t) return '';
+      var now = Date.now();
+      if (tokenCache.exp) return tokenCache.exp - now > 60000 ? tokenCache.t : '';
+      return now - tokenCache.at < T.jobTokenFresh ? tokenCache.t : '';
+    }
+    function sendJob(token, reason, leaving) {
+      var f = (window.fetch && window.fetch.bind) ? window.fetch.bind(window) : (typeof fetch === 'function' ? fetch : null);
+      if (!f || !token || !jobUrl) return Promise.resolve(null);
+      var p;
+      try {
+        p = f(jobUrl, {
+          method: 'POST',
+          keepalive: !!leaving,     // lets the request outlive a page that is closing
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paperId: paperId, reason: reason }),
+        });
+      } catch (e) {
+        jobTurnOff(T.jobOffAfterFail);
+        return Promise.resolve(null);
+      }
+      return Promise.resolve(p).then(function (res) {
+        // 403 / 404 are answers about THIS paper (a reader, a paper whose row is not copied yet), not a fault.
+        // 401 is about the token sent: drop it, so the next ask fetches a new one.
+        if (!res || res.status >= 500) jobTurnOff(T.jobOffAfterFail);
+        if (res && res.status === 401) tokenCache = { t: '', at: 0, exp: 0 };
+        if (!res) return null;
+        return Promise.resolve(res.json ? res.json() : null).then(function (j) {
+          return { ok: !!res.ok, status: res.status, json: j };
+        }, function () { return { ok: !!res.ok, status: res.status, json: null }; });
+      }, function () {
+        jobTurnOff(T.jobOffAfterFail);   // not deployed, or no network
+        return null;
+      });
+    }
+    function requestJob(reason, leaving) {
+      if (!jobUrl || jobIsOff()) return Promise.resolve(null);
+      lastAsk = Date.now();
+      if (reason === 'leave') wroteSinceAsk = false;
+      var inHand = leaving ? tokenInHand() : '';
+      if (inHand) return sendJob(inHand, reason, true);   // no await: the page may be gone in a moment
+      return freshToken().then(function (t) { return sendJob(t, reason, leaving); });
+    }
+    function askOnLeave() {
+      if (!wroteSinceAsk) return;
+      if (Date.now() - lastAsk < T.jobLeaveEvery) return;
+      requestJob('leave', true);
+    }
+    if (jobUrl && serverConfirmed && logNew >= T.jobOpenAt) {
+      openAskTimer = setTimeout(function () { openAskTimer = null; if (!closed) requestJob('open', false); }, T.jobOpenDelay);
+    }
 
     /* 5. Presence — heartbeat + listener.
      *
@@ -805,6 +983,7 @@
         requestLeadership();
       } else {
         flushPending();
+        askOnLeave();
         releaseLeadership();
         detachPresenceListener();
       }
@@ -926,6 +1105,7 @@
       if (closed) return whenIdle(T.disconnectWait);
       yDoc.off('update', onLocalUpdate);
       flushPending();            // hands the last edits to Firestore before anything closes
+      if (openAskTimer) { clearTimeout(openAskTimer); openAskTimer = null; }
       closed = true;
       try { if (unsubUpdates) unsubUpdates(); } catch (e) {}
       try { if (unsubSnapshot) unsubSnapshot(); } catch (e) {}
@@ -936,7 +1116,11 @@
       // freshly-stamped doc. Releasing the lock promotes a sibling.
       releaseLeadership();
       removeListeners();
-      return whenIdle(T.disconnectWait);
+      return whenIdle(T.disconnectWait).then(function (st) {
+        // The last edit is written (or the wait ran out): now the job can fold it.
+        askOnLeave();
+        return st;
+      });
     }
 
     // Best-effort flush + presence cleanup when the page goes away. `pagehide`
@@ -944,6 +1128,7 @@
     function onPageLeave() {
       if (closed) return;
       flushPending();
+      askOnLeave();
       if (isPresenceLeader && presenceWritten) {
         // Cannot reliably await the delete on unload, so fire-and-forget.
         presenceWritten = false;
@@ -980,6 +1165,9 @@
       claimSeed: claimSeed,
       seedDone: seedDone,
       seedClaimMissing: function () { return seedUnruled; },   // true when the claim's rule is not deployed
+      requestJob: function (reason) { return requestJob(reason || 'now', false); },
+      logRead: logDocs.length,                                  // edits read from the log at open
+      logNew: logNew,                                           // …of which not yet in the saved state
       disconnect: disconnect,
     };
   }
@@ -997,6 +1185,7 @@
     ensureStructure: ensureStructure,
     ensureStructureIn: ensureStructureIn,
     YJS_URL: YJS_URL,
+    JOB_URL: JOB_URL,
     TIMING: TIMING,
     /* Exposed for tests / Phase D snapshot UI */
     bytesToB64: bytesToB64,

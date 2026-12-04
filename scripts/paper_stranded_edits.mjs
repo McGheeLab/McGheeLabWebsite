@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 /* paper_stranded_edits.mjs — V4.119: count the edits compaction left behind.
+ * V4.120: and say how the server job (functions/paper-yjs-job.js) stands on each paper.
  *
  * The paper builder orders edits by `seq`, each writer's own clock. An edit that
  * commits after a compaction but sorts below the compaction's mark was never
@@ -24,10 +25,18 @@
  * (`gcloud auth login`). gcloud is looked for in $GCLOUD, on PATH, then in
  * "gcloud auth login/google-cloud-sdk/bin/" in this repo (as firebase_usage.py does).
  *
+ * V4.120 — the job's saved states carry the mark '0', below every edit, so a
+ * paper the job has folded can hold nothing stranded. For each paper this also
+ * prints what the job last did: when it ran, how large the saved state is (it
+ * refuses to write one above 950,000 characters), how many edits it has read
+ * and is waiting to delete, any it moved aside (yjs_held), and whether it has
+ * given up (stuck). A paper marked stuck needs a person.
+ *
  * Firebase cost: one query for the builder papers (one read each), then per paper
- * one read for the saved state's two fields, two count queries (one read per
- * 1,000 edits) and one read per stranded edit listed (300 at most a paper).
- * About 100 reads for the lab today. Run by hand, never on a timer.
+ * one read for the saved state's fields, one for the job's record (without its
+ * list of ids), three count queries (one read per 1,000 documents) and one read
+ * per stranded edit listed (300 at most a paper).
+ * About 150 reads for the lab today. Run by hand, never on a timer.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -68,11 +77,12 @@ async function papers() {
   // The mirror rows paper-author-sync writes for builder papers (the library's own rows in `papers` are skipped).
   const rows = await call(BASE + ':runQuery', { structuredQuery: { from: [{ collectionId: 'papers' }],
     where: { fieldFilter: { field: { fieldPath: 'is_library_entry' }, op: 'EQUAL', value: { booleanValue: false } } },
-    select: { fields: [{ fieldPath: 'title' }] } } });
-  return (rows || []).filter((x) => x.document).map((x) => ({ id: x.document.name.split('/').pop(), title: val((x.document.fields || {}).title) || '' }));
+    select: { fields: [{ fieldPath: 'title' }, { fieldPath: 'yjsDirty' }, { fieldPath: 'yjsStuck' }] } } });
+  return (rows || []).filter((x) => x.document).map((x) => { const f = x.document.fields || {};
+    return { id: x.document.name.split('/').pop(), title: val(f.title) || '', dirty: val(f.yjsDirty) === true, stuck: val(f.yjsStuck) || '' }; });
 }
-async function count(paperId, where) {
-  const q = { from: [{ collectionId: 'yjs_updates' }] }; if (where) q.where = where;
+async function count(paperId, where, collectionId) {
+  const q = { from: [{ collectionId: collectionId || 'yjs_updates' }] }; if (where) q.where = where;
   const r = await call(`${BASE}/papers/${encodeURIComponent(paperId)}:runAggregationQuery`, { structuredAggregationQuery: { structuredQuery: q, aggregations: [{ alias: 'n', count: {} }] } });
   return Number((((r || [])[0] || {}).result || {}).aggregateFields ? r[0].result.aggregateFields.n.integerValue : 0);
 }
@@ -81,8 +91,15 @@ const out = [];
 for (const p of await papers()) {
   const snap = await call(`${BASE}/papers/${encodeURIComponent(p.id)}/yjs_snapshot/state?mask.fieldPaths=seq&mask.fieldPaths=savedAt&mask.fieldPaths=savedBy`);
   const total = await count(p.id, null);
-  const row = { id: p.id, title: p.title, edits: total, mark: null, savedAt: null, below: 0, recent: 0, held: 0, heldBy: {}, heldFrom: null, heldTo: null };
-  if (snap && snap.fields && val(snap.fields.seq)) {
+  const row = { id: p.id, title: p.title, edits: total, mark: null, savedAt: null, savedBy: '', below: 0, recent: 0, held: 0, heldBy: {}, heldFrom: null, heldTo: null,
+    dirty: !!p.dirty, stuck: p.stuck || '', job: null, aside: 0 };
+  if (snap && snap.fields) { row.savedAt = val(snap.fields.savedAt); row.savedBy = val(snap.fields.savedBy) || ''; }
+  // The job's record, without `folds` (the ids it is waiting to delete can be thousands).
+  const JF = ['lastRunAt', 'lastFoldAt', 'lastReason', 'fails', 'stuck', 'lastError', 'stateChars', 'logRead', 'heldTotal', 'notBefore', 'bad'];
+  const job = await call(`${BASE}/papers/${encodeURIComponent(p.id)}/yjs_control/job?` + JF.map((f) => 'mask.fieldPaths=' + f).join('&'));
+  if (job && job.fields) { row.job = {}; for (const f of JF) { const v = job.fields[f]; if (v) row.job[f] = 'doubleValue' in v ? Number(v.doubleValue) : val(v); } }
+  row.aside = await count(p.id, null, 'yjs_held');
+  if (snap && snap.fields && val(snap.fields.seq) && val(snap.fields.seq) !== '0') {   // '0' is the job's mark: nothing sorts below it
     row.mark = val(snap.fields.seq); row.savedAt = val(snap.fields.savedAt);
     const below = { fieldFilter: { field: { fieldPath: 'seq' }, op: 'LESS_THAN_OR_EQUAL', value: { stringValue: row.mark } } };
     row.below = await count(p.id, below);
@@ -102,7 +119,7 @@ for (const p of await papers()) {
 }
 
 if (JSON_OUT) { console.log(JSON.stringify(out, null, 1)); process.exit(0); }
-const withSnap = out.filter((r) => r.mark), stranded = out.filter((r) => r.below);
+const withSnap = out.filter((r) => r.savedAt), stranded = out.filter((r) => r.below);
 console.log(`\n${P}: ${out.length} builder paper(s), ${withSnap.length} with a saved state, ${out.reduce((s, r) => s + r.edits, 0)} edit(s) in the logs.`);
 if (!stranded.length) console.log('No edit sits below a compaction mark. Nothing is stranded.\n');
 else {
@@ -116,3 +133,23 @@ else {
   }
   console.log('');
 }
+/* V4.120 — the server job, paper by paper. */
+const when = (msv) => (msv ? new Date(msv).toISOString().slice(0, 16).replace('T', ' ') : 'never');
+console.log('The server job (functions/paper-yjs-job.js):');
+for (const r of out) {
+  const j = r.job;
+  const bits = [];
+  bits.push(r.savedAt ? `saved state by ${r.savedBy || '?'} ${day(r.savedAt)}` : 'no saved state');
+  bits.push(`${r.edits} edit(s) in the log`);
+  if (j) {
+    bits.push(`job last ran ${when(j.lastRunAt)}${j.lastReason ? ' (' + j.lastReason + ')' : ''}`);
+    if (j.stateChars) bits.push(`state ${Math.round(j.stateChars / 9500)}% of the size limit`);
+    if (j.fails) bits.push(`${j.fails} failure(s) in a row: ${j.lastError || ''}`);
+  } else bits.push('the job has not run here');
+  if (r.aside) bits.push(`${r.aside} edit(s) moved aside (yjs_held)`);
+  if (r.dirty) bits.push('flagged for the sweep');
+  const stuck = r.stuck || (j && j.stuck) || '';
+  console.log(`  ${stuck ? 'STUCK (' + stuck + ')  ' : ''}${r.id}${r.title ? '  "' + r.title + '"' : ''}\n    ${bits.join('; ')}`);
+}
+if (out.some((r) => r.stuck || (r.job && r.job.stuck))) console.log('\nA paper marked STUCK is not folded automatically any more. too-big: its saved state is over the size the job will write; failed: five runs in a row failed (see the function\'s log). An author or admin can ask for one run: POST { paperId, reason: "now" } to paperYjsJob.');
+console.log('');
