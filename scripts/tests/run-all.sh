@@ -369,7 +369,9 @@ if [ -f "$BROWSER" ]; then
   # V4.125 — paper-tokens-golden: the editor's four paragraph renderers on
   # 673 paragraphs, compared with what they drew before the token scanner
   # moved to rm/js/paper-core-tokens.js (scripts/tests/fixtures/).
-  for page in v3646-selftest v3646-ui-journey v3647-selftest v3647-caret v3649-selftest v3650-selftest paper-tokens-golden v3724-selftest v3743-meetings-selftest v3813-procurement-selftest v3939-alias-signin-selftest; do
+  # V4.127 — v4127-events-selftest: the session's events and their relay to
+  # the window; plain typing repaints no other paragraph (audit C5).
+  for page in v3646-selftest v3646-ui-journey v3647-selftest v3647-caret v3649-selftest v3650-selftest paper-tokens-golden v4127-events-selftest v3724-selftest v3743-meetings-selftest v3813-procurement-selftest v3939-alias-signin-selftest; do
     res=$(node "$BROWSER" "http://localhost:8777/scripts/tests/$page.html" \
           --wait "#r[data-done='1']" \
           --eval "(()=>{const e=document.getElementById('r');return e.dataset.pass+' passed, '+e.dataset.fail+' failed'+(e.dataset.detail?' | '+e.dataset.detail:'');})()" 2>&1)

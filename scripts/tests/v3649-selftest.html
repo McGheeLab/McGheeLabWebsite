@@ -133,7 +133,7 @@
     ck('no paper connected → empty choices, no throw', PE.getSectionRefChoices(), []);
     /* Build the real global toolbar and assert the new buttons exist and
        are wired — the point of the feature is a button you can press. */
-    window.PaperEquations.attach();
+    window.PaperEquations.attach({ events: PE.events });   // V4.127: the page hands the panel its paper's events
     await until(function () { return document.getElementById('pe-gt-secref'); }, 3000);
     ck('+ Section button rendered', !!document.getElementById('pe-gt-secref'), true);
     ck('• List button rendered', !!document.getElementById('pe-gt-ul'), true);

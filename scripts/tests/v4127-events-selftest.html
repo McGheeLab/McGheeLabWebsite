@@ -1,0 +1,150 @@
+<!-- V4.127 selftest — the paper's own events, and typing that repaints nothing else (audit C5).
+     Drives the REAL editor and equations panel against a real Y.Doc, in ?paper=selftest mode:
+       A. the session's events reach their listeners and the page's window, and come back from it once
+       B. typing words in one paragraph repaints no other paragraph and sends no paper-equations-changed
+       C. typing a citation repaints the paragraphs whose chips can change, and only those
+       D. bindings let go of their listeners when unbound
+     Run: node scripts/tests/paper-core-pages.run.mjs v4127-events-selftest -->
+<!doctype html><html><head><meta charset="utf-8"><title>V4.127 selftest</title>
+<script>if (!/[?&]paper=/.test(location.search)) location.replace(location.pathname + "?paper=selftest");</script>
+<link rel="stylesheet" href="/rm/css/paper-editor.css">
+</head><body>
+<h1>V4.127 selftest</h1>
+<pre id="r" data-pass="0" data-fail="0" data-detail="">running…</pre>
+<div class="pe-topbar" hidden><input type="text" id="pe-title"><select id="pe-status"></select><div id="pe-savestate"></div></div>
+<div id="pe-readonly-banner" hidden></div><ul id="pe-outline"></ul>
+<button id="pe-add-section-btn"></button><button id="pe-appendix-btn"></button>
+<div id="pe-paragraph-skel"></div><select id="pe-view-filter"></select><select id="pe-status-filter"></select>
+<div id="pe-content" hidden></div>
+<div id="pe-global-toolbar"></div>
+<div id="p2" class="pe-block-content"></div>
+<div id="p3" class="pe-block-content"></div>
+<script>
+  window.__errs = [];
+  addEventListener('error', function (e) { window.__errs.push(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
+  window.alert = function (m) { window.__errs.push('alert(): ' + m); };
+  window.confirm = function (m) { window.__errs.push('confirm(): ' + m); return false; };
+  window.prompt = function (m) { window.__errs.push('prompt(): ' + m); return null; };
+</script>
+<script src="/rm/js/icons.js"></script>
+<script src="/rm/js/paper-layout-rules.js"></script>
+<script src="/rm/js/paper-schemas.js"></script>
+<script src="/rm/js/paper-core-tokens.js"></script>
+<script src="/rm/js/paper-tree-build.js"></script>
+<script src="/rm/js/paper-core-session.js"></script>
+<script src="/rm/js/paper-editor.js"></script>
+<script src="/rm/js/paper-equations.js"></script>
+<script type="module">
+import * as Y from '/rm/vendor/yjs/yjs.mjs';
+var pass = 0, fail = 0, detail = [];
+function ck(name, got, want) {
+  var ok = JSON.stringify(got) === JSON.stringify(want);
+  if (ok) pass++; else { fail++; detail.push(name + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)); }
+}
+function done() {
+  var r = document.getElementById('r');
+  r.dataset.pass = String(pass); r.dataset.fail = String(fail);
+  r.dataset.detail = detail.concat(window.__errs.map(function (e) { return 'UNCAUGHT: ' + e; })).join(' | ');
+  r.textContent = pass + ' pass, ' + fail + ' fail\n' + r.dataset.detail;
+  r.setAttribute('data-done', '1');
+}
+var tick = function () { return new Promise(function (res) { setTimeout(res, 0); }); };
+try {
+  var PE = window.PaperEditor, S = PE.events;
+
+  /* ── A. the session's events ── */
+  var heard = [], onWindow = 0, fromWindow = 0;
+  var offA = S.on('paper-values-changed', function (ev) { heard.push(ev.type); });
+  var wl = function () { onWindow++; };
+  window.addEventListener('paper-values-changed', wl);
+  S.emit('paper-values-changed');
+  ck('a session event reaches its listener', heard, ['paper-values-changed']);
+  ck('… and this page\'s window, once', onWindow, 1);
+  window.dispatchEvent(new CustomEvent('paper-values-changed'));
+  ck('a window event reaches the session\'s listeners, once', heard.length, 2);
+  ck('… and does not come back to the window', onWindow, 2);
+  offA();
+  S.emit('paper-values-changed');
+  ck('off() stops a listener', heard.length, 2);
+  window.removeEventListener('paper-values-changed', wl);
+  var d0 = null;
+  var offD = S.on('paper-focus-changed', function (ev) { d0 = ev.detail; });
+  S.emit('paper-focus-changed', { blockId: 'b1' });
+  ck('detail is handed on as ev.detail', d0, { blockId: 'b1' });
+  offD();
+
+  /* ── a paper: one section, three paragraphs ── */
+  var doc = new Y.Doc();
+  var paperMap = doc.getMap('paper');
+  var sections = new Y.Array(), lib = new Y.Array(), figs = new Y.Array(), tabs = new Y.Array();
+  doc.transact(function () {
+    paperMap.set('sections', sections); paperMap.set('equation_library', lib);
+    paperMap.set('figure_unplaced', figs); paperMap.set('table_unplaced', tabs);
+    var sec = new Y.Map(); sections.push([sec]);
+    sec.set('id', 'sec1'); sec.set('kind', 'results'); sec.set('label', new Y.Text('Results'));
+    var kids = new Y.Array(); sec.set('children', kids);
+    [['p1', 'Typing here.'], ['p2', 'As shown before [@a].'], ['p3', 'Plain words only.']].forEach(function (x) {
+      var b = new Y.Map(); kids.push([b]);
+      b.set('id', x[0]); b.set('kind', 'paragraph'); b.set('status', 'draft');
+      b.set('skeleton', new Y.Text('')); b.set('body', new Y.Text(x[1])); b.set('attrs', new Y.Map());
+    });
+  });
+  var st = S.state;
+  st.Y = Y; st.paperMap = paperMap; st.sectionsArr = sections; st.conn = { Y: Y, yDoc: doc };
+  window.PaperEquations.attach({ events: S });
+  await tick(); await tick();
+  var kidsOf = function () { return sections.get(0).get('children'); };
+  var body = function (i) { return kidsOf().get(i).get('body'); };
+
+  var el2 = document.getElementById('p2'), el3 = document.getElementById('p3');
+  var opts = { renderHtml: PE.renderParagraphBodyHtml, renderChipsHtml: PE.renderChipsOnlyBodyHtml };
+  var unbind2 = PE.bindYTextToContentEditable(body(1), el2, opts);
+  var unbind3 = PE.bindYTextToContentEditable(body(2), el3, opts);
+  await tick();
+  var muts = { p2: 0, p3: 0 };
+  new MutationObserver(function (rs) { muts.p2 += rs.length; }).observe(el2, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(function (rs) { muts.p3 += rs.length; }).observe(el3, { childList: true, subtree: true, characterData: true });
+  var sent = { eq: 0, panel: 0 };
+  S.on('paper-equations-changed', function () { sent.eq++; });
+  S.on('paper-panel-changed', function () { sent.panel++; });
+
+  /* ── B. typing words in p1 ── */
+  var words = ' and then some more words';
+  for (var i = 0; i < words.length; i++) {
+    doc.transact(function () { body(0).insert(body(0).length, words[i]); });
+    await tick();
+  }
+  ck('typing words: p1 holds them', body(0).toString(), 'Typing here. and then some more words');
+  ck('typing words repaints no other paragraph (the one with a citation)', muts.p2, 0);
+  ck('… nor the plain one', muts.p3, 0);
+  ck('typing words sends no paper-equations-changed', sent.eq, 0);
+  ck('… but the paper still says it changed (word counts, the guide)', sent.panel >= words.length, true);
+
+  /* ── C. typing a citation into p1 ── */
+  var cite = ' [@b]';
+  for (var j = 0; j < cite.length; j++) {
+    doc.transact(function () { body(0).insert(body(0).length, cite[j]); });
+    await tick();
+  }
+  ck('a citation completed in p1 sends paper-equations-changed, once', sent.eq, 1);
+  ck('… which repaints the paragraph whose citation number can change', muts.p2 > 0, true);
+  ck('… and not the one with no chips', muts.p3, 0);
+  var before = sent.eq;
+  doc.transact(function () { body(0).delete(body(0).length - 5, 5); });
+  await tick();
+  ck('removing the citation sends it again', sent.eq, before + 1);
+  var b2 = sent.eq;
+  doc.transact(function () { kidsOf().get(2).set('status', 'needs-review'); });
+  await tick();
+  ck('a change that is not typing (a status) still repaints', sent.eq, b2 + 1);
+
+  /* ── D. unbinding lets go ── */
+  var n0 = S.listenerCount();
+  unbind2(); unbind3();
+  ck('each unbound paragraph lets go of its two listeners', n0 - S.listenerCount(), 4);
+} catch (e) {
+  fail++; detail.push('THREW: ' + (e && e.stack || e));
+}
+done();
+</script>
+</body></html>

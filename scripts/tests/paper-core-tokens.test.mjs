@@ -83,6 +83,16 @@ for (let c = 0; c < 2000; c++) {
 }
 eq('2000 random paragraphs: every chip covers exactly its source', same, 2000);
 
+console.log('\n── signature (V4.127): what other paragraphs can see of this one ──');
+const SG = T.signature;
+eq('words around tokens do not change it', SG('A [@k] b [!fig:f] c'), SG('Another [@k] text [!fig:f] here'));
+eq('no tokens: empty', SG('Just words, [not a token] and $x$.'), '');
+eq('adding a citation changes it', SG('a [@k] b') === SG('a [@k] [@j] b'), false);
+eq('reordering two citations changes it', SG('[@a] [@b]') === SG('[@b] [@a]'), false);
+eq('editing inside a token changes it', SG('[!val:Tg]') === SG('[!val:Tm]'), false);
+eq('a token being typed counts only once it is closed', SG('see [@smi'), '');
+eq('footnotes and items count', SG('x [^note] [@item:24WP]'), '[^note]\u0001[@item:24WP]');
+
 console.log('\n── helpers ──');
 eq('findFootnoteEnd: the closing bracket', T.findFootnoteEnd('[^a [b] c] d', 2), 9);
 eq('findFootnoteEnd: unclosed', T.findFootnoteEnd('[^a [b] c', 2), -1);

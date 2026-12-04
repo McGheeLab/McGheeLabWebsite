@@ -132,8 +132,10 @@
     visualBtn.addEventListener('click', function () { if (!visualOn) openVisual(); });
   }
 
-  function attach() {
+  function attach(opts) {
     if (_state.attached) return;
+    /* V4.127 — the paper's events (its session): on(name, fn) → off, emit(name, detail) */
+    _state.events = (opts && opts.events) || null;
     if (!window.PaperEditor) {
       console.warn('[paper-equations] PaperEditor not loaded; deferring attach.');
       return;
@@ -175,7 +177,7 @@
   function _installCitationIndexListener() {
     if (_state._citIdxBound) return;
     _state._citIdxBound = true;
-    window.addEventListener('paper-citations-loaded', function () {
+    if (_state.events) _state.events.on('paper-citations-loaded', function () {
       if (_activeTab === 'references' && _state.panel && !_state.panel.hidden) {
         _refreshReferencesSection();
       }
@@ -716,7 +718,18 @@
     }
     var sections = paperMap.get('sections');
     if (sections && typeof sections.observeDeep === 'function') {
-      _state.sectionsObserver = function () { _refreshPanel(); _refreshDocChips(); };
+      /* V4.127 (audit C5) — every keystroke anywhere in the paper used to land here and repaint every paragraph
+       * on the page that holds a chip. Typing words in a paragraph changes no chip, so a change that only edits a
+       * paragraph's text and leaves its citations, references, values and footnotes as they were
+       * (PaperCoreTokens.signature) repaints none: it still says the paper changed (paper-panel-changed: word
+       * counts, the writing guide's checks) and refreshes the panel. Anything else (a block added, moved or
+       * deleted, a label, a caption, a status, a token) repaints as before. */
+      _primeSignatures(sections);
+      _state.sectionsObserver = function (events) {
+        _refreshPanel();
+        if (_onlyProseTyping(events)) { if (_state.events) _state.events.emit('paper-panel-changed'); return; }
+        _refreshDocChips();
+      };
       sections.observeDeep(_state.sectionsObserver);
     }
     /* V3.132 — observe unplaced libraries so panel refreshes when an
@@ -732,6 +745,49 @@
       tabLib.observeDeep(_state.tabLibObserver);
     }
   }
+  /* V4.127 — what each paragraph text's tokens were when last seen (WeakMap: a deleted paragraph's entry goes with it) */
+  var _signatures = (typeof WeakMap === 'function') ? new WeakMap() : null;
+  var _SIG = function (t) { return window.PaperCoreTokens ? window.PaperCoreTokens.signature(t) : null; };
+  function _isProseText(ev) {
+    /* the path from the sections array: [i, 'children', j, 'body' | 'skeleton'] or
+     * [i, 'children', j, 'skeleton_items', k, 'text'], in a paragraph */
+    var p = ev && ev.path;
+    if (!p || p.length < 4 || p[1] !== 'children') return false;
+    var last = p[p.length - 1];
+    var ok = (p.length === 4 && (last === 'body' || last === 'skeleton')) ||
+      (p.length === 6 && p[3] === 'skeleton_items' && last === 'text');
+    if (!ok || !ev.target || typeof ev.target.toString !== 'function' || !ev.delta) return false;
+    var block = p.length === 4 ? ev.target.parent : (ev.target.parent && ev.target.parent.parent && ev.target.parent.parent.parent);
+    return !!(block && typeof block.get === 'function' && block.get('kind') === 'paragraph');
+  }
+  function _onlyProseTyping(events) {
+    if (!_signatures || !window.PaperCoreTokens || !events || !events.length) return false;
+    var quiet = true;
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      if (!_isProseText(ev)) { quiet = false; continue; }
+      var now = _SIG(ev.target.toString());
+      if (!_signatures.has(ev.target) || _signatures.get(ev.target) !== now) quiet = false;
+      _signatures.set(ev.target, now);
+    }
+    return quiet;
+  }
+  function _primeSignatures(sections) {
+    if (!_signatures || !window.PaperCoreTokens) return;
+    try {
+      sections.forEach(function (sec) {
+        var kids = sec && sec.get && sec.get('children');
+        if (!kids || !kids.forEach) return;
+        kids.forEach(function (b) {
+          if (!b || !b.get || b.get('kind') !== 'paragraph') return;
+          ['body', 'skeleton'].forEach(function (k) { var t = b.get(k); if (t && typeof t.toString === 'function') _signatures.set(t, _SIG(t.toString())); });
+          var items = b.get('skeleton_items');
+          if (items && items.forEach) items.forEach(function (it) { var t = it && it.get && it.get('text'); if (t) _signatures.set(t, _SIG(t.toString())); });
+        });
+      });
+    } catch (e) { /* a paper still loading is primed by its first change instead */ }
+  }
+
   function _teardownSubscriptions() {
     var paperMap = window.PaperEditor.getPaperMap && window.PaperEditor.getPaperMap();
     if (paperMap) {
@@ -769,10 +825,9 @@
      * is the new umbrella name covering equations / figures / tables /
      * references — V3.115+ listeners use this. Once the V3.114/V3.115
      * land, the legacy alias can be retired. */
-    try {
-      window.dispatchEvent(new CustomEvent('paper-equations-changed'));
-      window.dispatchEvent(new CustomEvent('paper-panel-changed'));
-    } catch (e) { /* ignore */ }
+    if (!_state.events) return;
+    _state.events.emit('paper-equations-changed');
+    _state.events.emit('paper-panel-changed');
   }
 
   /* V3.124 — resize the slide-out pane via mouse drag on its left edge.
@@ -1499,7 +1554,7 @@
     if (_activeTab === 'values') {
       /* V3.645 — rendered by paper-values.js (idempotent, like Guide). */
       if (window.PaperValues) {
-        window.PaperValues.buildTabContent(document.getElementById('pe-values-root'));
+        window.PaperValues.buildTabContent(document.getElementById('pe-values-root'), _state.events);
       }
       return;
     }

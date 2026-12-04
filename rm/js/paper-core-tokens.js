@@ -13,6 +13,8 @@
  *        mode 'prose': everything above; 'chips': only the bracket tokens (the rest stays as text to type in).
  *        R holds the renderers (below); the scanner decides what is a token and where it ends, R draws it.
  *   PaperCoreTokens.findFootnoteEnd(text, from), escapeChar(c), escape(s)
+ *   PaperCoreTokens.signature(text)        → string: the paragraph's bracket tokens in order, and nothing else. What
+ *        other paragraphs show (citation numbers, reference chips) can change only when a signature changes.
  *
  * Renderers R (each returns HTML; all are required for the mode that uses them):
  *   text(char)                       one plain character, escaped ('<br>' for a line break)
@@ -226,8 +228,21 @@
     return out;
   }
 
+  /* V4.127 — the bracket tokens of a text, in order, as one string. Typing words between them leaves it unchanged;
+   * adding, removing, reordering or editing a citation, reference, value, item or footnote changes it. */
+  function signature(text) {
+    text = String(text || '');
+    var out = [], i = text.indexOf('[');
+    while (i >= 0) {
+      var b = bracketAt(text, i);
+      if (b) { out.push(text.slice(i, b.end)); i = text.indexOf('[', b.end); }
+      else i = text.indexOf('[', i + 1);
+    }
+    return out.join('\u0001');
+  }
+
   root.PaperCoreTokens = {
-    render: render, findFootnoteEnd: findFootnoteEnd, bracketAt: bracketAt,
+    render: render, findFootnoteEnd: findFootnoteEnd, bracketAt: bracketAt, signature: signature,
     escapeChar: escapeChar, escape: escape,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -23,7 +23,7 @@
  * chips render exactly as before.
  *
  * Public surface:
- *   PaperCiteStyle.init(paperId)   → Promise (never rejects)
+ *   PaperCiteStyle.init(paperId, events)   → Promise (never rejects); events: the paper's session (on, emit)
  *   PaperCiteStyle.getFamily()     → family string | null
  *   PaperCiteStyle.getNumber(key)  → 1-based number | null
  */
@@ -36,7 +36,8 @@
   var _numbers = null;        // {key → n} cache
   var _numbersDirty = true;
 
-  window.addEventListener('paper-panel-changed', function () { _numbersDirty = true; });
+  var _events = null;         // V4.127 — the paper's events, from init
+  var _offPanel = null;
 
   function _yStr(y) {
     if (!y) return '';
@@ -112,7 +113,12 @@
   }
 
   window.PaperCiteStyle = {
-    init: function (paperId) {
+    init: function (paperId, events) {
+      if (events && events !== _events) {
+        if (_offPanel) _offPanel();
+        _events = events;
+        _offPanel = events.on('paper-panel-changed', function () { _numbersDirty = true; });
+      }
       /* firebridge is a top-level `const` in firebase-bridge.js — a lexical
        * global, NOT a window property, so `window.firebridge` is ALWAYS
        * undefined. The old `!window.firebridge` guard therefore bailed on
@@ -178,7 +184,7 @@
             /* Repaint already-rendered bodies. The editor's bound
              * contenteditables listen for this event and re-render when
              * their source contains chip tokens. */
-            try { window.dispatchEvent(new CustomEvent('paper-equations-changed')); } catch (e) {}
+            if (_events) _events.emit('paper-equations-changed');
           } else {
             console.info('[paper-cite-style] template has no known render_family:', tpl && tpl.id);
           }
@@ -187,7 +193,7 @@
           /* Template fetch itself failed. Grants still render numeric; other
            * paper types keep the legacy Author-Year rendering. */
           var fam = _grantFallbackFamily();
-          if (fam) { _family = fam; _numbersDirty = true; try { window.dispatchEvent(new CustomEvent('paper-equations-changed')); } catch (ev) {} }
+          if (fam) { _family = fam; _numbersDirty = true; if (_events) _events.emit('paper-equations-changed'); }
           else console.info('[paper-cite-style] no template style loaded:', e && e.message);
         });
     },

@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.127] — 2026-12-04 — Paper core, slice 4: a paper's own events, and typing that repaints nothing else
+
+Plan: [CodeLog/ClaudesPlan/V4.127_paper_core_events.md](../ClaudesPlan/V4.127_paper_core_events.md). Phase 5 of the
+paper program, slice 4 of 9. RM page files only.
+
+### Fixed
+- **Typing no longer repaints every other paragraph (audit C5).** Each keystroke anywhere in a paper repainted every
+  paragraph on the page that held a citation, reference or value. Now only a change to a paragraph's tokens (or to
+  anything other than paragraph text) does; plain typing still updates word counts and the writing guide.
+  `PaperCoreTokens.signature(text)` (new) is what decides.
+
+### Changed
+- **The session's own events** (`rm/js/paper-core-session.js`: `on(name, fn)` → `off`, `emit(name, detail)`,
+  `on('*')`, `listenerCount()`). The ten window-wide `paper-*` events of the paper modules are now the session's:
+  the editor (10 sends, 4 listeners), the block renderers (through `ctx.on`, released on cleanup), the equations
+  panel (`attach({ events })`), the values page, the citation style (`init(paperId, events)`) and the review drawer.
+  The RM page relays them to and from the window for its own modules (Document view, writing guide, evidence inbox,
+  claims bridge), once each way. `host.emit` is gone.
+
+### Tests
+- `scripts/tests/v4127-events-selftest.html` (17, real editor and panel): the relay, and C5 (25 keystrokes repaint
+  nothing else; on V4.126's panel the same test counts 25 repaints). `paper-core-session.test.mjs` 47 (the events),
+  `paper-core-tokens.test.mjs` 37 (the signature).
+
 ## [V4.126] — 2026-12-04 — Paper core, slice 3: a paper's session holds its state, its lookups and its changes
 
 Plan: [CodeLog/ClaudesPlan/V4.126_paper_core_session.md](../ClaudesPlan/V4.126_paper_core_session.md). Phase 5 of

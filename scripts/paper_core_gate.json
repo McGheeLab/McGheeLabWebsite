@@ -5,35 +5,35 @@
    "dialog": 24,
    "navigate": 7,
    "byId": 27,
-   "paperEvent": 18,
+   "paperEvent": 0,
    "hostGlobal": 248
   },
   "rm/js/paper-blocks.js": {
    "dialog": 0,
    "navigate": 0,
    "byId": 1,
-   "paperEvent": 16,
+   "paperEvent": 0,
    "hostGlobal": 103
   },
   "rm/js/paper-equations.js": {
    "dialog": 19,
    "navigate": 1,
    "byId": 38,
-   "paperEvent": 3,
+   "paperEvent": 0,
    "hostGlobal": 280
   },
   "rm/js/paper-values.js": {
    "dialog": 0,
    "navigate": 0,
    "byId": 0,
-   "paperEvent": 2,
+   "paperEvent": 0,
    "hostGlobal": 18
   },
   "rm/js/paper-cite-style.js": {
    "dialog": 0,
    "navigate": 0,
    "byId": 0,
-   "paperEvent": 3,
+   "paperEvent": 0,
    "hostGlobal": 13
   },
   "rm/js/paper-versions.js": {
@@ -54,7 +54,7 @@
    "dialog": 0,
    "navigate": 0,
    "byId": 0,
-   "paperEvent": 4,
+   "paperEvent": 0,
    "hostGlobal": 0
   },
   "rm/js/paper-review-core.js": {

@@ -13,8 +13,15 @@
  *   notice(msg)            tell the person something (a change that was refused, and why)
  *   confirm(msg) → bool    ask before deleting a section (the RM page asks with the browser's dialog until slice 8)
  *   userName()             the name to record on a section marked complete or for revision
- *   emit(name)             something others on the page draw from changed ('paper-panel-changed',
- *                          'paper-values-changed'); the session's own events replace these in slice 4
+ *
+ * Events (V4.127): s.on(name, fn) → off; s.emit(name, detail). A listener is called with { type, detail }, the shape
+ * of the window event it replaces; s.on('*', fn) hears every event as fn(name, detail). Nothing goes to the window:
+ * two papers open on one page hear only their own. The RM page relays them to the window for its own modules.
+ *   paper-panel-changed      a section's status, or the numbering of equations, figures or tables, may have changed
+ *   paper-equations-changed  chips that show a number or a library entry should repaint
+ *   paper-values-changed     the value library changed
+ *   paper-presence-changed, paper-focus-changed, paper-comment-counts-changed, paper-review-changed,
+ *   paper-citations-loaded, paper-value-chip-click, paper-claims-changed
  *
  * Moved from rm/js/paper-editor.js without rewriting: the functions below are the editor's, and the editor's
  * names now point here. The three tree builders are rm/js/paper-tree-build.js's, which the editor had copied.
@@ -25,8 +32,33 @@
   function create(opts) {
     opts = opts || {};
     var host = opts.host || {};
-    ['notice', 'confirm', 'userName', 'emit'].forEach(function (k) { if (typeof host[k] !== 'function') throw new Error('PaperCoreSession: host.' + k + ' is required'); });
+    ['notice', 'confirm', 'userName'].forEach(function (k) { if (typeof host[k] !== 'function') throw new Error('PaperCoreSession: host.' + k + ' is required'); });
     var ITEM_TOKEN_PREFIX = 'item:';
+
+    /* V4.127 — the session's own events (see the header). */
+    var listeners = Object.create(null);
+    function on(name, fn) {
+      (listeners[name] || (listeners[name] = [])).push(fn);
+      return function off() {
+        var a = listeners[name];
+        var i = a ? a.indexOf(fn) : -1;
+        if (i >= 0) a.splice(i, 1);
+      };
+    }
+    function emit(name, detail) {
+      var ev = { type: name, detail: detail };
+      (listeners[name] || []).slice().forEach(function (fn) {
+        try { fn(ev); } catch (e) { console.error('[paper session] a listener for ' + name + ' failed:', e); }
+      });
+      (listeners['*'] || []).slice().forEach(function (fn) {
+        try { fn(name, detail); } catch (e) { console.error('[paper session] a listener for every event failed:', e); }
+      });
+    }
+    function listenerCount() {
+      var n = 0;
+      for (var k in listeners) n += listeners[k].length;
+      return n;
+    }
     var state = {
     paperId: opts.paperId || '',
     meta: null,
@@ -831,7 +863,7 @@
       }, 'section-status');
       /* Cite numbers / word badges refresh; the map observer already
        * triggered the re-render. */
-      host.emit('paper-panel-changed');
+      emit('paper-panel-changed');
     }
 
     /* V3.416 — headless section creation (the Document view's Insert menu
@@ -984,7 +1016,7 @@
     }
 
     function _broadcastValuesChanged() {
-      host.emit('paper-values-changed');
+      emit('paper-values-changed');
     }
 
     function addValueEntry(opts) {
@@ -1584,6 +1616,9 @@
 
     return {
       state: state,
+      on: on,
+      emit: emit,
+      listenerCount: listenerCount,
       findSection: findSection,
       addParagraph: addParagraph,
       _seedTableAttrs: _seedTableAttrs,

@@ -31,9 +31,28 @@
     notice: function (msg) { if (window.TOAST && window.TOAST.info) window.TOAST.info(msg); else setSaveStatus(msg, 'err'); },
     confirm: function (msg) { return confirm(msg); },
     userName: function () { var prof = firebridge.getProfile(), user = firebridge.getUser(); return (prof && prof.name) || (user && user.email) || 'unknown'; },
-    emit: function (name) { window.dispatchEvent(new CustomEvent(name)); },
   } });
   var state = _session.state;
+  /* V4.127 — the paper modules hear the session's events; this page's own modules (the Document view, the writing
+   * guide, the evidence inbox, the claims bridge) still listen on the window and send there. The page relays both
+   * ways; the flag stops an event coming back to where it started. */
+  var _RELAYED = ['paper-presence-changed', 'paper-review-changed', 'paper-comment-counts-changed', 'paper-panel-changed',
+    'paper-citations-loaded', 'paper-focus-changed', 'paper-value-chip-click', 'paper-equations-changed',
+    'paper-values-changed', 'paper-claims-changed'];
+  var _relaying = false;
+  _session.on('*', function (name, detail) {
+    if (_relaying) return;
+    _relaying = true;
+    try { window.dispatchEvent(new CustomEvent(name, detail === undefined ? undefined : { detail: detail })); }
+    finally { _relaying = false; }
+  });
+  _RELAYED.forEach(function (name) {
+    window.addEventListener(name, function (e) {
+      if (_relaying) return;
+      _relaying = true;
+      try { _session.emit(name, e.detail === null ? undefined : e.detail); } finally { _relaying = false; }
+    });
+  });
   var findSection = _session.findSection,
     addParagraph = _session.addParagraph,
     _seedTableAttrs = _session._seedTableAttrs,
@@ -309,7 +328,7 @@
     /* V3.344 — load the paper's export-template citation style so chips
      * render as the journal will typeset them (superscript / [1] / (1) /
      * author-year). Non-blocking; falls back to Author-Year labels. */
-    if (window.PaperCiteStyle) window.PaperCiteStyle.init(state.paperId);
+    if (window.PaperCiteStyle) window.PaperCiteStyle.init(state.paperId, _session);
     // V3.741 — `locked` is the belt-and-braces kill-switch: the server rule
     // refuses yjs_updates while checked out, this stops them being queued.
     var conn = await window.PaperYjs.connect(state.paperId, { locked: checkedOut });
@@ -331,7 +350,7 @@
     // Yjs subscriptions so token chips and the panel stay live. Must
     // run AFTER paperMap is set on state since attach() reads from it.
     if (window.PaperEquations && typeof window.PaperEquations.attach === 'function') {
-      try { window.PaperEquations.attach(); }
+      try { window.PaperEquations.attach({ events: _session }); }
       catch (err) { console.warn('[paper-editor] PaperEquations.attach failed:', err); }
     }
 
@@ -368,7 +387,7 @@
      * (unless the user is mid-edit in a block). This is the fix that makes
      * citations actually flip to the journal's numbering on load. */
     if (window.PaperCiteStyle && window.PaperCiteStyle.init) {
-      window.PaperCiteStyle.init(state.paperId).then(function () {
+      window.PaperCiteStyle.init(state.paperId, _session).then(function () {
         if (!(window.PaperCiteStyle.getFamily && window.PaperCiteStyle.getFamily())) return;
         if (document.activeElement && document.activeElement.classList &&
             document.activeElement.classList.contains('pe-block-content')) return;
@@ -470,7 +489,7 @@
       state.presenceList = arr;
       renderPresenceRow();
       // Notify all rendered blocks so their presence dots update.
-      window.dispatchEvent(new CustomEvent('paper-presence-changed'));
+      _session.emit('paper-presence-changed');
     });
 
     // Live comment subscription (Phase D).
@@ -1311,6 +1330,7 @@
          * when the pane is closed or already targeting this block. */
         _maybeRefocusCommentsPane(blockId);
       },
+      on: _session.on,   // V4.127 — the session's events
       registerSubscription: function (yMap, unobserve) {
         state.blockSubscriptions.push({ yMap: yMap, unobserve: unobserve });
       },
@@ -2164,8 +2184,8 @@
         reviewBtnEl.textContent = 'Review' + (n ? ' ' + n : '');
       };
       drawReviewBtn();
-      window.addEventListener('paper-review-changed', drawReviewBtn);
-      window.addEventListener('paper-comment-counts-changed', drawReviewBtn);
+      _session.on('paper-review-changed', drawReviewBtn);
+      _session.on('paper-comment-counts-changed', drawReviewBtn);
       reviewBtnEl.addEventListener('click', function () { window.PaperReview.open({}); });
       topbarEl.insertBefore(reviewBtnEl, saveStateEl);
     }
@@ -2770,7 +2790,7 @@
           renderCommentsList();
         }
         // Notify each rendered block toolbar to refresh its chip.
-        window.dispatchEvent(new CustomEvent('paper-comment-counts-changed'));
+        _session.emit('paper-comment-counts-changed');
       },
       error: function (err) {
         console.warn('[paper-editor] comments subscription error:', err.message);
@@ -2850,7 +2870,7 @@
     if (!on) {
       commentsState.resolved = [];
       _mergeCommentDocs(); recomputeCommentCounts(); renderCommentsList();
-      window.dispatchEvent(new CustomEvent('paper-comment-counts-changed'));
+      _session.emit('paper-comment-counts-changed');
       return Promise.resolve();
     }
     return firebridge.db().collection('papers').doc(state.paperId).collection('comments')
@@ -2859,7 +2879,7 @@
         if (!commentsState.showResolved) return;
         commentsState.resolved = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
         _mergeCommentDocs(); recomputeCommentCounts(); renderCommentsList();
-        window.dispatchEvent(new CustomEvent('paper-comment-counts-changed'));
+        _session.emit('paper-comment-counts-changed');
       }, function (err) {
         console.warn('[paper-editor] resolved comments could not be read:', err && err.message);
       });
@@ -3900,6 +3920,7 @@
       },
       richTextKeydown: richTextKeydownHandler,
       comments: window.PaperComments,
+      events: _session,   // V4.127 — on(name, fn) → off, emit(name, detail)
     };
   }
 
@@ -3955,7 +3976,7 @@
       state.activeSectionId = arr[0] ? arr[0].get('id') : null;
     }
     render();
-    window.dispatchEvent(new CustomEvent('paper-panel-changed'));
+    _session.emit('paper-panel-changed');
   }
 
   function openVersionsPanel() {
@@ -4428,7 +4449,7 @@
       state.citationList = list;
       state.citationIndexLoadedAt = Date.now();   // V3.351 — staleness window
       // Re-render any already-displayed paragraphs so chips pick up tooltips.
-      window.dispatchEvent(new CustomEvent('paper-citations-loaded'));
+      _session.emit('paper-citations-loaded');
       return byKey;
     }).catch(function (err) {
       console.warn('[paper-editor] failed to load items.json for citation index:', err.message);
@@ -4553,7 +4574,7 @@
     });
   }
   var _wordBadgeTimer = null;
-  window.addEventListener('paper-panel-changed', function () {
+  _session.on('paper-panel-changed', function () {
     if (_wordBadgeTimer) return;
     _wordBadgeTimer = setTimeout(function () {
       _wordBadgeTimer = null;
@@ -4586,9 +4607,7 @@
     if (key === _lastGuideFocusKey) return;
     _lastGuideFocusKey = key;
     try {
-      window.dispatchEvent(new CustomEvent('paper-focus-changed', {
-        detail: { sectionId: sectionId, sectionKind: sectionKind, blockId: blockId, blockKind: blockKind },
-      }));
+      _session.emit('paper-focus-changed', { sectionId: sectionId, sectionKind: sectionKind, blockId: blockId, blockKind: blockKind });
     } catch (e) {}
   }
 
@@ -6554,9 +6573,7 @@
         if (vKey) {
           ev.preventDefault();
           ev.stopPropagation();
-          window.dispatchEvent(new CustomEvent('paper-value-chip-click', {
-            detail: { key: vKey, anchor: valEl },
-          }));
+          _session.emit('paper-value-chip-click', { key: vKey, anchor: valEl });
           return;
         }
       }
@@ -6706,14 +6723,14 @@
       if (v.indexOf('[!eqi:') === -1 && v.indexOf('[!eqr:') === -1 && v.indexOf('[!fig:') === -1 && v.indexOf('[!tab:') === -1 && v.indexOf('[!val:') === -1 && v.indexOf('[@') === -1) return;
       applyRendered(el, v, renderFn, fireOnRendered);
     };
-    window.addEventListener('paper-equations-changed', onEquationsChanged);
+    var offEquations = _session.on('paper-equations-changed', onEquationsChanged);
     /* V3.645 — the Values page fires its own event; same repaint. */
-    window.addEventListener('paper-values-changed', onEquationsChanged);
+    var offValues = _session.on('paper-values-changed', onEquationsChanged);
 
     return function unbind() {
       yText.unobserve(observer);
-      window.removeEventListener('paper-equations-changed', onEquationsChanged);
-      window.removeEventListener('paper-values-changed', onEquationsChanged);
+      offEquations();
+      offValues();
     };
   }
 
@@ -7098,6 +7115,7 @@
 
 
   window.PaperEditor = {
+    events: _session,   // V4.127 — this page's paper's events: on(name, fn) → off, emit(name, detail)
     session: session,                                   // V4.121 — what a panel needs of this page
     bindYTextToContentEditable: bindYTextToContentEditable,
     bindYTextToInput: bindYTextToInput,
@@ -7272,10 +7290,10 @@
   // source containing `[@`, and skips elements that are focused), so the
   // broadcast does the visible work without touching the DOM the caret
   // lives in.
-  window.addEventListener('paper-citations-loaded', function () {
+  _session.on('paper-citations-loaded', function () {
     try {
-      window.dispatchEvent(new CustomEvent('paper-equations-changed'));
-      window.dispatchEvent(new CustomEvent('paper-panel-changed'));
+      _session.emit('paper-equations-changed');
+      _session.emit('paper-panel-changed');
     } catch (e) { /* ignore */ }
   });
 

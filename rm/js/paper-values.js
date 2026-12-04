@@ -86,13 +86,13 @@
 
   /* ── Rendering ────────────────────────────────────────────────── */
 
-  function buildTabContent(rootEl) {
+  function buildTabContent(rootEl, events) {
     if (!rootEl) return;
     _root = rootEl;
-    if (!_wired) {
+    if (!_wired && events) {   // V4.127 — the paper's events, from the panel
       _wired = true;
       /* A chip clicked in prose opens that key's fold-out here. */
-      window.addEventListener('paper-value-chip-click', function (ev) {
+      events.on('paper-value-chip-click', function (ev) {
         var key = ev && ev.detail && ev.detail.key;
         if (!key) return;
         _expanded[key] = true;
@@ -103,7 +103,7 @@
         var row = _root && _root.querySelector('[data-val-row="' + CSS.escape(key) + '"]');
         if (row && row.scrollIntoView) row.scrollIntoView({ block: 'center' });
       });
-      window.addEventListener('paper-values-changed', function () { if (_root) render(); });
+      events.on('paper-values-changed', function () { if (_root) render(); });
     }
     render();
   }

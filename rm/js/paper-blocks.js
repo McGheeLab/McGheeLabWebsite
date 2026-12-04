@@ -144,7 +144,7 @@
       });
       bar.appendChild(sugBtn);
     }
-    window.addEventListener('paper-review-changed', refreshSuggestCount);
+    var offReview = ctx.on('paper-review-changed', refreshSuggestCount);
     var onCountsChanged = function () {
       refreshCommentCount();
       /* V3.216 — re-overlay anchored highlights so adds / resolves /
@@ -157,7 +157,7 @@
         window.PaperComments.applyHighlights(bdEl, blockId);
       }
     };
-    window.addEventListener('paper-comment-counts-changed', onCountsChanged);
+    var offCounts = ctx.on('paper-comment-counts-changed', onCountsChanged);
 
     /* Block actions (delete). */
     var actions = document.createElement('div');
@@ -353,7 +353,7 @@
       refreshBlockPresence(presenceWrap, ctx, blockId);
       refreshBlockLock(wrap, bdEl, lockBadge, ctx, blockId);
     };
-    window.addEventListener('paper-presence-changed', onPresenceChanged);
+    var offPresence = ctx.on('paper-presence-changed', onPresenceChanged);
     /* Apply initial lock state at render time too (presence is already
      * cached when the block mounts mid-session). */
     refreshBlockLock(wrap, bdEl, lockBadge, ctx, blockId);
@@ -364,9 +364,9 @@
         try { skOutline.unbind(); } catch (e) {}
         try { bdUnbind(); } catch (e) {}
         try { yBlock.unobserve(blockObserver); } catch (e) {}
-        window.removeEventListener('paper-presence-changed', onPresenceChanged);
-        window.removeEventListener('paper-comment-counts-changed', onCountsChanged);
-        window.removeEventListener('paper-review-changed', refreshSuggestCount);
+        offPresence();
+        offCounts();
+        offReview();
         if (_releaseTimer) { clearTimeout(_releaseTimer); _releaseTimer = null; }
         if (_idleTimer) { clearTimeout(_idleTimer); _idleTimer = null; }
       });
@@ -731,7 +731,7 @@
       refresh();
 
       var listener = function () { refresh(); };
-      window.addEventListener('paper-claims-changed', listener);
+      var offClaims = ctx.on('paper-claims-changed', listener);
 
       pill.addEventListener('click', function (e) {
         e.preventDefault();
@@ -742,7 +742,7 @@
 
       return {
         el: pill,
-        cleanup: function () { window.removeEventListener('paper-claims-changed', listener); },
+        cleanup: function () { offClaims(); },
       };
     }
 
@@ -1092,14 +1092,14 @@
      * changes (an equation block was added/deleted/reordered elsewhere
      * in the paper, shifting our number). */
     var onEquationsChanged = function () { reflectNumberBadge(); };
-    window.addEventListener('paper-equations-changed', onEquationsChanged);
+    var offEquations = ctx.on('paper-equations-changed', onEquationsChanged);
 
     if (ctx.registerSubscription) {
       ctx.registerSubscription(yBlock, function () {
         try { bodyUnbind(); } catch (e) {}
         try { yBlock.unobserve(blockObserver); } catch (e) {}
         try { attrs.unobserve(attrsObserver); } catch (e) {}
-        window.removeEventListener('paper-equations-changed', onEquationsChanged);
+        offEquations();
       });
     }
 
@@ -1550,16 +1550,16 @@
      * shifting our number). Listens for both the legacy event name
      * and the new V3.115 name during the back-compat window. */
     var onPanelChanged = function () { reflectFigNumberBadge(); };
-    window.addEventListener('paper-panel-changed', onPanelChanged);
-    window.addEventListener('paper-equations-changed', onPanelChanged);
+    var offPanel = ctx.on('paper-panel-changed', onPanelChanged);
+    var offEquations = ctx.on('paper-equations-changed', onPanelChanged);
 
     if (ctx.registerSubscription) {
       ctx.registerSubscription(yBlock, function () {
         try { captionUnbind(); } catch (e) {}
         try { yBlock.unobserve(blockObserver); } catch (e) {}
         try { attrs.unobserve(attrsObserver); } catch (e) {}
-        window.removeEventListener('paper-panel-changed', onPanelChanged);
-        window.removeEventListener('paper-equations-changed', onPanelChanged);
+        offPanel();
+        offEquations();
       });
     }
 
@@ -2011,7 +2011,7 @@
 
     /* V3.120 — refresh the Tab. # badge when doc order shifts. */
     var onPanelChanged = function () { reflectTabNumberBadge(); };
-    window.addEventListener('paper-panel-changed', onPanelChanged);
+    var offPanel = ctx.on('paper-panel-changed', onPanelChanged);
 
     if (ctx.registerSubscription) {
       ctx.registerSubscription(yBlock, function () {
@@ -2022,7 +2022,7 @@
         if (cellsMap instanceof Y.Map) {
           try { cellsMap.unobserve(cellsObserver); } catch (e) {}
         }
-        window.removeEventListener('paper-panel-changed', onPanelChanged);
+        offPanel();
       });
     }
 

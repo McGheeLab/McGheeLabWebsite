@@ -67,7 +67,7 @@
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   function clip(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   function session() { return store.getSession ? store.getSession() : null; }
-  function changed() { window.dispatchEvent(new CustomEvent('paper-review-changed')); }
+  function changed() { if (store.events) store.events.emit('paper-review-changed'); }
 
   /* ── the open suggestions of the paper ── */
 
@@ -77,6 +77,7 @@
     if (!s) return;
     store.started = true;
     store.getSession = getSession;
+    store.events = s.events || null;   // V4.127 — the paper's events
     store.unsub = s.db.collection('papers').doc(s.paperId).collection('suggestions')
       .where('status', '==', 'open').limit(MAX_OPEN)
       .onSnapshot(function (snap) {
@@ -91,10 +92,12 @@
         else store.error = (err && err.message) || String(err);
         changed();
       });
-    window.addEventListener('paper-review-changed', function () { if (D) D.draw(); });
-    window.addEventListener('paper-comment-counts-changed', function () { if (D) D.draw(); });
-    /* who is in which paragraph decides whether Accept is offered */
-    window.addEventListener('paper-presence-changed', function () { if (D) D.draw(); });
+    if (store.events) {
+      store.events.on('paper-review-changed', function () { if (D) D.draw(); });
+      store.events.on('paper-comment-counts-changed', function () { if (D) D.draw(); });
+      /* who is in which paragraph decides whether Accept is offered */
+      store.events.on('paper-presence-changed', function () { if (D) D.draw(); });
+    }
   }
   function stop() {
     if (store.unsub) { try { store.unsub(); } catch (e) {} }

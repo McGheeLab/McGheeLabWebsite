@@ -34,8 +34,8 @@ function open(opts) {
     notice: (m) => log.notices.push(m),
     confirm: (m) => { log.asked.push(m); return answer; },
     userName: () => 'Ada Author',
-    emit: (n) => log.emits.push(n),
   } });
+  s.on('*', (n) => log.emits.push(n));   // V4.127: the session's own events
   const doc = new Y.Doc();
   const p = doc.getMap('paper');
   doc.transact(() => {
@@ -54,7 +54,7 @@ const blockById = (doc, id) => { for (const sec of ser(doc).sections) for (const
 console.log('── the host is required ──');
 let threw = false;
 try { win.PaperCoreSession.create({ paperId: 'x', host: { notice() {} } }); } catch (e) { threw = /host\.confirm/.test(e.message); }
-ok('a host without confirm, userName or emit is refused at create', threw);
+ok('a host without confirm or userName is refused at create', threw);
 
 console.log('\n── sections ──');
 const A = open();
@@ -170,6 +170,33 @@ ok('getNumberedEquations, getNumberedEquationByLabel', B.s.getNumberedEquationBy
 const cited = B.s.getCitedKeysInPaper();
 ok('getCitedKeysInPaper: the citations, not the lab item', ['a', 'b', 'c'].every((k) => cited.indexOf(k) >= 0) && cited.join().indexOf('item:') < 0, cited);
 ok('isItemToken, itemKeyFromToken', B.s.isItemToken('item:24WP') && B.s.itemKeyFromToken('*item:24WP') === '24WP');
+
+console.log('\n── the session\'s own events (V4.127) ──');
+{
+  const E = open();
+  const got = [], all = [];
+  const off = E.s.on('paper-focus-changed', (ev) => got.push(ev));
+  E.s.on('*', (n, d) => all.push([n, d]));
+  E.s.emit('paper-focus-changed', { blockId: 'b1' });
+  ok('a listener gets { type, detail }, the shape of the window event it replaces', got.length === 1 && got[0].type === 'paper-focus-changed' && got[0].detail.blockId === 'b1', got);
+  ok("on('*') hears every event with its name", all.some((x) => x[0] === 'paper-focus-changed' && x[1].blockId === 'b1'), all);
+  const n = E.s.listenerCount();
+  off();
+  E.s.emit('paper-focus-changed', { blockId: 'b2' });
+  ok('off() lets go, and the count falls by one', got.length === 1 && E.s.listenerCount() === n - 1);
+  let after = 0;
+  E.s.on('paper-values-changed', () => { throw new Error('a listener that fails'); });
+  E.s.on('paper-values-changed', () => { after++; });
+  const err = console.error; console.error = () => {};
+  E.s.emit('paper-values-changed');
+  console.error = err;
+  ok('a failing listener does not stop the next one', after === 1);
+  const F = open();
+  let leaked = 0;
+  F.s.on('paper-panel-changed', () => { leaked++; });
+  E.s._setSectionStatus(E.s.addSection('results', 'Results'), 'complete');
+  ok('another paper\'s session hears nothing of this one\'s events', leaked === 0);
+}
 
 console.log('\n── two papers open at once ──');
 ok('each session has its own state', A.s.state !== B.s.state && A.s.state.paperId === 'p1');
