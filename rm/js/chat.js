@@ -288,6 +288,10 @@ window.McgheeLab = window.McgheeLab || {};
   // user per channel open).
   let _unsubChannelReadStates = null;
   let _channelReadStates = {};
+  // V4.142 — the read state markChannelRead last wrote ("channel:count:
+  // mentions:lastReadMs"), so syncActiveRead doesn't send the same catch-up
+  // write twice while the first is still on its way back.
+  let _lastMarkKey = '';
   // R2 lifecycle: registry for listeners whose unsubs were previously
   // dropped on the floor (config, users). destroy() drains it.
   const _unsubs = [];
@@ -575,6 +579,7 @@ window.McgheeLab = window.McgheeLab || {};
           showCornerAlert();
         }
       }
+      syncActiveRead(); // V4.142 — back on the tab: what arrived meanwhile is now seen
     };
     document.addEventListener('visibilitychange', _onVisibilityChange);
   }
@@ -714,6 +719,7 @@ window.McgheeLab = window.McgheeLab || {};
         healDmMemberships();
         processChannelAlerts();
         renderSidebar();
+        syncActiveRead(); // V4.142 — the server's messageCount bump lands here
         // V3.836 — the header reads the channel doc (a group's member count
         // and name live there), so a changed doc must refresh it too; the
         // sidebar alone was re-rendered before. No-op on the phone shell.
@@ -748,6 +754,74 @@ window.McgheeLab = window.McgheeLab || {};
     window.RM_PRESENCE.setContext(isWatchingFeed() ? [_activeChannelId] : []);
   }
 
+  /* V4.142 — is this chat on screen? The same rule as presence.js
+     isVisible() (V3.599): in the Ourlab app __OURLAB_TAB_VISIBLE is the
+     authority, because WKWebView can leave a tab that is on screen at
+     visibilityState 'hidden'; on the web, visibilityState is right. */
+  function surfaceVisible() {
+    if (typeof window.__OURLAB_TAB_VISIBLE === 'boolean') return window.__OURLAB_TAB_VISIBLE;
+    try { return document.visibilityState === 'visible'; } catch (e) { return true; }
+  }
+
+  /* V4.142 — keep the open channel's read state level with what is on
+     screen. functions/chat.js bumps the channel's messageCount and the
+     mention counts a second or so AFTER a message lands, so the read
+     written on the message snapshot recorded the old count and zeroed a
+     mention that had not arrived yet: the channel you were reading kept a
+     "1" (or "@1") until you opened it again. Called when the channel docs,
+     the read states or what is on screen change; writes only when the
+     stored state is behind, and markChannelRead itself refuses unless the
+     live feed is actually being watched. */
+  function syncActiveRead() {
+    const id = _activeChannelId;
+    if (!id || !_user) return;
+    const ch = _channels.find(c => c.id === id);
+    if (!ch) return;
+    const rs = _readStates[id];
+    const count = ch.messageCount || 0;
+    const mentions = (rs && rs.mentionCount) || 0;
+    const behind = mentions > 0 || !rs || typeof rs.readMessageCount !== 'number'
+      || rs.readMessageCount < count;
+    if (!behind) return;
+    const readMs = rs && rs.lastReadAt && rs.lastReadAt.toMillis ? rs.lastReadAt.toMillis() : 0;
+    if (_lastMarkKey === `${id}:${count}:${mentions}:${readMs}`) return; // already sent
+    markChannelRead(id).catch(err => console.warn('[Chat] read-state catch-up failed:', err));
+  }
+
+  /* V4.142 — a push about a conversation you have now read should not
+     stay on screen (web pushes are requireInteraction, see
+     firebase-messaging-sw.js) or in the phone's notification list. Closes
+     THIS device's delivered notifications that open the channel (their
+     url is /rm/pages/chat.html?channel=<id>, functions/chat.js). Others
+     are left alone. Best-effort: never throws, no-op where unsupported. */
+  function clearDeliveredNotifications(channelId) {
+    const opensChannel = (n) => {
+      try {
+        const url = n && n.data && n.data.url;
+        return !!url && new URL(url, location.href).searchParams.get('channel') === channelId;
+      } catch (e) { return false; }
+    };
+    try {
+      const sw = navigator.serviceWorker;
+      if (sw && sw.getRegistrations) {
+        sw.getRegistrations().then(regs => Promise.all(regs.map(reg =>
+          reg.getNotifications && reg.getNotifications().then(list => {
+            list.forEach(n => { if (opensChannel(n)) n.close(); });
+          })))).catch(() => {});
+      }
+    } catch (e) { /* not available here */ }
+    try {
+      const FM = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseMessaging;
+      if (FM && FM.getDeliveredNotifications && FM.removeDeliveredNotifications) {
+        FM.getDeliveredNotifications().then(res => {
+          const gone = ((res && res.notifications) || [])
+            .filter(n => n && n.id && opensChannel(n)).map(n => ({ id: n.id }));
+          if (gone.length) return FM.removeDeliveredNotifications({ notifications: gone });
+        }).catch(() => {});
+      }
+    } catch (e) { /* not in the app */ }
+  }
+
   /* ═══════════════════════════════════════════════════════════
      CORNER ALERT (Alex request) — see state block for the design.
      ═══════════════════════════════════════════════════════════ */
@@ -770,7 +844,7 @@ window.McgheeLab = window.McgheeLab || {};
       // Suppress only when the message is actually IN VIEW: visible
       // tab + that channel's live feed on screen + following the tail
       // (scrolled up = you'd miss it, so alert anyway).
-      const feedVisible = document.visibilityState === 'visible'
+      const feedVisible = surfaceVisible()
         && ch.id === _activeChannelId
         && isWatchingFeed();
       if (feedVisible) continue;
@@ -786,7 +860,7 @@ window.McgheeLab = window.McgheeLab || {};
     // Hidden tab: queue instead of showing — otherwise the card fades
     // unseen and burns the cooldown. The visibilitychange handler shows
     // the queued alert the moment the tab returns.
-    if (document.visibilityState === 'visible') showCornerAlert();
+    if (surfaceVisible()) showCornerAlert();
   }
 
   function showCornerAlert() {
@@ -870,6 +944,7 @@ window.McgheeLab = window.McgheeLab || {};
           _readStates[data.channelId] = data;
         });
         renderSidebar();
+        syncActiveRead(); // V4.142 — a mention fanned out after our read lands here
       });
   }
 
@@ -1579,10 +1654,20 @@ window.McgheeLab = window.McgheeLab || {};
   }
 
   async function markChannelRead(channelId) {
-    if (_feedMode !== 'live') return; // history windows never mark read
+    // V4.142 — read means seen: this channel's live tail, on screen. A
+    // snapshot that arrives while the tab is in the background, the phone
+    // is on the conversation list, the Files or Pinned view is open, or
+    // the feed is scrolled up (or a history window is open) no longer
+    // marks it read. syncActiveRead catches up when the feed comes back
+    // into view.
+    if (!_user || channelId !== _activeChannelId || !isWatchingFeed() || !surfaceVisible()) return;
     const stateId = `${_user.uid}_${channelId}`;
     const ch = _channels.find(c => c.id === channelId);
     const currentCount = ch?.messageCount || 0;
+    const rs = _readStates[channelId];
+    const readMs = rs && rs.lastReadAt && rs.lastReadAt.toMillis ? rs.lastReadAt.toMillis() : 0;
+    _lastMarkKey = `${channelId}:${currentCount}:${(rs && rs.mentionCount) || 0}:${readMs}`;
+    clearDeliveredNotifications(channelId);
     await db().collection('chatReadState').doc(stateId).set({
       uid: _user.uid,
       channelId: channelId,
@@ -1947,6 +2032,7 @@ window.McgheeLab = window.McgheeLab || {};
     // Every state change that can flip isWatchingFeed() re-renders, and
     // setContext dedupes, so this one call covers all of them.
     publishPresenceContext();
+    syncActiveRead(); // V4.142 — same flips (Files → feed, list → chat) decide "read"
   }
 
   /* Sticky chat chrome (Alex request) — the channel header + view tabs
@@ -4507,7 +4593,9 @@ window.McgheeLab = window.McgheeLab || {};
   }
 
   function resumeChat() {
-    if (!_paused) return;
+    // V4.142 — tab-lifecycle also calls resume when an app tab that started
+    // hidden turns out to be on screen without ever pausing; catch up then.
+    if (!_paused) { syncActiveRead(); return; }
     _paused = false;
     if (!_user) return;            // hidden/visible arrived before init finished
     _alertInit = false;            // first resumed channels snapshot re-baselines
@@ -4966,6 +5054,7 @@ window.McgheeLab = window.McgheeLab || {};
     if (_feedMode === 'live') _autoScroll = atBottom;
     // Scrolling up/down flips isWatchingFeed() without a re-render.
     publishPresenceContext();
+    syncActiveRead(); // V4.142 — scrolled back down to the newest: now it is read
     // Remove new messages button if at bottom
     if (atBottom) {
       const btn = document.getElementById('chat-new-msgs-btn');
@@ -5361,6 +5450,12 @@ window.McgheeLab = window.McgheeLab || {};
     if (!ch || !ch.lastMessage || !ch.lastMessage.timestamp) return 0;
     // Don't show unread badge if the last message is from the current user
     if (ch.lastMessage.authorUid === _user.uid) return 0;
+    // V4.142 — read after the newest message means nothing is unread,
+    // whatever the counters say (a read that beat the server's count bump
+    // and was never caught up, e.g. you left the channel within a second).
+    const readMs = state && state.lastReadAt && state.lastReadAt.toMillis ? state.lastReadAt.toMillis() : 0;
+    const lastMs = ch.lastMessage.timestamp.toMillis ? ch.lastMessage.timestamp.toMillis() : 0;
+    if (readMs && lastMs && readMs >= lastMs) return 0;
     const totalMessages = ch.messageCount || 0;
 
     // Counter-based: if we have a stored readMessageCount, compute the difference

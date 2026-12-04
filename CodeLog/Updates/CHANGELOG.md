@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.142] — 2026-12-04 — Chat: a message counts as read when you have seen it, and its notification goes away
+
+Plan: [CodeLog/ClaudesPlan/V4.142_chat_read_state.md](../ClaudesPlan/V4.142_chat_read_state.md).
+Alex: notifications that won't go away and don't match what he has seen.
+
+### Bug Fixes
+- `rm/js/chat.js` — the channel you were reading kept a "1" (or "@1") until you opened it again, and the next real
+  unread message then showed "2". `markChannelRead` copied `messageCount` before `onChatMessageCreate` bumped it, and
+  zeroed `mentionCount` before the function's mention fan-out arrived. New `syncActiveRead()` writes the read state
+  again when the open channel's stored state is behind. It runs from the channels listener, the own read-state
+  listener, `render()`, the feed scroll handler, `visibilitychange` and `resumeChat()`. `_lastMarkKey` stops a
+  duplicate write.
+- `markChannelRead(channelId)` writes only when that channel's live feed is on screen: `isWatchingFeed()` and new
+  `surfaceVisible()`, which uses the presence.js rule (`__OURLAB_TAB_VISIBLE` in the app, `visibilityState` on the
+  web). Before, a background tab, the phone's conversation list, the Files or Pinned view, or a scrolled-up feed
+  marked every arriving message read unseen.
+- New `clearDeliveredNotifications(channelId)`: reading a channel closes this device's delivered pushes that open it.
+  On the web it uses the service worker's `getNotifications()`; in the app, `FirebaseMessaging.removeDeliveredNotifications`.
+- `getUnreadCount`: a `lastReadAt` at or after `lastMessage.timestamp` counts as 0 unread, whatever the counters say.
+- `processChannelAlerts`: the in-chat corner card uses `surfaceVisible()`, so in the app it no longer alerts about
+  the channel on screen or queues stale alerts.
+
+### Tests
+- New `scripts/tests/v4142-chat-read-state-selftest.html`: the real chat.js, with a stand-in server trigger that lands
+  400 ms after each message. 6 of 17 checks passed before the fix; 20 of 20 pass now. `v3836-chat-panel-selftest`:
+  64 of 64.
+
 ## [V4.140] — 2026-12-04 — From a manuscript page, back to the note you were on
 
 Plan: [CodeLog/ClaudesPlan/V4.140_manuscript_back_to_note.md](../ClaudesPlan/V4.140_manuscript_back_to_note.md).

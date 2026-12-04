@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (5 changes — ready to push)
+## Pending (6 changes — ready to push)
+- **Chat badges match what you've read (V4.142).** Fixed: a conversation you were reading could keep showing "1" or "@1" until you opened it again. Messages that arrive while chat is in the background, on the conversation list or on the Files tab now stay unread until you actually look. Reading a conversation also clears its pop-up notifications on that device.
 - **Back to your note (V4.140).** When you open a manuscript as a page from a note, the top of the page now has a button with that note's name that takes you back to it.
 - **Manuscript files stay with the manuscript (V4.139).** A manuscript's compiled PDFs open only for its authors, its mentors and admins. Its figures open for lab members and for the manuscript's own co-authors.
 - **A manuscript in your notebook (V4.138).** + Insert → Manuscript… now asks only which manuscript, and puts a card with its sections in the note. Open a section on the card and press **Pop out** on a paragraph: the paragraph gets its own card beside it, which you can write in. Press **+ Note…** on that card to connect a note to the paragraph; it shows on the card and in Links on the manuscript page.
