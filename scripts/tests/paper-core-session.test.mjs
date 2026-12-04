@@ -198,6 +198,28 @@ console.log('\n── the session\'s own events (V4.127) ──');
   ok('another paper\'s session hears nothing of this one\'s events', leaked === 0);
 }
 
+console.log('\n── V4.129: who is in a block, and its lock ──');
+{
+  const G = open();
+  const sent = [];
+  G.s.state.conn = { setFocusBlock: (id) => sent.push(id) };
+  G.s.state.presenceList = [
+    { uid: 'u-zed', name: 'Zed', focusBlockId: 'b1', isSelf: false },
+    { uid: 'u-amy', name: 'Amy', focusBlockId: 'b1', isSelf: true },
+    { uid: 'u-bob', name: 'Bob', focusBlockId: 'b2', isSelf: false },
+  ];
+  ok('presenceFor: the others in a block, not this page', JSON.stringify(G.s.presenceFor('b1').map((p) => p.uid)) === '["u-zed"]');
+  ok('lockHolder: the lowest uid in the block holds it, whoever came first', G.s.lockHolder('b1').uid === 'u-amy' && G.s.lockHolder('b1').isSelf === true);
+  ok('… someone else\'s lock says so', G.s.lockHolder('b2').uid === 'u-bob' && !G.s.lockHolder('b2').isSelf);
+  ok('… no one in a block, no lock', G.s.lockHolder('b3') === null && G.s.lockHolder(null) === null);
+  ok('selfFocusBlockId: where this page is', G.s.selfFocusBlockId() === 'b1');
+  G.s.focusBlock('b4'); G.s.releaseLock();
+  ok('focusBlock and releaseLock go to the connection', JSON.stringify(sent) === '["b4",null]');
+  G.s.state.conn = null;
+  G.s.focusBlock('b5');
+  ok('… and are quiet without one', sent.length === 2);
+}
+
 console.log('\n── two papers open at once ──');
 ok('each session has its own state', A.s.state !== B.s.state && A.s.state.paperId === 'p1');
 ok('… and its own paper', A.s.getNumberedFigures().length !== B.s.getNumberedFigures().length || A.s.getSectionsSummary().length !== B.s.getSectionsSummary().length);

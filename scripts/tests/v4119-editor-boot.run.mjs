@@ -35,6 +35,9 @@
  *      paragraph it would change, and while someone else holds the claim; not
  *      offered to a mentor. From an earlier snapshot where the job keeps no
  *      versions: the copy kept first is a snapshot.
+ *   B (V4.129, audit C1): while the lead writes, the co-author adds a
+ *      paragraph to the same section; the lead's paragraph keeps its element
+ *      and focus, and their next words follow their last.
  *
  * Run (needs network for the Firebase SDK and KaTeX from their CDNs):
  *   cd scripts/tests
@@ -262,6 +265,10 @@ if (R) {
   truthy('the co-author sees what the lead typed', R.b && /Hello from the browser\./.test(R.b.content), R.b && JSON.stringify((R.b.content || '').slice(0, 160)));
   eq('the lead\'s page, reloaded, still shows six', R.aReload && R.aReload.sections, six);
   truthy('…and the text', R.aReload && /Hello from the browser\./.test(R.aReload.content));
+  /* V4.129 (audit C1) */
+  truthy('while the lead writes, the co-author adds a paragraph to the same section; the lead sees it', R.c1Before && R.c1Before.inPara && R.c1 && R.c1.blocks > R.c1Before.blocks, JSON.stringify({ before: R.c1Before, after: R.c1, err: R.c1Err }));
+  truthy('…and the lead\'s paragraph keeps its element and its focus', R.c1 && R.c1.same && R.c1.focused, JSON.stringify(R.c1));
+  truthy('…so what the lead types next follows what they typed before', R.c1Typed && /Hello from the browser\. Still here\./.test(R.c1Typed.content), R.c1Typed && JSON.stringify((R.c1Typed.content || '').slice(0, 200)));
 
   section('F. a write the lab cloud refuses (the paper is checked out by someone else, mid-session)');
   truthy('the page says Not saved, in red under the top bar', R.f && /^Not saved:/.test(R.f.notSaved || ''), R.f && JSON.stringify({ notSaved: R.f.notSaved, save: R.f.save }));

@@ -23,6 +23,9 @@
  *   paper-presence-changed, paper-focus-changed, paper-comment-counts-changed, paper-review-changed,
  *   paper-citations-loaded, paper-value-chip-click, paper-claims-changed
  *
+ * Presence and the soft lock on a block (V4.129): s.presenceFor(blockId) (others in it), s.lockHolder(blockId) (the
+ * record holding it, `isSelf` when it is this page), s.selfFocusBlockId(), s.focusBlock(blockId), s.releaseLock().
+ *
  * Moved from rm/js/paper-editor.js without rewriting: the functions below are the editor's, and the editor's
  * names now point here. The three tree builders are rm/js/paper-tree-build.js's, which the editor had copied.
  */
@@ -72,8 +75,28 @@
     statusFilter: 'all',  // 'all' | 'draft' | 'needs-review' | 'complete' | 'not-complete'
     activeSectionId: null,
     presenceList: [],
-    blockSubscriptions: [], // [{yMap, unobserve}] for cleanup on re-render
     };
+
+    /* V4.129 — who is in which block, and the soft lock on a block (V3.217), read from the presence list. These were
+     * closures on the context the editor drew each block with; the section mount (paper-core-mount.js) hands them on. */
+    function presenceFor(blockId) {
+      return (state.presenceList || []).filter(function (p) { return !p.isSelf && p.focusBlockId === blockId; });
+    }
+    /* The first presence record in a block (lowest uid, so every page agrees) holds its lock; the record says whether
+     * it is this page's own. The presence layer's 30-second stale check clears a lock its holder left behind. */
+    function lockHolder(blockId) {
+      if (!blockId) return null;
+      var holders = (state.presenceList || []).filter(function (p) { return p.focusBlockId === blockId; });
+      if (!holders.length) return null;
+      holders.sort(function (a, b) { return (a.uid || '').localeCompare(b.uid || ''); });
+      return holders[0];
+    }
+    function selfFocusBlockId() {
+      var self = (state.presenceList || []).find(function (p) { return p.isSelf; });
+      return self ? (self.focusBlockId || null) : null;
+    }
+    function focusBlock(blockId) { if (state.conn) state.conn.setFocusBlock(blockId); }
+    function releaseLock() { if (state.conn) state.conn.setFocusBlock(null); }
 
     /* V4.126 — the one tree builder (rm/js/paper-tree-build.js); the editor had its own copy until now. */
     function appendSectionFromTree(sectionsArr, sec) { return window.PaperTreeBuild.appendSection(sectionsArr, sec, state.Y); }
@@ -1619,6 +1642,11 @@
       on: on,
       emit: emit,
       listenerCount: listenerCount,
+      presenceFor: presenceFor,
+      lockHolder: lockHolder,
+      selfFocusBlockId: selfFocusBlockId,
+      focusBlock: focusBlock,
+      releaseLock: releaseLock,
       findSection: findSection,
       addParagraph: addParagraph,
       _seedTableAttrs: _seedTableAttrs,

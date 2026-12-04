@@ -250,7 +250,7 @@ export default async function run(page) {
     await page.click('.prv-close');
     await page.click(blk('blk-1') + ' .pe-comment-btn:not(.pe-suggest-btn)');
     await page.waitForSelector('#pe-comments-pane:not([hidden])', { timeout: 10000 });
-    await page.check('#pe-comments-show-resolved');
+    await page.check('#pe-comments-pane .pe-comments-resolved-toggle input');   // V4.130: the core's toggle carries no page id
     await page.waitForFunction(() => /Is four hours right\?/.test((document.querySelector('#pe-comments-list') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
     out.p5 = { shown: /Is four hours right\?/.test(await text(page, '#pe-comments-list') || '') };
     await C.ctx.close(); await M.ctx.close();

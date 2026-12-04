@@ -57,6 +57,7 @@ const ALLOWED_WINDOW = new Set([
   'Array', 'String', 'Number', 'Boolean', 'RegExp', 'Error', 'Symbol', 'crypto', 'queueMicrotask', 'clipboardData',
   'PaperSchemas', 'PaperVersionCore', 'PaperReviewCore', 'PaperTreeBuild', 'PaperExportBundle', 'PaperRestore',
   'PaperProseTex',
+  'PaperBlocks',   // V4.129: the block renderers, loaded beside the core by each page that draws a paper
 ]);
 const HOST_GLOBALS = ['firebridge', 'api', 'ICON', 'TOAST', 'firebase', 'katex', 'renderMathInElement', 'MathLive',
   'PaperEditor', 'PaperEquations'];

@@ -4,6 +4,10 @@
  * against what the emulator holds. Each "device" is its own browser context,
  * so its own IndexedDB cache. */
 import { writeFileSync } from 'node:fs';
+/* The end of the paragraph being written in. On a Mac, End scrolls the page and leaves the caret where the click put
+ * it (V4.129: a test that typed after End passed only while the paragraph was short enough for the click to land
+ * past its last word). */
+const TO_END = process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End';
 
 export default async function run(page) {
   const BASE = process.env.V4119_BASE, OLD = process.env.V4119_OLD;
@@ -68,6 +72,27 @@ export default async function run(page) {
     await sections(d2.page, 6);
     await d2.page.waitForFunction(() => /Hello from the browser\./.test((document.getElementById('pe-content') || {}).innerText || ''), null, { timeout: 20000 }).catch(() => {});
     out.b = await dom(d2.page);
+    /* V4.129 (audit C1): the co-author adds a paragraph to the section the lead is writing in. The lead's paragraph
+     * keeps its element and its focus, and what the lead types next follows what they typed before. (Before V4.129
+     * any such change drew the whole paper again under the lead.) */
+    out.c1Before = await page.evaluate(() => {
+      const el = document.activeElement; window.__c1 = el;
+      return { inPara: !!(el && el.classList.contains('pe-block-content')), blocks: document.querySelectorAll('.pe-section .pe-block').length };
+    });
+    try {
+      await d2.page.locator('.pe-section').first().locator(':scope > .pe-block-inserter').last().click();
+      await d2.page.locator('.pe-block-inserter-menu .pe-block-inserter-item', { hasText: 'Paragraph' }).click();
+      await page.waitForFunction((n) => document.querySelectorAll('.pe-section .pe-block').length > n, out.c1Before.blocks, { timeout: 20000 }).catch(() => {});
+      out.c1 = await page.evaluate(() => ({
+        blocks: document.querySelectorAll('.pe-section .pe-block').length,
+        same: !!window.__c1 && window.__c1.isConnected,
+        focused: !!window.__c1 && document.activeElement === window.__c1,
+      }));
+      await page.keyboard.type('Still here. ', { delay: 20 });
+      await page.waitForTimeout(1500);
+      out.c1Typed = await dom(page);
+    } catch (e) { out.c1Err = String(e && e.message || e).slice(0, 300); }
+    save();
     await d2.ctx.close();
     await page.reload();
     await sections(page, 6);
@@ -79,7 +104,7 @@ export default async function run(page) {
     await fetch(BASE + '/__lock?id=p-new&by=someone-else');
     const body2 = page.locator('.pe-section .pe-paragraph-body-wrap .pe-block-content').first();
     await body2.click();
-    await page.keyboard.press('End');
+    await page.keyboard.press(TO_END);
     await page.keyboard.type('Typed while refused. ', { delay: 20 });
     await page.waitForFunction(() => { const n = document.querySelector('.pe-notsaved-banner'); return n && !n.hidden; }, null, { timeout: 20000 }).catch(() => {});
     out.f = await dom(page);
@@ -158,7 +183,7 @@ export default async function run(page) {
     if (await w4.count()) await w4.click();
     const b4 = P4.locator('.pe-section .pe-paragraph-body-wrap .pe-block-content').first();
     await b4.click();
-    await P4.keyboard.press('End');
+    await P4.keyboard.press(TO_END);
     await P4.keyboard.type('Added after the version.', { delay: 20 });
     await P4.waitForTimeout(2500);
     await P4.click('#pe-versions-btn');
@@ -231,7 +256,7 @@ export default async function run(page) {
       const w = sec.locator('.pe-mode-toggle button', { hasText: 'Write' }).first();
       if (await w.count()) await w.click();
       await sec.locator('.pe-paragraph-body-wrap .pe-block-content').first().click();
-      await pg.keyboard.press('End');
+      await pg.keyboard.press(TO_END);
       await pg.keyboard.type(text, { delay: delay || 20 });
     };
     if (out.i1 && out.i1.rows && out.i1.rows.length > 1) {

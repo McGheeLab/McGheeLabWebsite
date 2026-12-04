@@ -4,16 +4,16 @@
   "rm/js/paper-editor.js": {
    "dialog": 24,
    "navigate": 7,
-   "byId": 27,
+   "byId": 25,
    "paperEvent": 0,
-   "hostGlobal": 244
+   "hostGlobal": 214
   },
   "rm/js/paper-blocks.js": {
    "dialog": 0,
    "navigate": 0,
    "byId": 1,
    "paperEvent": 0,
-   "hostGlobal": 103
+   "hostGlobal": 64
   },
   "rm/js/paper-equations.js": {
    "dialog": 19,

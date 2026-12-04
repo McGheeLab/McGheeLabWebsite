@@ -1,0 +1,262 @@
+<!-- V4.129 selftest — a paper's sections drawn by the core, and kept drawn as the paper changes (audit C1).
+     A second host, the way the lab notebook will be one: the page makes its own render, bind and mount cores over the
+     paper's session (PaperCoreMount.create(session, bind, render, host)) with a minimal host, against a real Y.Doc.
+     "A co-author" is a transaction with another origin.
+       A. the sections and their blocks are drawn in the paper's order, with an inserter around each block
+       B. with a paragraph being written in: blocks added, removed and moved, in its section and in others; sections
+          added and removed; another section completed; its own section's status changed. The paragraph keeps its
+          element, its focus and its caret through all of it, and what changed is drawn where it belongs
+       C. a completed section's blocks become read-only; reopening it makes them editable again
+       D. 25 rounds of mount, write, unmount: listeners, Yjs observers and timers end where they started
+     Run: node scripts/tests/paper-core-pages.run.mjs v4129-mount-selftest -->
+<!doctype html><html><head><meta charset="utf-8"><title>V4.129 selftest</title>
+<script>if (!/[?&]paper=/.test(location.search)) location.replace(location.pathname + "?paper=selftest");</script>
+<link rel="stylesheet" href="/rm/css/paper-editor.css">
+</head><body>
+<h1>V4.129 selftest</h1>
+<pre id="r" data-pass="0" data-fail="0" data-detail="">running…</pre>
+<div class="pe-topbar" hidden><input type="text" id="pe-title"><select id="pe-status"></select><div id="pe-savestate"></div></div>
+<div id="pe-readonly-banner" hidden></div><ul id="pe-outline"></ul>
+<button id="pe-add-section-btn"></button><button id="pe-appendix-btn"></button>
+<div id="pe-paragraph-skel"></div><select id="pe-view-filter"></select><select id="pe-status-filter"></select>
+<div id="pe-content" hidden></div>
+<div id="pe-global-toolbar"></div>
+<div id="paper"></div>
+<script>
+  window.__errs = [];
+  addEventListener('error', function (e) { window.__errs.push(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
+  window.alert = function (m) { window.__errs.push('alert(): ' + m); };
+  window.confirm = function (m) { window.__errs.push('confirm(): ' + m); return false; };
+  window.prompt = function (m) { window.__errs.push('prompt(): ' + m); return null; };
+  /* every timer the page's code starts, and whether it is still waiting */
+  window.__timers = new Map();
+  (function () {
+    var st = window.setTimeout, ct = window.clearTimeout;
+    window.setTimeout = function (fn, ms) {
+      var args = Array.prototype.slice.call(arguments, 2), id;
+      id = st(function () { window.__timers.delete(id); if (typeof fn === 'function') fn.apply(null, args); }, ms);
+      window.__timers.set(id, ms || 0);
+      return id;
+    };
+    window.clearTimeout = function (id) { window.__timers.delete(id); return ct(id); };
+  })();
+</script>
+<script src="/rm/js/icons.js"></script>
+<script src="/rm/js/paper-layout-rules.js"></script>
+<script src="/rm/js/paper-schemas.js"></script>
+<script src="/rm/js/paper-core-tokens.js"></script>
+<script src="/rm/js/paper-tree-build.js"></script>
+<script src="/rm/js/paper-core-session.js"></script>
+<script src="/rm/js/paper-core-render.js"></script>
+<script src="/rm/js/paper-core-bind.js"></script>
+<script src="/rm/js/paper-core-mount.js"></script>
+<script src="/rm/js/paper-editor.js"></script>
+<script src="/rm/js/paper-equations.js"></script>
+<script src="/rm/js/paper-blocks.js"></script>
+<script type="module">
+import * as Y from '/rm/vendor/yjs/yjs.mjs';
+var pass = 0, fail = 0, detail = [];
+function ck(name, got, want) {
+  var ok = JSON.stringify(got) === JSON.stringify(want);
+  if (ok) pass++; else { fail++; detail.push(name + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)); }
+}
+function done() {
+  var r = document.getElementById('r');
+  r.dataset.pass = String(pass); r.dataset.fail = String(fail);
+  r.dataset.detail = detail.concat(window.__errs.map(function (e) { return 'UNCAUGHT: ' + e; })).join(' | ');
+  r.textContent = pass + ' pass, ' + fail + ' fail\n' + r.dataset.detail;
+  r.setAttribute('data-done', '1');
+}
+var wait = function (ms) { return new Promise(function (res) { setTimeout(res, ms || 0); }); };
+
+/* this page's own caret reader: source characters, a chip counting as its token */
+function src(n) {
+  var s = '';
+  n.childNodes.forEach(function (c) {
+    if (c.nodeType === 3) s += c.data;
+    else if (c.nodeType === 1) s += (c.dataset && c.dataset.src) ? c.dataset.src : (c.tagName === 'BR' ? '\n' : src(c));
+  });
+  return s;
+}
+function caret(el) {
+  var s = window.getSelection();
+  if (!s.rangeCount || !el.contains(s.getRangeAt(0).startContainer)) return null;
+  var r = document.createRange(); r.setStart(el, 0); r.setEnd(s.getRangeAt(0).startContainer, s.getRangeAt(0).startOffset);
+  var box = document.createElement('div'); box.appendChild(r.cloneContents());
+  return src(box).length;
+}
+function setCaret(el, k) {
+  var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), t, n = 0;
+  while ((t = w.nextNode()) && n + t.data.length < k) n += t.data.length;
+  var r = document.createRange(); r.setStart(t, k - n); r.collapse(true);
+  var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+
+try {
+  var PE = window.PaperEditor, S = PE.events, st = S.state;
+  var focusRecord = [];
+
+  /* ── a paper: three sections ── */
+  var doc = new Y.Doc();
+  var paperMap = doc.getMap('paper');
+  var sections = new Y.Array();
+  function para(id, text) {
+    var b = new Y.Map();
+    b.set('id', id); b.set('kind', 'paragraph'); b.set('status', 'draft');
+    b.set('skeleton', new Y.Text('')); b.set('body', new Y.Text(text)); b.set('attrs', new Y.Map());
+    return b;
+  }
+  function section(id, kind, label, paras) {
+    var sec = new Y.Map();
+    sec.set('id', id); sec.set('kind', kind); sec.set('label', new Y.Text(label)); sec.set('status', 'draft');
+    var kids = new Y.Array(); sec.set('children', kids);
+    kids.push(paras.map(function (p) { return para(p[0], p[1]); }));
+    return sec;
+  }
+  doc.transact(function () {
+    paperMap.set('sections', sections);
+    paperMap.set('equation_library', new Y.Array()); paperMap.set('figure_unplaced', new Y.Array()); paperMap.set('table_unplaced', new Y.Array());
+    sections.push([
+      section('s1', 'introduction', 'Introduction', [['p1', 'First paragraph.'], ['p2', 'Gels stiffened over time and cells spread.'], ['p3', 'Third.']]),
+      section('s2', 'methods', 'Methods', [['q1', 'Cast gels.'], ['q2', 'Imaged them.']]),
+      section('s3', 'results', 'Results', [['r1', 'They spread.']]),
+    ]);
+  });
+  st.Y = Y; st.paperMap = paperMap; st.sectionsArr = sections; st.editable = true; st.statusFilter = 'all'; st.viewFilter = 'mixed';
+  st.conn = { Y: Y, yDoc: doc, setFocusBlock: function (id) { focusRecord.push(id); } };
+  var COAUTHOR = { coauthor: true };
+  function coauthor(fn) { doc.transact(fn, COAUTHOR); }
+  var kids = function (i) { return sections.get(i).get('children'); };
+
+  /* ── a second host: its own cores over the paper's session ── */
+  var R = window.PaperCoreRender.create(S, { loadMath: function () { return new Promise(function () {}); }, citeStyle: function () { return null; } });
+  var B = window.PaperCoreBind.create(S, R, { openPicker: function () {}, openCitationEditor: function () {}, onFocus: function () {} });
+  var changed = 0;
+  var M = window.PaperCoreMount.create(S, B, R, { onSectionChanged: function () { changed++; } });
+  var box = document.getElementById('paper');
+  var all = M.mountSections(box);
+  all.update();
+
+  /* ── A. drawn in order ── */
+  var secIds = function () { return Array.prototype.map.call(box.querySelectorAll(':scope > .pe-section'), function (e) { return e.dataset.sectionId; }); };
+  var blockIds = function (secId) {
+    var s = box.querySelector('[data-section-id="' + secId + '"]');
+    return Array.prototype.map.call(s.querySelectorAll(':scope > .pe-block'), function (e) { return e.dataset.blockId; });
+  };
+  var inserters = function (secId) { return box.querySelector('[data-section-id="' + secId + '"]').querySelectorAll(':scope > .pe-block-inserter').length; };
+  ck('the sections, in order', secIds(), ['s1', 's2', 's3']);
+  ck('the blocks of the first, in order', blockIds('s1'), ['p1', 'p2', 'p3']);
+  ck('an inserter before, between and after them', inserters('s1'), 4);
+  ck('blocks alternate with inserters', Array.prototype.map.call(box.querySelector('[data-section-id="s1"]').children, function (e) {
+    return e.classList.contains('pe-block') ? 'B' : e.classList.contains('pe-block-inserter') ? '+' : 'h';
+  }).join('').replace(/^h+/, ''), '+B+B+B+');
+
+  /* ── B. the paragraph being written keeps its place ── */
+  var body = function (id) { return box.querySelector('.pe-block[data-block-id="' + id + '"] .pe-paragraph-body-wrap > .pe-block-content'); };
+  var el = body('p2');
+  el.focus();
+  var K = 'Gels stiffened over time and '.length;
+  setCaret(el, K);
+  ck('writing in p2, the caret where it was put', caret(el), K);
+  function still(what) {
+    ck(what + ': p2 keeps its element', body('p2') === el, true);
+    ck(what + ': … its focus', document.activeElement === el, true);
+    ck(what + ': … and its caret', caret(el), K);
+  }
+
+  coauthor(function () { kids(0).insert(0, [para('p0', 'A new opening.')]); });
+  still('a paragraph added above it');
+  ck('the new paragraph is drawn first', blockIds('s1'), ['p0', 'p1', 'p2', 'p3']);
+  ck('… with the inserters around it', inserters('s1'), 5);
+
+  coauthor(function () { kids(1).push([para('q3', 'Counted them.')]); });
+  still('a paragraph added in another section');
+  ck('… drawn there', blockIds('s2'), ['q1', 'q2', 'q3']);
+
+  var p1el = box.querySelector('[data-block-id="p1"]');
+  coauthor(function () { kids(0).delete(1, 1); });
+  still('the paragraph above it deleted');
+  ck('… which is gone from the page', p1el.isConnected, false);
+  ck('… and from the order', blockIds('s1'), ['p0', 'p2', 'p3']);
+
+  /* a move is a delete and an insert of a copy, with the same id */
+  coauthor(function () { kids(0).delete(2, 1); kids(0).insert(0, [para('p3', 'Third.')]); });
+  still('the paragraph below it moved above it');
+  ck('… drawn in its new place', blockIds('s1'), ['p3', 'p0', 'p2']);
+
+  var c0 = changed;
+  coauthor(function () { sections.get(2).set('completed_at', '2026-12-04T10:00:00Z'); sections.get(2).set('status', 'complete'); });
+  still('another section marked complete');
+  ck('… which is drawn in final form', box.querySelector('[data-section-id="s3"]').classList.contains('pe-section-final'), true);
+  ck('… and the page is told', changed > c0, true);
+
+  var s1el = box.querySelector('[data-section-id="s1"]');
+  coauthor(function () { sections.get(0).set('status', 'needs-review'); sections.get(0).set('revision_by', 'Maria'); });
+  still('its own section sent back for revision');
+  ck('… whose element is the same', box.querySelector('[data-section-id="s1"]') === s1el, true);
+  ck('… with the revision banner drawn', !!s1el.querySelector('.pe-revision-banner'), true);
+  ck('… and its blocks still drawn once each', blockIds('s1'), ['p3', 'p0', 'p2']);
+
+  coauthor(function () { sections.insert(0, [section('s0', 'abstract', 'Abstract', [['a1', 'In short.']])]); });
+  still('a section added above it');
+  ck('… drawn first', secIds(), ['s0', 's1', 's2', 's3']);
+
+  coauthor(function () { sections.delete(2, 1); });
+  still('another section deleted');
+  ck('… gone', secIds(), ['s0', 's1', 's3']);
+
+  coauthor(function () { sections.get(0).set('appendix', true); });
+  still('the appendix divider placed');
+  ck('… drawn before the section it marks', !!box.querySelector(':scope > .pe-appendix-divider + [data-section-id="s0"]'), true);
+
+  ck('the paragraph\'s text is the paper\'s throughout', src(el), kids(1).toArray().filter(function (b) { return b.get('id') === 'p2'; })[0].get('body').toString());
+
+  /* ── C. completing and reopening a section ── */
+  el.blur();
+  coauthor(function () { sections.get(1).set('completed_at', '2026-12-04T11:00:00Z'); sections.get(1).set('status', 'complete'); });
+  ck('a completed section\'s paragraphs are read-only', body('p2').getAttribute('contenteditable'), 'false');
+  ck('… and it has no inserters', inserters('s1'), 0);
+  coauthor(function () { sections.get(1).delete('completed_at'); sections.get(1).set('status', 'draft'); });
+  ck('reopened, they can be written in again', body('p2').getAttribute('contenteditable'), 'true');
+  ck('… and the inserters are back', inserters('s1'), 4);
+  all.unmount();
+  ck('unmounted, nothing is left on the page', box.childNodes.length, 0);
+
+  /* ── D. 25 rounds of mount, write, unmount ── */
+  function observers() {
+    var n = 0, seen = new Set();
+    (function walk(t) {
+      if (!t || seen.has(t)) return; seen.add(t);
+      if (t._eH) n += t._eH.l.length;
+      if (t._dEH) n += t._dEH.l.length;
+      if (t instanceof Y.Map) t.forEach(function (v) { walk(v); });
+      else if (t instanceof Y.Array) t.forEach(function (v) { walk(v); });
+    })(sections);
+    return n;
+  }
+  function liveTimers() { var n = 0; window.__timers.forEach(function (ms) { if (ms >= 200) n++; }); return n; }
+  await wait(400);
+  var base = { listeners: S.listenerCount(), observers: observers(), timers: liveTimers() };
+  for (var round = 0; round < 25; round++) {
+    var a = M.mountSections(box);
+    a.update();
+    var e = body('p2');
+    e.focus();
+    setCaret(e, 0);
+    e.textContent = 'x' + src(e);
+    e.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    coauthor(function () { kids(1).push([para('n' + round, 'More.')]); });
+    e.blur();
+    a.unmount();
+  }
+  ck('25 rounds wrote 25 letters', /^x{25}Gels/.test(kids(1).toArray().filter(function (b) { return b.get('id') === 'p2'; })[0].get('body').toString()), true);
+  await wait(400);
+  ck('after 25 rounds: the session\'s listeners are where they started', S.listenerCount(), base.listeners);
+  ck('… the Yjs observers', observers(), base.observers);
+  ck('… and the timers', liveTimers(), base.timers);
+} catch (e) {
+  fail++; detail.push('THREW: ' + (e && e.stack || e));
+}
+done();
+</script>
+</body></html>

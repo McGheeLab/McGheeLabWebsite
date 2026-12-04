@@ -198,16 +198,22 @@
     bdEl.className = 'pe-block-content';
     bdEl.dataset.placeholder = 'Write the full paragraph…';
 
-    var bdUnbind = window.PaperEditor.bindYTextToContentEditable(yBlock.get('body'), bdEl, {
+    var bdUnbind = ctx.bind.bindYTextToContentEditable(yBlock.get('body'), bdEl, {
       readOnly: !ctx.editable,
       /* V3.649 — the body may contain bullet / numbered lists, so it goes
        * through the BODY renderer, not the inline one. Chip mode (while
        * focused) still shows the raw `- item` source, exactly like it
        * shows `**bold**` — you edit the markers directly. */
-      renderHtml: window.PaperEditor.renderParagraphBodyHtml,
+      renderHtml: ctx.render.renderParagraphBodyHtml,
       /* V3.649 — and the Write view lays those lists out while you edit. */
-      renderChipsHtml: window.PaperEditor.renderChipsOnlyBodyHtml,
+      renderChipsHtml: ctx.render.renderChipsOnlyBodyHtml,
       onLocalChange: function () { ctx.onFocusBlock && ctx.onFocusBlock(blockId); },
+      /* V4.129 — a paragraph drawn while its prose was empty shows its outline. When a co-author writes the prose,
+       * show it, unless this writer chose the view. (Until V4.129 the next redraw of the whole paper did this,
+       * whenever it came; the paragraph is no longer drawn again.) */
+      onRemoteChange: function () {
+        if (!modeChosen && blockMode === 'skeleton' && yBlock.get('body').toString()) applyMode('body');
+      },
       /* V4.119 — a second `renderHtml: renderParagraphHtml` stood here (left
        * from before V3.649). A later key wins in an object literal, so the
        * body renderer above was never used and a list in a paragraph only
@@ -299,9 +305,9 @@
     /* V3.107 — Cmd/Ctrl+B / I / E wrap the selection. Listener runs in
      * capture so the existing input handler still fires for the resulting
      * insertText. */
-    if (ctx.editable && window.PaperEditor && window.PaperEditor.richTextKeydownHandler) {
+    if (ctx.editable && ctx.bind.richTextKeydownHandler) {
       bdEl.addEventListener('keydown', function (e) {
-        window.PaperEditor.richTextKeydownHandler(e);
+        ctx.bind.richTextKeydownHandler(e);
       });
     }
 
@@ -328,8 +334,9 @@
       skEl.style.display = (effective === 'skeleton') ? '' : 'none';
       bdWrap.style.display = (effective === 'body')   ? '' : 'none';
     }
-    skBtn.addEventListener('click', function () { if (ctx.editable) applyMode('skeleton'); });
-    bdBtn.addEventListener('click', function () { if (ctx.editable) applyMode('body'); });
+    var modeChosen = false;   // V4.129 — the writer picked the view; a co-author's prose does not change it
+    skBtn.addEventListener('click', function () { if (ctx.editable) { modeChosen = true; applyMode('skeleton'); } });
+    bdBtn.addEventListener('click', function () { if (ctx.editable) { modeChosen = true; applyMode('body'); } });
     applyMode(blockMode);
 
     /* Observe block-level changes (status flips from remote, kind changes). */
@@ -790,10 +797,10 @@
         bullet.className = 'pe-skeleton-bullet pe-block-content';
         bullet.dataset.placeholder = idx === 0 ? 'Outline the argument…' : 'Continue…';
 
-        var textUnbind = window.PaperEditor.bindYTextToContentEditable(textY, bullet, {
+        var textUnbind = ctx.bind.bindYTextToContentEditable(textY, bullet, {
           readOnly: !ctx.editable,
           onLocalChange: function () { ctx.onFocusBlock && ctx.onFocusBlock(blockId); },
-          renderHtml: window.PaperEditor.renderParagraphHtml,
+          renderHtml: ctx.render.renderParagraphHtml,
         });
         bullet.addEventListener('keydown', function (e) {
           handleKeydown(e, bullet, itemMap, idx);
@@ -921,7 +928,7 @@
       // The bound contenteditable will pick this up via the renderHtml callback.
       if (document.activeElement !== bodyEl) {
         var v = yBlock.get('body').toString();
-        bodyEl.innerHTML = window.PaperEditor.renderEquationHtml(v, d) || '';
+        bodyEl.innerHTML = ctx.render.renderEquationHtml(v, d) || '';
         bodyEl.dataset.empty = v ? 'false' : 'true';
       }
     }
@@ -1010,8 +1017,8 @@
         numBadge.hidden = true;
         return;
       }
-      var nums = (window.PaperEditor && window.PaperEditor.getNumberedEquations)
-        ? window.PaperEditor.getNumberedEquations()
+      var nums = (ctx.session.getNumberedEquations)
+        ? ctx.session.getNumberedEquations()
         : [];
       var hit = null;
       for (var i = 0; i < nums.length; i++) {
@@ -1059,10 +1066,10 @@
     bodyEl.className = 'pe-block-content pe-equation-body';
     bodyEl.dataset.placeholder = 'LaTeX source — e.g.  \\sigma = F / A';
 
-    var bodyUnbind = window.PaperEditor.bindYTextToContentEditable(yBlock.get('body'), bodyEl, {
+    var bodyUnbind = ctx.bind.bindYTextToContentEditable(yBlock.get('body'), bodyEl, {
       readOnly: !ctx.editable,
       renderHtml: function (text) {
-        return window.PaperEditor.renderEquationHtml(text, !!attrs.get('display'));
+        return ctx.render.renderEquationHtml(text, !!attrs.get('display'));
       },
       onLocalChange: function () { ctx.onFocusBlock && ctx.onFocusBlock(blockId); },
     });
@@ -1237,8 +1244,8 @@
         numBadge.hidden = true;
         return;
       }
-      var nums = (window.PaperEditor && window.PaperEditor.getNumberedFigures)
-        ? window.PaperEditor.getNumberedFigures()
+      var nums = (ctx.session.getNumberedFigures)
+        ? ctx.session.getNumberedFigures()
         : [];
       var hit = null;
       for (var i = 0; i < nums.length; i++) {
@@ -1494,9 +1501,9 @@
     /* V3.127 — caption is read-only on the doc-side block; the panel
      * is the canonical editor. The bound Y.Text observer still updates
      * the rendered HTML when the panel-side editor edits flow through. */
-    var captionUnbind = window.PaperEditor.bindYTextToContentEditable(bodyY, captionEl, {
+    var captionUnbind = ctx.bind.bindYTextToContentEditable(bodyY, captionEl, {
       readOnly: true,
-      renderHtml: window.PaperEditor.renderParagraphHtml,
+      renderHtml: ctx.render.renderParagraphHtml,
     });
 
     /* Legacy raw_tex hint: when a figure was imported with attrs.raw_tex but
@@ -1679,8 +1686,8 @@
         numBadge.hidden = true;
         return;
       }
-      var nums = (window.PaperEditor && window.PaperEditor.getNumberedTables)
-        ? window.PaperEditor.getNumberedTables()
+      var nums = (ctx.session.getNumberedTables)
+        ? ctx.session.getNumberedTables()
         : [];
       var hit = null;
       for (var i = 0; i < nums.length; i++) {
@@ -1937,9 +1944,9 @@
           cellEl.className = 'pe-grid-cell';
           /* V3.127 — table cells are read-only on the doc-side block;
            * editing happens on the Tables page. */
-          var unbind = window.PaperEditor.bindYTextToContentEditable(cellY, cellEl, {
+          var unbind = ctx.bind.bindYTextToContentEditable(cellY, cellEl, {
             readOnly: true,
-            renderHtml: window.PaperEditor.renderParagraphHtml,
+            renderHtml: ctx.render.renderParagraphHtml,
           });
           cellUnbinds.push(unbind);
           td.appendChild(cellEl);
@@ -1977,9 +1984,9 @@
     capEl.className = 'pe-block-content pe-table-caption';
     capEl.dataset.placeholder = 'Table caption — supports $math$, [@cite], **bold**, etc.';
     /* V3.127 — table caption is read-only on the doc-side block. */
-    var capUnbind = window.PaperEditor.bindYTextToContentEditable(captionY, capEl, {
+    var capUnbind = ctx.bind.bindYTextToContentEditable(captionY, capEl, {
       readOnly: true,
-      renderHtml: window.PaperEditor.renderParagraphHtml,
+      renderHtml: ctx.render.renderParagraphHtml,
     });
     wrap.appendChild(capEl);
 
@@ -2054,8 +2061,8 @@
     up.textContent = '↑';
     up.addEventListener('click', function (e) {
       e.preventDefault();
-      if (window.PaperEditor && window.PaperEditor.moveBlockUp) {
-        window.PaperEditor.moveBlockUp(ctx.sectionId, yBlock.get('id'));
+      if (ctx.session.moveBlockUp) {
+        ctx.session.moveBlockUp(ctx.sectionId, yBlock.get('id'));
       }
     });
     var down = document.createElement('button');
@@ -2065,8 +2072,8 @@
     down.textContent = '↓';
     down.addEventListener('click', function (e) {
       e.preventDefault();
-      if (window.PaperEditor && window.PaperEditor.moveBlockDown) {
-        window.PaperEditor.moveBlockDown(ctx.sectionId, yBlock.get('id'));
+      if (ctx.session.moveBlockDown) {
+        ctx.session.moveBlockDown(ctx.sectionId, yBlock.get('id'));
       }
     });
     frag.appendChild(up);
@@ -2115,8 +2122,8 @@
       if (!data || data.sectionId !== sectionId) return;  // cross-section out of scope
       if (data.blockId === blockId) return;
       e.preventDefault();
-      if (window.PaperEditor && window.PaperEditor.moveBlockBefore) {
-        window.PaperEditor.moveBlockBefore(sectionId, data.blockId, blockId);
+      if (ctx.session.moveBlockBefore) {
+        ctx.session.moveBlockBefore(sectionId, data.blockId, blockId);
       }
     });
   }
@@ -2228,9 +2235,9 @@
     var headEl = document.createElement('div');
     headEl.className = 'pe-block-content pe-subheading-text';
     headEl.dataset.placeholder = 'Subheading title…';
-    var unbind = window.PaperEditor.bindYTextToContentEditable(yBlock.get('body'), headEl, {
+    var unbind = ctx.bind.bindYTextToContentEditable(yBlock.get('body'), headEl, {
       readOnly: !ctx.editable,
-      renderHtml: function (text) { return window.PaperEditor.renderParagraphHtml(text); },
+      renderHtml: function (text) { return ctx.render.renderParagraphHtml(text); },
       onLocalChange: function () { ctx.onFocusBlock && ctx.onFocusBlock(blockId); },
     });
     headEl.addEventListener('focus', function () {
@@ -2342,14 +2349,14 @@
   }
   /* Render list items → nested <ul>/<ol> HTML (each item's text through
    * the paragraph contract for inline cites/math/formatting). */
-  function listItemsToHtml(items, listType) {
+  function listItemsToHtml(items, listType, renderHtml) {
     var tag = listType === 'number' ? 'ol' : 'ul';
     var html = '<' + tag + ' class="pdv-list">';
     var depth = 0;
     items.forEach(function (it) {
       while (depth < it.depth) { html += '<' + tag + ' class="pdv-list">'; depth++; }
       while (depth > it.depth) { html += '</' + tag + '>'; depth--; }
-      html += '<li>' + window.PaperEditor.renderParagraphHtml(it.text) + '</li>';
+      html += '<li>' + renderHtml(it.text) + '</li>';
     });
     while (depth-- > 0) html += '</' + tag + '>';
     html += '</' + tag + '>';
@@ -2438,13 +2445,13 @@
     function rerenderBody() {
       if (document.activeElement === bodyEl) return;
       var v = yBlock.get('body').toString();
-      bodyEl.innerHTML = v ? listItemsToHtml(parseListItems(v), listType()) : '';
+      bodyEl.innerHTML = v ? listItemsToHtml(parseListItems(v), listType(), ctx.render.renderParagraphHtml) : '';
       bodyEl.dataset.empty = v ? 'false' : 'true';
     }
-    var unbind = window.PaperEditor.bindYTextToContentEditable(yBlock.get('body'), bodyEl, {
+    var unbind = ctx.bind.bindYTextToContentEditable(yBlock.get('body'), bodyEl, {
       readOnly: !ctx.editable,
       renderHtml: function (text) {
-        return text ? listItemsToHtml(parseListItems(text), listType()) : '';
+        return text ? listItemsToHtml(parseListItems(text), listType(), ctx.render.renderParagraphHtml) : '';
       },
       onLocalChange: function () { ctx.onFocusBlock && ctx.onFocusBlock(blockId); },
     });

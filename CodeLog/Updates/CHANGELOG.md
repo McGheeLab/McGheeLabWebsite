@@ -4,6 +4,45 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.129] — 2026-12-04 — Paper core, slice 6: the sections drawn by the core, and a paper that does not redraw under the writer
+
+Plan: [CodeLog/ClaudesPlan/V4.129_paper_core_mount.md](../ClaudesPlan/V4.129_paper_core_mount.md). Phase 5 of the
+paper program, slice 6 of 9. RM page files only.
+
+### Fixed
+- **A co-author's change no longer throws you out of your paragraph (audit C1).** Any change to a paper's structure
+  by anyone (a paragraph added anywhere, a section marked complete, a table cell edited) drew the whole paper again,
+  and the paragraph being written was rebuilt under the writer. Now only what changed is drawn: a block keeps its
+  element, and the paragraph being written keeps its focus and caret.
+- Each redraw left the section labels' bindings behind (an observer and two listeners per section); released now.
+
+### Changed
+- **`rm/js/paper-core-mount.js`** (new, `PaperCoreMount.create(session, bind, render, host)`): `mountSections(container)`
+  and `mountSection(secMap)`, with keyed updates. Moved from `paper-editor.js`: the section renderer (as `buildHead`
+  and `buildBody`), the block inserter and its menu, the final-form decoration, the appendix divider. The mount
+  observes the list of sections; the editor's `render()` is `renderChrome()` plus the mount's `update()`.
+- **`paper-blocks.js`** takes its bindings, renderers, numbering and moves from its context (`ctx.bind`,
+  `ctx.render`, `ctx.session`), no longer from `window.PaperEditor`. Each block has its own subscriptions and its
+  own redraw (a table redraws only itself).
+- **The session** holds the block lock lookups: `presenceFor`, `lockHolder`, `selfFocusBlockId`, `focusBlock`,
+  `releaseLock`. `state.blockSubscriptions` is gone.
+- The gate allows `window.PaperBlocks`; the editor's `byId` falls 27 → 25 and `hostGlobal` 244 → 214;
+  `paper-blocks.js` `hostGlobal` 103 → 64.
+
+### Tests
+- `scripts/tests/v4129-mount-selftest.html` (56, a second host over a real Y.Doc): the paragraph being written keeps
+  its element, focus and caret through nine kinds of change by a co-author; completing and reopening a section; 25
+  rounds of mount, write and unmount leave no listener, Yjs observer or timer behind.
+- `v4119-editor-boot` step B: on the real page, a co-author's new paragraph leaves the lead writing where they were
+  (both checks fail on V4.128's editor). The test reaches a paragraph's end with Cmd+Down on a Mac (End scrolls the
+  page there, and the steps that typed after it passed only while the paragraph was short).
+- `v4123-review` finds the "Show resolved" box in the comments pane, not by its id.
+- `paper-core-session.test.mjs` 54 (the lock lookups).
+
+### Also
+- A paragraph opened empty shows its outline; with no whole-paper redraw to switch it, it now switches itself to prose
+  when a co-author's prose arrives, unless the writer picked a view.
+
 ## [V4.128] — 2026-12-04 — Paper core, slice 5: the paragraph binding and its renderers, and a caret that stays put
 
 Plan: [CodeLog/ClaudesPlan/V4.128_paper_core_bind.md](../ClaudesPlan/V4.128_paper_core_bind.md). Phase 5 of the

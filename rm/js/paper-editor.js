@@ -46,6 +46,41 @@
     openCitationEditor: function (opts) { return openCitationPopover(opts); },
     onFocus: function (el) { return _updateSidebarParagraphMirror(el); },
   });
+  /* V4.129 — the sections are drawn by the core (rm/js/paper-core-mount.js) and kept up to date by the paper itself:
+   * a change redraws only what changed, and the paragraph being written keeps its place (audit C1). */
+  var _mount = window.PaperCoreMount.create(_session, _bind, _render, {
+    icon: function (el, name, text) { return ICON.label(el, name, text); },
+    canSendBack: function () {
+      return !!((firebridge.isLeadAuthor && firebridge.isLeadAuthor(state.meta)) ||
+                (firebridge.isAdmin && firebridge.isAdmin()));
+    },
+    onFocusBlock: function (blockId) { _maybeRefocusCommentsPane(blockId); },
+    onSectionLabel: function (secId, label) { updateOutlineLabel(secId, label); },
+    onSectionChanged: function () { renderChrome(); },
+    addSection: function () { addSectionPrompt(); },
+    /* V3.132 — Equation / Figure / Table open a panel-side picker; the doc only carries placement. */
+    insertFromPanel: function (kind, sectionId, idx, anchorBtn) {
+      var PE = window.PaperEquations;
+      if (kind === 'reagent') { openInventoryDialog(sectionId, anchorBtn); return true; }
+      if (kind === 'equation') {
+        if (PE && PE.openEquationPickerAt) { PE.openEquationPickerAt(sectionId, idx, anchorBtn); return true; }
+        if (PE && PE.openEquationCreateModalAt) { PE.openEquationCreateModalAt(sectionId, idx); return true; }
+        return false;
+      }
+      var tab = kind === 'figure' ? 'figures' : 'tables';
+      var picker = kind === 'figure' ? 'openFigurePickerAt' : 'openTablePickerAt';
+      if (PE && PE[picker]) { PE[picker](sectionId, idx, anchorBtn); return true; }
+      insertBlockAt(sectionId, idx, kind);
+      if (PE) {
+        PE.showPanel && PE.showPanel();
+        PE.setActiveTab && PE.setActiveTab(tab);
+      }
+      return true;
+    },
+  });
+  var _mounts = null;   // _mount.mountSections(contentEl), on the first render
+  var _appendixBoundaryIdx = _mount._appendixBoundaryIdx,
+    _setAppendixBoundary = _mount._setAppendixBoundary;
   var ensureKatex = _render.ensureKatex,
     renderOneMath = _render.renderOneMath,
     renderEquationHtml = _render.renderEquationHtml,
@@ -448,7 +483,7 @@
         if (!(window.PaperCiteStyle.getFamily && window.PaperCiteStyle.getFamily())) return;
         if (document.activeElement && document.activeElement.classList &&
             document.activeElement.classList.contains('pe-block-content')) return;
-        if (state.sectionsArr) render();
+        if (state.sectionsArr) render({ rebuild: true });
       });
     }
 
@@ -521,8 +556,8 @@
       },
     });
 
-    // Observe structural changes to refresh the outline + main pane.
-    state.sectionsArr.observe(function () { render(); });
+    /* Structural changes refresh the outline and the main pane: V4.129, the core's mount observes the list of
+     * sections and calls renderChrome (host.onSectionChanged). */
 
     /* V3.366 — cited-in-drafts sync (library-cited-sync.js). Local edits
      * (origin ≠ 'remote', the provider's own convention) schedule a
@@ -917,7 +952,16 @@
 
   /* ── Render ── */
 
-  function render() {
+  /* opts.rebuild: draw every section again (a filter or the citation style changed); otherwise only what changed. */
+  function render(opts) {
+    renderChrome();
+    if (!_mounts) _mounts = _mount.mountSections(contentEl);
+    _mounts.update(opts);
+  }
+
+  /* V4.129 — what the page draws around the sections: the title and section buttons, the outline, the word counts,
+   * who is here. The core's mount calls it after a section changes (host.onSectionChanged). */
+  function renderChrome() {
     titleInput.disabled = !state.editable;
     addSectionBtn.disabled = !state.editable;
 
@@ -933,9 +977,7 @@
       state.activeSectionId = sections[0].get('id');
     }
 
-    teardownBlockSubscriptions();
     renderOutline(sections);
-    renderMain(sections);
     /* V3.346 — fill the section word-count badges on first paint (the
      * throttled paper-panel-changed listener keeps them fresh after). */
     setTimeout(_updateSectionWordBadges, 0);
@@ -943,36 +985,6 @@
     ensureInviteButton();
   }
 
-  /* V3.369 — manuscript numbering for a completed section's blocks.
-   * The per-block number badges live in the (hidden) block toolbars, so
-   * final form re-labels in place: the figure/table "Caption" label
-   * becomes "Figure N." / "Table N.", and numbered display equations
-   * get a right-aligned (N). Numbers come from the document-order
-   * walkers, so they match the rest of the manuscript. */
-  function _decorateFinalBlock(blockEl, blockMap) {
-    if (!blockEl || !blockMap) return;
-    try {
-      var kind = blockMap.get('kind');
-      var blockId = blockMap.get('id');
-      if (kind === 'figure') {
-        var fig = getNumberedFigures().find(function (f) { return f.blockId === blockId; });
-        var figLbl = blockEl.querySelector('.pe-figure-caption-label');
-        if (figLbl) figLbl.textContent = fig ? 'Figure ' + fig.num + '.' : 'Figure.';
-      } else if (kind === 'table') {
-        var tab = getNumberedTables().find(function (t) { return t.blockId === blockId; });
-        var tabLbl = blockEl.querySelector('.pe-table-caption-label');
-        if (tabLbl) tabLbl.textContent = tab ? 'Table ' + tab.num + '.' : 'Table.';
-      } else if (kind === 'equation') {
-        var eq = getNumberedEquations().find(function (e) { return e.blockId === blockId; });
-        if (eq) {
-          var num = document.createElement('span');
-          num.className = 'pe-final-eqnum';
-          num.textContent = '(' + eq.num + ')';
-          blockEl.appendChild(num);
-        }
-      }
-    } catch (e) { /* decoration is cosmetic — never break render */ }
-  }
 
   function renderOutline(sections) {
     outlineEl.innerHTML = '';
@@ -1006,94 +1018,9 @@
     });
   }
 
-  function renderMain(sections) {
-    contentEl.innerHTML = '';
-    if (!sections.length) {
-      var empty = document.createElement('div');
-      empty.className = 'pe-empty';
-      empty.innerHTML = state.editable
-        ? 'No sections yet. <button class="btn" id="pe-empty-add">+ Add a section</button>'
-        : 'No sections yet.';
-      contentEl.appendChild(empty);
-      var emptyAdd = document.getElementById('pe-empty-add');
-      if (emptyAdd) emptyAdd.addEventListener('click', addSectionPrompt);
-      return;
-    }
-    var boundaryIdx = _appendixBoundaryIdx(sections);
-    sections.forEach(function (sec, i) {
-      if (i === boundaryIdx) contentEl.appendChild(_renderAppendixDivider(i, sections.length));
-      contentEl.appendChild(renderSection(sec));
-    });
-  }
 
-  /* V3.456 — the appendix boundary: index of the FIRST appendix-flagged
-   * section. Export emits \appendix once before it and the doc view
-   * flips to A/B/C numbering there — both one-way — so a single divider
-   * is the honest UI for the existing model. */
-  function _appendixBoundaryIdx(sections) {
-    for (var i = 0; i < sections.length; i++) {
-      if (sections[i].get('appendix')) return i;
-    }
-    return -1;
-  }
 
-  /* Place (or clear) the divider: exactly ONE section keeps the
-   * `appendix` flag — the boundary. Also normalizes legacy multi-flag
-   * docs (harmless before: consumers stop reading flags after the
-   * first). targetIdx null/out-of-range clears all flags. */
-  function _setAppendixBoundary(targetIdx) {
-    if (!state.editable || !state.conn) return;
-    var sections = state.sectionsArr.toArray();
-    if (typeof targetIdx !== 'number' || targetIdx < 0 || targetIdx >= sections.length) {
-      targetIdx = -1;
-    }
-    state.conn.yDoc.transact(function () {
-      sections.forEach(function (secMap, i) {
-        if (i === targetIdx) secMap.set('appendix', true);
-        else if (secMap.get('appendix')) secMap.delete('appendix');
-      });
-    }, 'appendix-divider');
-  }
 
-  function _renderAppendixDivider(idx, total) {
-    var bar = document.createElement('div');
-    bar.className = 'pe-appendix-divider';
-    var label = document.createElement('span');
-    label.className = 'pe-appendix-divider-label';
-    label.textContent = '§ Appendices start here';
-    label.title = 'Sections below compile after \\appendix and number as Appendix A, B, C in the document view. ' +
-      'Moving a section across this divider moves it in or out of the appendices.';
-    bar.appendChild(label);
-    if (state.editable) {
-      var ctrls = document.createElement('span');
-      ctrls.className = 'pe-appendix-divider-ctrls';
-      var up = document.createElement('button');
-      up.type = 'button';
-      ICON.label(up, 'chevron-up');
-      up.title = 'Move the divider up — the section above becomes an appendix';
-      up.disabled = idx <= 0;
-      up.addEventListener('click', function () { _setAppendixBoundary(idx - 1); });
-      ctrls.appendChild(up);
-      var down = document.createElement('button');
-      down.type = 'button';
-      ICON.label(down, 'chevron-down');
-      down.title = (idx + 1 < total)
-        ? 'Move the divider down — the section below it leaves the appendices'
-        : 'Move the divider past the last section — removes it';
-      down.addEventListener('click', function () {
-        _setAppendixBoundary(idx + 1 < total ? idx + 1 : null);
-      });
-      ctrls.appendChild(down);
-      var clear = document.createElement('button');
-      clear.type = 'button';
-      ICON.label(clear, 'x-mark');
-      clear.title = 'Remove the divider — all sections return to normal numbering';
-      clear.addEventListener('click', function () { _setAppendixBoundary(null); });
-      ctrls.appendChild(clear);
-      bar.appendChild(ctrls);
-    }
-    return bar;
-  }
 
   /* V3.465 — is this a grant attached-document kind (biosketch,
    * facilities, budget, …)? Reads PaperSchemas so there's one source of
@@ -1192,447 +1119,9 @@
     return wrap;
   }
 
-  function renderSection(secMap) {
-    var schemas = window.PaperSchemas;
-    var wrap = document.createElement('section');
-    wrap.className = 'pe-section';
-    var secId = secMap.get('id');
-    wrap.dataset.sectionId = secId;
-    /* V3.334 — expose the section kind on the DOM so the Writing Guide
-     * tab can resolve the focused section's kind from the focused
-     * contenteditable via closest('.pe-section'). */
-    wrap.dataset.sectionKind = secMap.get('kind') || 'custom';
 
-    /* V3.369 — completed sections lock out and render in final document
-     * form: every block read-only in prose view (citations resolved via
-     * the journal style, KaTeX, cross-refs), edit chrome hidden,
-     * manuscript CSS. Derived from `completed_at` on the section map. */
-    var sectionLocked = !!secMap.get('completed_at');
-    if (sectionLocked) {
-      wrap.classList.add('pe-section-final');
-      wrap.dataset.completed = '1';
-    }
 
-    var header = document.createElement('div');
-    header.className = 'pe-section-header';
 
-    /* S-β — submission-document sections never render in the manuscript;
-     * they compile as separate PDFs from the Export page. */
-    var SUBMISSION_KINDS = { cover_letter: 1, suggested_reviewers: 1, rebuttal: 1 };
-    if (SUBMISSION_KINDS[secMap.get('kind')]) {
-      wrap.classList.add('pe-section-submission');
-      var subBanner = document.createElement('div');
-      subBanner.className = 'pe-submission-banner';
-      ICON.label(subBanner, 'inbox-arrow-down', ' Not part of the manuscript — compiles as a separate PDF (Export page → Submission documents).');
-      wrap.appendChild(subBanner);
-    }
-
-    /* Section label — bound to a Y.Text. */
-    var labelEl = document.createElement('div');
-    labelEl.className = 'pe-section-label';
-    labelEl.contentEditable = (state.editable && !sectionLocked) ? 'true' : 'false';
-    var labelY = secMap.get('label');
-    if (labelY instanceof state.Y.Text) {
-      bindYTextToContentEditable(labelY, labelEl, {
-        readOnly: !state.editable || sectionLocked,
-        onLocalChange: function () {
-          // Mirror to outline label without re-rendering everything.
-          updateOutlineLabel(secId, labelY.toString());
-        },
-        onRemoteChange: function () { updateOutlineLabel(secId, labelY.toString()); },
-      });
-    } else {
-      labelEl.textContent = String(labelY || '');
-    }
-    header.appendChild(labelEl);
-
-    var kindTag = document.createElement('span');
-    kindTag.className = 'pe-section-kind';
-    kindTag.textContent = secMap.get('kind');
-    header.appendChild(kindTag);
-
-    /* V3.346 — live word-count badge (red when over the section kind's
-     * advisory maxWords). Filled by _updateSectionWordBadges. */
-    var wordsTag = document.createElement('span');
-    wordsTag.className = 'pe-section-words';
-    header.appendChild(wordsTag);
-
-    /* Cross-reference label — the anchor a [!sec:label] token points at.
-     * Scalar on the section map; set on blur so it doesn't re-render
-     * mid-type (secMap.observe re-renders). */
-    if (state.editable && !sectionLocked) {
-      var refInput = document.createElement('input');
-      refInput.type = 'text';
-      refInput.className = 'pe-section-reflabel';
-      refInput.placeholder = 'sec:label';
-      refInput.title = 'Cross-reference label — reference this section elsewhere with [!sec:label]';
-      refInput.value = secMap.get('ref_label') || '';
-      refInput.addEventListener('change', function () {
-        var v = refInput.value.trim();
-        state.conn.yDoc.transact(function () {
-          if (v) secMap.set('ref_label', v); else secMap.delete('ref_label');
-        }, 'section-ref-label');
-      });
-      header.appendChild(refInput);
-    }
-
-    if (state.editable) {
-      var actions = document.createElement('div');
-      actions.className = 'pe-section-actions';
-      actions.appendChild(mkIconBtn('▲', 'Move section up',   function () { moveSection(secId, -1); }));
-      actions.appendChild(mkIconBtn('▼', 'Move section down', function () { moveSection(secId,  1); }));
-      /* V3.456 — the per-section "§ Appendix" toggle is gone (header
-       * clutter). Appendices are now marked by ONE movable divider bar
-       * rendered between sections in renderMain; the model is unchanged
-       * (first `appendix`-flagged section opens the zone — export and
-       * doc view already read it that way). */
-      /* V3.455 — section STATUS pill (was a "✓ Complete" action button
-       * that read as an already-done state). Shows where the section IS:
-       * amber "✎ Editing section" (draft) / green "✓ Completed section"
-       * (locked, final form) / red "⚑ Needs revision" (unlocked, sent
-       * back by the lead author or PI). Click advances: editing →
-       * completed; needs-revision → completed (revision addressed);
-       * completed → reopened for editing. Delete still requires the
-       * unlocked state (a completed section shouldn't vanish on a
-       * stray click). */
-      var secStatus = String(secMap.get('status') || 'draft');
-      if (secStatus !== 'complete' && sectionLocked) secStatus = 'complete';   // legacy: completed_at set, status stale
-      var statusPill = document.createElement('button');
-      statusPill.type = 'button';
-      if (secStatus === 'complete') {
-        statusPill.className = 'pe-section-status-pill pe-section-status-complete';
-        ICON.label(statusPill, 'check', ' Completed section');
-        statusPill.title = 'This section is complete (locked, final form). Click to reopen it for editing.';
-        statusPill.addEventListener('click', function () { _setSectionStatus(secId, 'draft'); });
-      } else if (secStatus === 'needs-review') {
-        statusPill.className = 'pe-section-status-pill pe-section-status-revision';
-        var _rBy = secMap.get('revision_by') || '';
-        var _rWhen = String(secMap.get('revision_at') || '').slice(0, 10);
-        ICON.label(statusPill, 'flag', ' Needs revision');
-        statusPill.title = 'Sent back for revision' + (_rBy ? ' by ' + _rBy : '') +
-          (_rWhen ? ' on ' + _rWhen : '') + '. Edit the section, then click to mark it complete.';
-        statusPill.addEventListener('click', function () { _setSectionStatus(secId, 'complete'); });
-      } else {
-        statusPill.className = 'pe-section-status-pill pe-section-status-editing';
-        ICON.label(statusPill, 'pencil', ' Editing section');
-        statusPill.title = 'This section is being edited. Click to mark it complete — locks it and shows the final document form.';
-        statusPill.addEventListener('click', function () { _setSectionStatus(secId, 'complete'); });
-      }
-      actions.appendChild(statusPill);
-      /* ⚑ send-back — lead author / PI only. */
-      if (secStatus !== 'needs-review' &&
-          ((firebridge.isLeadAuthor && firebridge.isLeadAuthor(state.meta)) ||
-           (firebridge.isAdmin && firebridge.isAdmin()))) {
-        var flagBtn = document.createElement('button');
-        flagBtn.type = 'button';
-        flagBtn.className = 'pe-section-flag-btn';
-        ICON.label(flagBtn, 'flag');
-        flagBtn.title = 'Mark as "Needs revision" — sends the section back for editing (lead author / PI)';
-        flagBtn.addEventListener('click', function () { _setSectionStatus(secId, 'needs-review'); });
-        actions.appendChild(flagBtn);
-      }
-      if (!sectionLocked) {
-        actions.appendChild(mkIconBtn('✕', 'Delete section', function () { deleteSection(secId); }));
-      }
-      header.appendChild(actions);
-    }
-    wrap.appendChild(header);
-
-    /* V3.369 — completion banner. */
-    if (sectionLocked) {
-      var finalBanner = document.createElement('div');
-      finalBanner.className = 'pe-final-banner';
-      var _cBy = secMap.get('completed_by') || '';
-      var _cWhen = String(secMap.get('completed_at') || '').slice(0, 10);
-      ICON.label(finalBanner, 'lock-closed', ' Final form — completed' +
-        (_cBy ? ' by ' + _cBy : '') + (_cWhen ? ' · ' + _cWhen : '') +
-        (state.editable ? '. Click the green status pill to reopen.' : '.'));
-      wrap.appendChild(finalBanner);
-    } else if (String(secMap.get('status') || '') === 'needs-review') {
-      /* V3.455 — send-back banner (visible to read-only viewers too). */
-      var revBanner = document.createElement('div');
-      revBanner.className = 'pe-revision-banner';
-      var _rvBy = secMap.get('revision_by') || '';
-      var _rvWhen = String(secMap.get('revision_at') || '').slice(0, 10);
-      revBanner.textContent = '⚑ Needs revision' +
-        (_rvBy ? ' — sent back by ' + _rvBy : '') + (_rvWhen ? ' · ' + _rvWhen : '');
-      wrap.appendChild(revBanner);
-    }
-
-    /* V3.494 — the per-section PDF upload slot is RETIRED. Final grant PDFs
-     * now live on the Grant Docs page (paperExports.grantDocs), not on the
-     * manuscript section Y.Map. `_renderUploadSlot`/`_uploadBtn` remain defined
-     * (a legacy `uploaded_file` on an old doc still renders its 📎 link via the
-     * doc-view / export bundle) but are no longer mounted for new attachments.
-     * See CodeLog/ClaudesPlan/V3.490_import_engine_grant_docs.md. */
-
-    /* Render each block. */
-    var ctx = {
-      Y: state.Y,
-      paperId: state.paperId,
-      /* V3.125 — sectionId on ctx so block-side reorder controls can
-       * call moveBlockUp/Down without re-walking sectionsArr. */
-      sectionId: secId,
-      /* V3.369 — a completed section renders every block read-only (the
-       * blocks' readOnly path IS the final-form renderer: resolved
-       * citations, KaTeX, cross-ref chips) and always in prose view. */
-      editable: state.editable && !sectionLocked,
-      viewFilter: sectionLocked ? 'body' : state.viewFilter,
-      onDelete: function (blockId) { deleteBlock(secId, blockId); },
-      onFocusBlock: function (blockId) {
-        if (state.conn) state.conn.setFocusBlock(blockId);
-        /* V3.219 — keep the comments pane scoped to the currently
-         * focused paragraph so all of that paragraph's comments show
-         * by default as the writer moves through the document. No-op
-         * when the pane is closed or already targeting this block. */
-        _maybeRefocusCommentsPane(blockId);
-      },
-      on: _session.on,   // V4.127 — the session's events
-      registerSubscription: function (yMap, unobserve) {
-        state.blockSubscriptions.push({ yMap: yMap, unobserve: unobserve });
-      },
-      getPresenceForBlock: function (blockId) {
-        return state.presenceList.filter(function (p) {
-          return !p.isSelf && p.focusBlockId === blockId;
-        });
-      },
-      /* V3.217 — soft per-block lock. The first presence record with
-       * `focusBlockId === blockId` (deterministic tie-break by lowest
-       * uid) holds the lock. Returns the holder's full presence record
-       * (with `isSelf` flag) so the block UI can render either a "You
-       * are editing" self-badge or a "Locked by <name>" badge that
-       * also disables the contenteditable for non-holders. The 30s
-       * presence-stale check in paper-yjs.js already auto-clears locks
-       * held by disconnected users. */
-      getLockHolderForBlock: function (blockId) {
-        if (!blockId) return null;
-        var holders = (state.presenceList || []).filter(function (p) {
-          return p.focusBlockId === blockId;
-        });
-        if (!holders.length) return null;
-        holders.sort(function (a, b) {
-          return (a.uid || '').localeCompare(b.uid || '');
-        });
-        return holders[0];
-      },
-      releaseLock: function () {
-        if (state.conn) state.conn.setFocusBlock(null);
-      },
-      /* V3.217 — read self's current `focusBlockId` so blur/idle handlers
-       * can avoid stomping on a lock acquired on a different block. */
-      getSelfFocusBlockId: function () {
-        var self = (state.presenceList || []).find(function (p) { return p.isSelf; });
-        return self ? (self.focusBlockId || null) : null;
-      },
-      requestRender: render,
-    };
-    var childrenArr = secMap.get('children');
-    var sf = state.statusFilter;
-    var hiddenCount = 0;
-    /* V3.125 — inline + Add buttons between every pair of blocks (and
-     * at top + bottom of section). Replaces the legacy section-bottom
-     * toolbar of `+ Paragraph / + Figure / + Table` buttons. */
-    var visibleIdx = 0;
-    var inserterAtTopAdded = false;
-    childrenArr.forEach(function (blockMap, arrIdx) {
-      var s = blockMap.get('status') || 'draft';
-      /* V3.369 — final form always shows every block, regardless of the
-       * status filter: the document view must be complete. */
-      var keep = sectionLocked ||
-                 (sf === 'all') ||
-                 (sf === 'not-complete' && s !== 'complete') ||
-                 (sf === s);
-      if (!keep) { hiddenCount++; return; }
-      if (state.editable && !sectionLocked) {
-        if (!inserterAtTopAdded) {
-          wrap.appendChild(_buildBlockInserter(secId, secMap, arrIdx));
-          inserterAtTopAdded = true;
-        }
-      }
-      var blockEl = window.PaperBlocks.renderYBlock(blockMap, ctx);
-      wrap.appendChild(blockEl);
-      if (sectionLocked) _decorateFinalBlock(blockEl, blockMap);
-      if (state.editable && !sectionLocked) {
-        wrap.appendChild(_buildBlockInserter(secId, secMap, arrIdx + 1));
-      }
-      visibleIdx++;
-    });
-    /* If no blocks were visible, still show one inserter so the user
-     * can add their first block. */
-    if (state.editable && !sectionLocked && !inserterAtTopAdded) {
-      wrap.appendChild(_buildBlockInserter(secId, secMap, 0));
-    }
-    if (hiddenCount > 0) {
-      var note = document.createElement('div');
-      note.className = 'pe-filter-note';
-      note.textContent = hiddenCount + ' block' + (hiddenCount === 1 ? '' : 's') +
-                         ' hidden by status filter';
-      wrap.appendChild(note);
-    }
-
-    /* Re-render this section's blocks if children array changes. */
-    var childrenObserver = function (event, transaction) {
-      // Avoid a feedback loop with our own additions; the structural change
-      // observer at sectionsArr level ALSO fires for nested changes via
-      // observeDeep. We only care about the first event level.
-      if (event.target === childrenArr) {
-        render();
-      }
-    };
-    /* V3.369 — the sectionsArr observer is shallow, so a completion
-     * toggle (a scalar set on THIS map) never reaches it. Observe the
-     * section map itself so both the local toggle and remote
-     * collaborators' toggles re-render this section. */
-    var secMetaObserver = function () { render(); };
-    secMap.observe(secMetaObserver);
-    state.blockSubscriptions.push({
-      yMap: secMap,
-      unobserve: function () { secMap.unobserve(secMetaObserver); },
-    });
-
-    childrenArr.observe(childrenObserver);
-    state.blockSubscriptions.push({
-      yMap: childrenArr,
-      unobserve: function () { childrenArr.unobserve(childrenObserver); },
-    });
-
-    /* V3.125 — section-bottom "+ Paragraph / + Figure / + Table /
-     * + Reagent / + Equation" toolbar retired in favor of the inline
-     * + Add buttons between every pair of blocks. Inventory quick-insert
-     * for Methods sections moves into the inserter menu as a fifth
-     * choice (gated on section.kind === 'methods'). */
-
-    return wrap;
-  }
-
-  /* V3.125 — inline block inserter. Renders a small "+ Add" button;
-   * clicking opens a small popover menu of block kinds. Picking a kind
-   * calls insertBlockAt(sectionId, idx, kind) and (for figure/table)
-   * also opens the side panel on the matching tab. */
-  function _buildBlockInserter(sectionId, secMap, idx) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'pe-block-inserter';
-    btn.title = 'Add a block here';
-    btn.textContent = '+ Add';
-    btn.addEventListener('click', function (e) {
-      e.preventDefault();
-      _openBlockInserterMenu(btn, sectionId, secMap, idx);
-    });
-    return btn;
-  }
-
-  function _openBlockInserterMenu(anchorBtn, sectionId, secMap, idx) {
-    var existing = document.getElementById('pe-block-inserter-menu');
-    if (existing) existing.remove();
-
-    var menu = document.createElement('div');
-    menu.className = 'pe-block-inserter-menu';
-    menu.id = 'pe-block-inserter-menu';
-
-    var sectionKind = secMap.get('kind');
-    var secStyle = window.PaperSchemas.styleFor({
-      kind: sectionKind,
-      style_overrides: {},
-    });
-    var allowFigures = !secStyle || secStyle.allowFigures !== false;
-    var allowSubsections = !secStyle || secStyle.allowSubsections !== false;
-
-    function mkItem(label, onClick, disabled) {
-      var item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'pe-block-inserter-item';
-      if (disabled) item.classList.add('disabled');
-      item.textContent = label;
-      if (!disabled) item.addEventListener('click', function () {
-        menu.remove();
-        onClick();
-      });
-      return item;
-    }
-
-    menu.appendChild(mkItem('Paragraph', function () {
-      insertBlockAt(sectionId, idx, 'paragraph');
-    }));
-    /* Subheading — a \subsection heading in the section flow. Gated by
-     * the section style (abstract/keywords/references disallow them). */
-    menu.appendChild(mkItem('Subheading', function () {
-      insertBlockAt(sectionId, idx, 'subheading');
-    }, !allowSubsections));
-    /* List — itemize / enumerate block. */
-    menu.appendChild(mkItem('List', function () {
-      insertBlockAt(sectionId, idx, 'list');
-    }));
-    /* V3.132 — Equation / Figure / Table options now open a panel-side
-     * picker rather than directly creating an in-doc block. The picker
-     * lists items already authored in the panel (and a "+ New …" row).
-     * All authoring happens in the side panel; the doc only carries
-     * placement. */
-    menu.appendChild(mkItem('Equation', function () {
-      if (window.PaperEquations && window.PaperEquations.openEquationPickerAt) {
-        window.PaperEquations.openEquationPickerAt(sectionId, idx, anchorBtn);
-      } else if (window.PaperEquations && window.PaperEquations.openEquationCreateModalAt) {
-        window.PaperEquations.openEquationCreateModalAt(sectionId, idx);
-      } else {
-        insertBlockAt(sectionId, idx, 'equation');
-      }
-    }));
-    menu.appendChild(mkItem('Figure', function () {
-      if (window.PaperEquations && window.PaperEquations.openFigurePickerAt) {
-        window.PaperEquations.openFigurePickerAt(sectionId, idx, anchorBtn);
-      } else {
-        var blockId = insertBlockAt(sectionId, idx, 'figure');
-        if (window.PaperEquations) {
-          window.PaperEquations.showPanel && window.PaperEquations.showPanel();
-          window.PaperEquations.setActiveTab && window.PaperEquations.setActiveTab('figures');
-        }
-      }
-    }, !allowFigures));
-    menu.appendChild(mkItem('Table', function () {
-      if (window.PaperEquations && window.PaperEquations.openTablePickerAt) {
-        window.PaperEquations.openTablePickerAt(sectionId, idx, anchorBtn);
-      } else {
-        var blockId = insertBlockAt(sectionId, idx, 'table');
-        if (window.PaperEquations) {
-          window.PaperEquations.showPanel && window.PaperEquations.showPanel();
-          window.PaperEquations.setActiveTab && window.PaperEquations.setActiveTab('tables');
-        }
-      }
-    }));
-    /* Inventory quick-insert (Methods sections only) — V3.40-era
-     * affordance retained as a fifth menu item. */
-    if (sectionKind === 'methods') {
-      menu.appendChild(mkItem('Reagent / equipment', function () {
-        // V3.151 — pass the section's `+ Add` button as the anchor so
-        // the popover opens next to it instead of top-center.
-        openInventoryDialog(sectionId, anchorBtn);
-      }));
-    }
-
-    /* Position the menu below the anchor button. */
-    var rect = anchorBtn.getBoundingClientRect();
-    menu.style.left = rect.left + 'px';
-    menu.style.top = (rect.bottom + 2) + 'px';
-    document.body.appendChild(menu);
-
-    /* Click-outside dismiss. */
-    var dismiss = function (ev) {
-      if (!menu.contains(ev.target) && ev.target !== anchorBtn) {
-        menu.remove();
-        document.removeEventListener('mousedown', dismiss, true);
-      }
-    };
-    setTimeout(function () {
-      document.addEventListener('mousedown', dismiss, true);
-    }, 0);
-  }
-
-  function teardownBlockSubscriptions() {
-    state.blockSubscriptions.forEach(function (sub) {
-      try { sub.unobserve(); } catch (e) {}
-    });
-    state.blockSubscriptions = [];
-  }
 
   function updateOutlineLabel(secId, newLabel) {
     var items = outlineEl.querySelectorAll('.pe-sidebar-item');
@@ -1646,15 +1135,6 @@
   }
 
 
-  function mkIconBtn(label, title, onClick) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'pe-icon-btn';
-    b.title = title;
-    b.textContent = label;
-    b.addEventListener('click', onClick);
-    return b;
-  }
 
   /* ── Mutations (operate on Y types inside transact) ── */
 
@@ -1837,12 +1317,12 @@
 
   viewFilterSel.addEventListener('change', function () {
     state.viewFilter = viewFilterSel.value;
-    render();
+    render({ rebuild: true });
   });
   if (statusFilterSel) {
     statusFilterSel.addEventListener('change', function () {
       state.statusFilter = statusFilterSel.value;
-      render();
+      render({ rebuild: true });
     });
   }
   addSectionBtn.addEventListener('click', addSectionPrompt);
