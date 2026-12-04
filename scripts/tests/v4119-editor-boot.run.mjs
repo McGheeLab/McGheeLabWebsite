@@ -259,6 +259,10 @@ if (R) {
   else truthy('the seed claim is closed, by the lead', !!pNew.seed && pNew.seed.done && pNew.seed.by === lead.uid && pNew.seed.kind === 'template', JSON.stringify(pNew.seed));
   truthy('what was typed is in the paper', /Hello from the browser\./.test(pNew.text), JSON.stringify(pNew.text.slice(0, 120)));
   truthy('the page does not say "Not saved"', R.aTyped && !R.aTyped.notSaved && !/not saved/i.test(R.aTyped.save || ''), R.aTyped && (R.aTyped.notSaved || R.aTyped.save));
+  /* V4.144: the row was made without member_uids (as "+ New manuscript" made them); its lead opening it writes the roster */
+  let roster = null; await raw(async (d) => { const x = (await getDoc(doc(d, 'projects/p-new'))).data() || {}; roster = { uids: x.member_uids || null, roles: (x.members || []).map((m) => m.uid + ':' + m.role) }; });
+  eq('(V4.144) opened by its lead, the manuscript\'s RM row gains its roster: member_uids', roster && roster.uids, [lead.uid, coau.uid]);
+  eq('…and members, lead first', roster && roster.roles, [lead.uid + ':lead', coau.uid + ':co-author']);
 
   section('B. a co-author opens it on a second device');
   eq('six sections, not twelve', R.b && R.b.sections, six);

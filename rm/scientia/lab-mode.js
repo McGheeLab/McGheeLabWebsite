@@ -3101,17 +3101,41 @@
       DB.put('blocks', b); changed();
       return b;
     }
-    function pickManuscript(d, p) {
-      var ps = DB.all('projects').filter(function (x) { return x.rm && x.rmDraftId && x.rmAssigned !== false; });
-      if (!ps.length) { toast('No manuscript of yours in RM yet: a manuscript you write there shows in the Portfolio.', 5000); return null; }
+    /* V4.144: the manuscripts this person can open, read where the rules read them: papers/{id}.authorUids (lead,
+       co-first and co-authors, kept from the RM row by paper-author-sync) and .mentorUids. The list used to be the
+       Portfolio's rows, the hub's mirror of RM, which finds a manuscript only by the RM row's member_uids (a new
+       manuscript had none, so Gabe's "In situ ELISA" never showed), never lists one you mentor, lists a research
+       card's draft to every member of the card under the card's name, and refreshes every five minutes at most.
+       Two queries, a read per manuscript found; null when they cannot run (the caller falls back to the rows). */
+    function mineMs() {
+      if (DESK || !window.firebase || !firebase.firestore || !window.__sisCloud) return Promise.resolve(null);
+      return Promise.resolve(__sisCloud.ready).then(function (u) {
+        if (!u) return null;
+        var col = firebase.firestore().collection('papers');
+        return Promise.all([col.where('authorUids', 'array-contains', u.uid).get(), col.where('mentorUids', 'array-contains', u.uid).get()]).then(function (r) {
+          var seen = {}, out = [];
+          [[r[0], 'author'], [r[1], 'mentor']].forEach(function (x) {
+            x[0].docs.forEach(function (doc) { if (seen[doc.id]) return; seen[doc.id] = 1; var v = doc.data() || {}; out.push({ id: doc.id, title: String(v.title || ''), role: x[1] }); });
+          });
+          return out;
+        });
+      }).catch(function (e) { warn('manuscripts', e); return null; });
+    }
+    LAB.manuscripts = mineMs;
+    async function pickManuscript(d, p) {
+      var list = await mineMs();
+      if (!list) list = DB.all('projects').filter(function (x) { return x.rm && x.rmDraftId && x.rmAssigned !== false; })
+        .map(function (x) { return { id: x.rmDraftId, title: x.name || '', role: '' }; });
+      if (!list.length) { toast('No manuscript in RM that you write or mentor yet.', 5000); return null; }
+      var ROLE = { author: 'you write it', mentor: 'you mentor it' };
       var m = modal({ title: 'Put a manuscript in this note', wide: true, actions: [{ label: 'Cancel' }],
         body: optionPicker({ placeholder: 'Which manuscript…', sort: 'rm-ms',
-          items: function (q) { q = String(q || '').toLowerCase(); return ps.filter(function (x) { return !q || String(x.name || '').toLowerCase().indexOf(q) >= 0; }).map(function (x) { return { p: x, label: x.name || 'Untitled' }; }); },
-          render: function (x) { return h('div', h('b', x.label), h('span.s', ' ' + (KIND[x.p.rmKind] || 'Project'))); },
+          items: function (q) { q = String(q || '').toLowerCase(); return list.filter(function (x) { return !q || x.title.toLowerCase().indexOf(q) >= 0; }).map(function (x) { return { p: x, label: x.title || 'Untitled' }; }); },
+          render: function (x) { return h('div', h('b', x.label), x.p.role ? h('span.s', ' ' + ROLE[x.p.role]) : null); },
           onPick: function (x) {
             m.close(); toast('Opening the manuscript…');
-            loadMs().then(function (MS) { return MS.sections(x.p.rmDraftId); }).then(function (got) {
-              placeManuscript(d, p, x.p, got);
+            loadMs().then(function (MS) { return MS.sections(x.p.id); }).then(function (got) {
+              placeManuscript(d, p, { rmDraftId: x.p.id, name: x.p.title }, got);
             }, function (e) { toast(String(e.message || e), 6000); });
           } }) });
       return m;
@@ -3353,7 +3377,7 @@
           { label: 'Beside', sub: 'Half the window, this note in the other', run: function () { loadMs().then(function (MS) { MS.beside(m.paperId, sec); }); } },
           { label: 'Open in the Manuscript Builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(m.paperId) + (sec ? '&focus=' + encodeURIComponent(sec) : '')); } }];
     } };
-    INSERTS.push({ id: 'manuscript', group: 'Writing', icon: '§', label: 'Manuscript…', sub: 'A manuscript you write in RM, as a card with its sections: pop a paragraph out of it and connect notes to it',
+    INSERTS.push({ id: 'manuscript', group: 'Writing', icon: '§', label: 'Manuscript…', sub: 'A manuscript you write or mentor in RM, as a card with its sections: pop a paragraph out of it and connect notes to it',
       when: function () { return !DESK && msOn(); }, run: function (d, p) { pickManuscript(d, p); } });
     PILL_ICONS.newspaper = "<path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5M6 7.5h3v3H6v-3Z\"/>";
     INS_PICS.manuscript = 'newspaper';

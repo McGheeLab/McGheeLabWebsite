@@ -429,10 +429,28 @@
 
   /* ── Connect ── */
 
+  /* V4.144 — a manuscript made with "+ New manuscript" or imported before V4.144 has no member_uids (only the
+   * Coauthors dialog wrote it), so the queries that list a person's work by it (the lab notebook's Portfolio, PMR)
+   * never found it. Its lead author or an admin opening it writes the roster once: one write, and none after. */
+  function healMembers() {
+    var m = state.meta, user = firebridge.getUser && firebridge.getUser();
+    if (!m || !user || !m.lead_author_uid) return;
+    if (m.lead_author_uid !== user.uid && !(firebridge.isAdmin && firebridge.isAdmin())) return;
+    var row = { lead_author_uid: m.lead_author_uid, coauthor_uids: (m.coauthor_uids || []).slice(), members: (m.members || []).slice() };
+    syncPaperMembers(row);
+    if ((m.member_uids || []).slice().sort().join(',') === row.member_uids.slice().sort().join(',')) return;
+    firebridge.db().collection('projects').doc(state.meta.id || paramId).set({ members: row.members, member_uids: row.member_uids }, { merge: true })
+      .then(function () {
+        m.members = row.members; m.member_uids = row.member_uids;
+        try { if (typeof api !== 'undefined' && api.invalidate) api.invalidate('projects/papers.json'); } catch (e) { /* non-fatal */ }
+      }, function (err) { console.warn('[paper-editor] could not record the manuscript\'s members', err); });
+  }
+
   async function connectAndRender() {
     if (!state.meta) return;
     var canEdit = firebridge.canEditPaper(state.meta);
     state.editable = !!canEdit;
+    healMembers();
 
     // Diagnostic for the most common "I'm signed in as admin but the editor
     // says I'm not" case — surface exactly what firebridge thinks about

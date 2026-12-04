@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (8 changes — ready to push)
+## Pending (9 changes — ready to push)
+- **Every manuscript you write or mentor in Scientia (V4.144).** + Insert → Manuscript… now lists every manuscript you write and every one you mentor, a new one included as soon as it is made. New manuscripts also show up in your Portfolio and in PMR, and older ones do after their lead author opens them once in the Manuscript Builder.
 - **Scientia no longer reloads while you work (V4.143).** After the site is updated, Scientia used to reload by itself when you came back to it, and you lost your place or what you were writing. Now a small bar says RM was updated, and you reload when you are ready.
 - **Softer highlights on papers in Scientia (V4.143).** Highlights on a paper's pages are now light pastel, and the words under them stay black and easy to read.
 - **Chat badges match what you've read (V4.142).** Fixed: a conversation you were reading could keep showing "1" or "@1" until you opened it again. Messages that arrive while chat is in the background, on the conversation list or on the Files tab now stay unread until you actually look. Reading a conversation also clears its pop-up notifications on that device.

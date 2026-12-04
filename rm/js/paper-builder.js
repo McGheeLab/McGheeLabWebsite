@@ -453,6 +453,10 @@
       lead_author_email: user ? (user.email || '') : '',
       coauthor_uids: [],
       coauthor_emails: [],
+      /* V4.144 — the roster the Coauthors dialog keeps (paper-editor.js syncPaperMembers): the queries that list a
+       * person's work by member_uids (the lab notebook's Portfolio, PMR) found no manuscript made here without it */
+      members: user ? [{ uid: user.uid, role: 'lead', start_date: new Date().toISOString().slice(0, 10), end_date: null, effort_pct: null }] : [],
+      member_uids: user ? [user.uid] : [],
       template_id: template_id,
       /* V3.419 — document type: journal | grant | editorial |
        * book-chapter. Drives templates, the Add Section menu, and the
@@ -689,6 +693,8 @@
           lead_author: (profile && profile.name) || (user.email) || 'Unknown',
           lead_author_uid: user.uid, lead_author_email: user.email || '',
           coauthor_uids: [], coauthor_emails: [],
+          members: [{ uid: user.uid, role: 'lead', start_date: new Date().toISOString().slice(0, 10), end_date: null, effort_pct: null }],   // V4.144
+          member_uids: [user.uid],
           template_id: p.template_id || 'blank',
           paper_type: p.paper_type || 'journal',
           grant_subtype: p.grant_subtype || null,

@@ -33,6 +33,8 @@
  *      with a card opens on the card's copy without connecting.
  *   Q (V4.135). Who last changed a paragraph, on hover, from the job's record; the column setting followed at once;
  *      "/" at the start of a word opens the paper's inserts ("and/or" does not), Escape leaves it, a pick replaces it.
+ *   R (V4.144). + Insert → Manuscript… lists every manuscript you write or mentor (papers/{id}.authorUids, mentorUids),
+ *      a manuscript whose RM row has no member_uids (no Portfolio row) included.
  *
  * Run (needs network for the Firebase SDK and KaTeX from their CDNs):
  *   cd scripts/tests
@@ -189,6 +191,11 @@ await raw(async (d) => {
   await setDoc(doc(d, 'projects/p1'), { id: 'p1', type: 'paper', title: 'Gel stiffness paper', status: 'drafting', lead_author: lead.name, lead_author_uid: lead.uid, lead_author_email: lead.email,
     coauthor_uids: [coau.uid], coauthor_emails: [coau.email], template_id: 'mebp-journal', paper_type: 'journal', target_journal: 'Soft Matter', updatedAt: Timestamp.now() });
   await setDoc(doc(d, 'papers/p1'), { authorUids: [lead.uid, coau.uid], mentorUids: [mentor.uid], title: 'Gel stiffness paper', status: 'drafting', is_library_entry: false, checkedOutByUid: null });
+  /* V4.144 — a manuscript made with "+ New manuscript" before V4.144: its RM row has no member_uids, so the hub never
+     mirrors it (STATE has no row for it); paper-author-sync has made its papers/{id} */
+  await setDoc(doc(d, 'projects/p2'), { id: 'p2', type: 'paper', title: 'A new manuscript', status: 'drafting', lead_author: lead.name, lead_author_uid: lead.uid, lead_author_email: lead.email,
+    coauthor_uids: [], coauthor_emails: [], template_id: 'blank', paper_type: 'journal', target_journal: 'TBD', updatedAt: Timestamp.now() });
+  await setDoc(doc(d, 'papers/p2'), { authorUids: [lead.uid], mentorUids: [mentor.uid], title: 'A new manuscript', status: 'drafting', is_library_entry: false, checkedOutByUid: null });
   /* V4.135 — the job's record of who last changed each paragraph */
   await setDoc(doc(d, 'papers/p1/yjs_control/lastBy'), { blocks: { 'blk-r2': { by: [coau.uid], at: Timestamp.fromMillis(Date.now() - 2 * 3600000), n: 1 } }, n: 1 });
   await setDoc(doc(d, 'papers/p1/yjs_snapshot/state'), { stateBase64: paperState(), seq: pad(Date.now() - 3600000) + '-cc-compac', savedAt: Timestamp.fromMillis(Date.now() - 3600000), savedBy: 'job' });
@@ -240,7 +247,10 @@ if (R) {
   truthy('the toolbar is drawn (Cite among its buttons)', R.b && R.b.toolbar >= 5 && R.b.cite, JSON.stringify(R.b && { n: R.b.toolbar, cite: R.b.cite }));
   truthy('the section\'s paragraph is drawn by the paper core', R.b && R.b.blocks === 1 && /Granular gels stiffen/.test(R.b.text || ''), JSON.stringify(R.b));
   truthy('the citation is a chip with the lab library\'s label', R.b && /Smith/.test(R.b.chip || ''), R.b && R.b.chip);
-  eq('it says Saved', R.b && R.b.save, 'Saved');
+  /* V4.144: within ten seconds. The test paper is built with its sections only, so the first open adds the library
+     keys (paper-yjs.js ensureStructure) and the page says Saving… until that edit lands; read at once, the check
+     failed with V4.143's code as well. */
+  truthy('it says Saved (within ten seconds: the first open adds the keys the test paper lacks)', R.bSaved, R.bSavedText + ' (at once: ' + (R.b && R.b.save) + ')');
   eq('Portfolio is the lit tab', R.b && R.b.tab, 'portfolio');
   eq('…and, opened from the Portfolio, the way back is the Portfolio (V4.140)', R.b && R.b.crumb, '‹ Portfolio');
 
@@ -264,6 +274,10 @@ if (R) {
   section('F. beside a note');
   truthy('the window is in two: the section on one side, the note on the other', R.f && R.f.besides && R.f.pane && R.f.note, JSON.stringify(R.f));
   truthy('Close puts it back', R.fClosed && !R.fClosed.besides && !R.fClosed.pane, JSON.stringify(R.fClosed));
+
+  section('R. (V4.144) the manuscripts + Insert → Manuscript… offers');
+  eq('the author: every manuscript they write, the one with no Portfolio row included', R.r, ['A new manuscript you write it', 'Gel stiffness paper you write it']);
+  eq('the mentor: every manuscript they mentor', R.rMentor && R.rMentor.map && R.rMentor.map((x) => x.id + ' ' + x.role).sort(), ['p1 mentor', 'p2 mentor']);
 
   section('G. (V4.138) a manuscript card in a note');
   truthy('+ Insert → Manuscript… asks only for the manuscript: the card is named by it', R.g && R.g.label === 'Gel stiffness over time' && /Gel stiffness over time/.test(R.g.text || ''), JSON.stringify(R.g && { label: R.g.label, err: R.g.err }));

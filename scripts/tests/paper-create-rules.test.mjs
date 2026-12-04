@@ -108,6 +108,25 @@ await mustAllow('admin batch re-sets all rows (the only persona the old path wor
   await b.commit();
 });
 
+console.log('\n── V4.144: the roster (members, member_uids) on a manuscript ──');
+const member2 = env.authenticatedContext('member2').firestore();
+await env.withSecurityRulesDisabled(async (ctx) => {
+  const d = ctx.firestore();
+  await setDoc(doc(d, 'users/member2'), { role: 'editor', category: 'grad' });
+  await setDoc(doc(d, 'projects/old-paper'), { type: 'paper', title: 'Made before V4.144', lead_author_uid: 'member', coauthor_uids: ['member2'], status: 'drafting' });
+});
+const roster = (lead, co) => ({ members: [lead].concat(co).map((u, i) => ({ uid: u, role: i ? 'co-author' : 'lead', start_date: '2026-12-04', end_date: null, effort_pct: null })), member_uids: [lead].concat(co) });
+await mustAllow('member creates own paper with its roster ("+ New manuscript")',
+  () => setDoc(doc(member, 'projects/m-paper3'), Object.assign(paperRow('member', 'M3'), roster('member', []))));
+await mustAllow('cap-holder guest creates own paper with its roster',
+  () => setDoc(doc(writer, 'projects/w-paper3'), Object.assign(paperRow('writer', 'W3'), roster('writer', []))));
+await mustAllow('the lead author opening an old manuscript writes its roster',
+  () => setDoc(doc(member, 'projects/old-paper'), roster('member', ['member2']), { merge: true }));
+await mustAllow('an admin opening it writes the roster',
+  () => setDoc(doc(admin, 'projects/old-paper'), roster('member', ['member2']), { merge: true }));
+await mustDeny ('a co-author cannot write it',
+  () => setDoc(doc(member2, 'projects/old-paper'), roster('member2', []), { merge: true }));
+
 console.log(`\n${ok} ok, ${holes} HOLE, ${breaks} BREAK`);
 await env.cleanup();
 process.exit(holes + breaks ? 1 : 0);

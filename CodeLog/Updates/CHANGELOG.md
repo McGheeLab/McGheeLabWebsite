@@ -4,6 +4,34 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.144] — 2026-12-04 — Scientia's manuscript list shows every manuscript you write or mentor
+
+Plan: [CodeLog/ClaudesPlan/V4.144_manuscript_list.md](../ClaudesPlan/V4.144_manuscript_list.md).
+Alex: Gabe's new manuscript "In Situ ELISA" was not in the list of manuscripts to add in Scientia; "look for multiple
+reasons".
+
+### Bug Fixes
+- `rm/scientia/lab-mode.js` §20 — + Insert → Manuscript… listed the Portfolio's rows: the hub's mirror of RM, which
+  finds a manuscript only by `member_uids` on its RM row (never written by "+ New manuscript": 5 of 8 live manuscripts
+  had none), never lists a manuscript you mentor, offers a research card's draft to every card member under the
+  card's name, and runs every five minutes. New `mineMs()` (`SIS_LAB.manuscripts`): `papers` where `authorUids` /
+  `mentorUids` array-contains you, the fields the rules read. Each row says "you write it" or "you mentor it"; the
+  Portfolio rows are the fallback.
+- `rm/js/paper-builder.js` — "+ New manuscript" and the bundle import's create write `members` and `member_uids`.
+- `rm/js/paper-editor.js` — new `healMembers()`: the lead author or an admin opening a manuscript whose `member_uids`
+  does not match its lead and co-authors writes the roster once (merge). The Portfolio and PMR then find it.
+
+### Tests
+- New `scripts/tests/paper-list-rules.test.mjs` (12): the two queries, allowed and answering only what each person
+  may open. `paper-create-rules` +5 (24): the roster on create and on an old row; a co-author cannot write it.
+- `v4119-editor-boot` +2 (80 of 80): the roster written when the lead opens a row without one.
+- `v4133-manuscript` section R: the author's list has both manuscripts, the one without a Portfolio row included;
+  the mentor's has both, as mentor. Both checks failed with V4.143's lab layer. "It says Saved" now waits up to ten
+  seconds: the test paper lacks the library keys the first open adds, and the check failed with V4.143 too.
+
+### Changed
+- `sw.js` 1115.
+
 ## [V4.143] — 2026-12-04 — Scientia stops reloading under you after a deploy; highlights on a paper are pastel
 
 Plan: [CodeLog/ClaudesPlan/V4.143_scientia_no_reload_pastel_highlights.md](../ClaudesPlan/V4.143_scientia_no_reload_pastel_highlights.md).

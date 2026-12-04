@@ -63,6 +63,8 @@ export default async function run(page) {
       crumb: ((document.querySelector('.ms-crumb > :first-child') || {}).textContent || '').trim(),   // V4.140
     }));
     await shot(page, 'b-page');
+    out.bSaved = await until(page, () => (((document.querySelector('.ms-save') || {}).textContent || '').trim() === 'Saved') || null, null, 10000);
+    out.bSavedText = await page.evaluate(() => ((document.querySelector('.ms-save') || {}).textContent || '').trim());
     /* the comments pane, open and closed again */
     await page.locator('.ms-head button.ms-cbtn').click();
     await until(page, () => !!document.querySelector('.ms-side .pe-comments-pane'), null, 5000);
@@ -130,6 +132,17 @@ export default async function run(page) {
     await page.locator('.ms-beside .ms-head button', { hasText: /^Close$/ }).click();
     await page.waitForTimeout(300);
     out.fClosed = await main(page, () => ({ besides: document.body.classList.contains('ms-besides'), pane: !!document.querySelector('.ms-beside'), sessions: window.SIS_MS.sessions() }));
+    save();
+
+    /* R. (V4.144) + Insert → Manuscript… lists the manuscripts you can open, read from papers/{id}: p1, and p2, a
+     * manuscript made with "+ New manuscript" (no member_uids, so no Portfolio row from the hub) */
+    await main(page, () => App.go('#/doc/d2'));
+    await until(page, () => App.route.name === 'doc' && App.route.args[0] === 'd2', null, 10000);
+    await main(page, () => { INSERTS.filter((x) => x.id === 'manuscript')[0].run(M.doc('d2'), { x: 0, y: 0 }); return true; });
+    await until(page, () => document.querySelectorAll('.ovl .modal .opt').length >= 1, null, 15000);
+    out.r = await page.evaluate(() => Array.from(document.querySelectorAll('.ovl .modal .opt')).map((e) => e.innerText.replace(/\s+/g, ' ').trim()).sort());
+    await shot(page, 'r-picker');
+    await page.locator('.ovl .modal .mf button', { hasText: 'Cancel' }).click();
     save();
 
     /* G. (V4.138) a manuscript card, placed as + Insert → Manuscript… places it, on a note of its own (d2): its sections;
@@ -366,6 +379,9 @@ export default async function run(page) {
       blocks: document.querySelectorAll('.ms-main .pe-block[data-kind="paragraph"]').length,
     }));
     await shot(m, 'i-mentor');
+    /* R. (V4.144) the mentor's list: both manuscripts, as theirs to mentor */
+    await main(m, () => { window.__ms = null; window.SIS_LAB.manuscripts().then((l) => { window.__ms = l || 'none'; }, (e) => { window.__ms = 'error ' + e; }); });
+    out.rMentor = await until(m, () => window.__ms, null, 20000);
     const mj = await main(m, () => ({ popups: window.__popups, rej: window.__rej, fn: window.__fn }));
     await ctx.close();
 
