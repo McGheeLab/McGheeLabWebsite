@@ -2954,8 +2954,8 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-03T22:52:21-07:00",
-   "sha256": "bd420c132db4aa51ffa1ff7441f0b8854dd47bff745659847920e2a43baec786",
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "6348dbb826700943edb7127a6b587dab63a05118c7cf56a4ae2171052601e5c4",
    "size": 84,
    "via": "verify"
   },
@@ -3128,9 +3128,9 @@
    "via": "verify"
   },
   "rm/css/paper-editor.css": {
-   "deployedAt": "2026-12-03T17:16:04-07:00",
-   "sha256": "af5715511bcc430bc2c81c61364a493af955115c5f7960561e129958bc547d9e",
-   "size": 162655,
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "d448538b1918c701959fa69f8fc70d2be39347a5af88cae93dca8a07c21b0a71",
+   "size": 163943,
    "via": "verify"
   },
   "rm/css/paper-export.css": {
@@ -3143,6 +3143,12 @@
    "deployedAt": "2026-10-22T23:49:02-07:00",
    "sha256": "2d6008c25381d2f1e7ba3dbfd04286e9ec2623e8541e651f7e820b6665768c6d",
    "size": 12719,
+   "via": "verify"
+  },
+  "rm/css/paper-review.css": {
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "1dd5ffff2babf8383548fadf7f2f8f191f5b8147d80ff8faec608fd6bc175f64",
+   "size": 8364,
    "via": "verify"
   },
   "rm/css/paper-versions.css": {
@@ -4334,9 +4340,9 @@
    "via": "verify"
   },
   "rm/js/paper-blocks.js": {
-   "deployedAt": "2026-12-03T17:16:04-07:00",
-   "sha256": "27c047b6542cceb08e5590b65edd7950df4e0d2686afff12e309ecdd19a9adad",
-   "size": 104326,
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "8485b598f3d4e7a1d937d5d470626cb861e4c6c2bddfb7a153b3e0d79005af4d",
+   "size": 105768,
    "via": "verify"
   },
   "rm/js/paper-builder.js": {
@@ -4376,9 +4382,9 @@
    "via": "verify"
   },
   "rm/js/paper-editor.js": {
-   "deployedAt": "2026-12-03T22:52:21-07:00",
-   "sha256": "53824f85f1d6471ed3a8970a9de961e46012ed031cb0ad3bde283a4a1228e450",
-   "size": 392471,
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "c701e105e2149fd0dd726a4fdfd695cbbfb8369ba510404e652889ce28c5f1a1",
+   "size": 411657,
    "via": "verify"
   },
   "rm/js/paper-equations.js": {
@@ -4394,9 +4400,9 @@
    "via": "verify"
   },
   "rm/js/paper-export-bundle.js": {
-   "deployedAt": "2026-12-03T22:52:21-07:00",
-   "sha256": "093b359d9f7f7f820af18bf4687aa50ae436bdbc8568d07e924a83f07c08e89e",
-   "size": 26432,
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "902222de9d1a5c418ad7962a161402a0fce7ff6d33d1639757c224b1cc03fbd4",
+   "size": 26864,
    "via": "verify"
   },
   "rm/js/paper-export-config.js": {
@@ -4517,6 +4523,18 @@
    "deployedAt": "2026-12-03T22:52:11-07:00",
    "sha256": "558cb8cda388b10cebbf87f4ade485e6e390ae45b0386836a8538369996dd153",
    "size": 52171,
+   "via": "verify"
+  },
+  "rm/js/paper-review-core.js": {
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "b49f196538338859ed033334b15b1beba3db69bf289883ba1f26f8c3d1d0258a",
+   "size": 14521,
+   "via": "verify"
+  },
+  "rm/js/paper-review.js": {
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "8a5cdf8643796497774f6316de2fa2e0980c51721b97992a6be95902342d0528",
+   "size": 44072,
    "via": "verify"
   },
   "rm/js/paper-schemas.js": {
@@ -5636,9 +5654,9 @@
    "via": "baseline"
   },
   "rm/pages/paper-builder.html": {
-   "deployedAt": "2026-12-03T22:52:21-07:00",
-   "sha256": "52817f04618d91eb9a9d6bc7482b6a02221960878f6c58963094a6bd7d59261a",
-   "size": 24052,
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "f5aa9300a56bef772f6039c9bcb035277fa269dce8740e0d503f3378ca9d7fac",
+   "size": 24546,
    "via": "verify"
   },
   "rm/pages/paper-editor.html": {
@@ -5882,9 +5900,9 @@
    "via": "baseline"
   },
   "rm/pages/training-paper-writing.html": {
-   "deployedAt": "2026-12-03T22:52:21-07:00",
-   "sha256": "c3fb47647af1e4775836ca80a2859cce64d30a00f68980ff2b3a9ae5424c24de",
-   "size": 30755,
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "cafb708834e08b83e9738aea4b9c8317d1fe03d5082c691169f243e98d17fb35",
+   "size": 31596,
    "via": "verify"
   },
   "rm/pages/training-phd-triangle.html": {
@@ -6686,8 +6704,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-03T22:52:21-07:00",
-   "sha256": "b3ed17b915cf25fafb66b66b6300b8be0112e38596fd9ec8c748222a167c98a8",
+   "deployedAt": "2026-12-04T00:07:52-07:00",
+   "sha256": "3f8b451b9ea071e811fb0ddaf8d0a5197f3aa1669a7c788c14bc97f686c58895",
    "size": 10270,
    "via": "verify"
   },
