@@ -1,0 +1,120 @@
+<!-- paper-core-styles — V4.132: everything the paper core draws, on one page, under the RM paper page's stylesheets, so
+     the computed style of every element can be recorded and compared (scripts/tests/paper-core-styles.capture.mjs).
+     Used before and after a change to the core's styles: the two records must be equal.
+     A second host, as in the core's self-tests: a paper with every kind of block and token, a paragraph being written
+     in, a section marked complete, an anchored comment, the toolbar, a picker, the right-click menu, the shortcuts card
+     and the block inserter's menu, left open.
+     It sets data-done on #r when it has drawn. It asserts nothing itself. -->
+<!doctype html><html><head><meta charset="utf-8"><title>paper core styles</title>
+<script>if (!/[?&]paper=/.test(location.search)) location.replace(location.pathname + "?paper=selftest" + location.search.replace(/^\?/, '&'));</script>
+<link rel="stylesheet" href="/rm/css/tokens.css">
+<link rel="stylesheet" href="/rm/css/style.css">
+<link rel="stylesheet" href="/rm/css/inventory-picker.css">
+<link rel="stylesheet" href="/rm/css/paper-core.css">
+<link rel="stylesheet" href="/rm/css/paper-editor.css">
+<link rel="stylesheet" href="/rm/css/paper-versions.css">
+<link rel="stylesheet" href="/rm/css/paper-review.css">
+<link rel="stylesheet" href="/rm/css/paper-doc-view.css">
+<link rel="stylesheet" href="/rm/css/paper-figure-board.css">
+<style>body { width: 1200px; } #r { display: none; }</style>
+</head><body>
+<pre id="r">running…</pre>
+<div id="pe-global-toolbar" hidden></div>
+<div class="pe-page"><div class="pe-main"><div id="bar"></div><div id="stage"></div></div></div>
+<script src="/rm/js/icons.js"></script>
+<script src="/scripts/tests/lib/fake-firestore.js"></script>
+<script src="/rm/js/paper-layout-rules.js"></script>
+<script src="/rm/js/paper-schemas.js"></script>
+<script src="/rm/js/paper-review-core.js"></script>
+<script src="/rm/js/paper-core-tokens.js"></script>
+<script src="/rm/js/paper-tree-build.js"></script>
+<script src="/rm/js/paper-core-session.js"></script>
+<script src="/rm/js/paper-core-render.js"></script>
+<script src="/rm/js/paper-core-bind.js"></script>
+<script src="/rm/js/paper-core-mount.js"></script>
+<script src="/rm/js/paper-core-comments.js"></script>
+<script src="/rm/js/paper-core-pickers.js"></script>
+<script src="/rm/js/paper-blocks.js"></script>
+<script type="module">
+import * as Y from '/rm/vendor/yjs/yjs.mjs';
+var wait = function (ms) { return new Promise(function (res) { setTimeout(res, ms || 0); }); };
+var r = document.getElementById('r');
+try {
+  var F = window.FakeFirestore.create();
+  var session = window.PaperCoreSession.create({ paperId: 'p1', host: { notice: function () {}, confirm: function () { return true; }, userName: function () { return 'Ann'; } } });
+  var doc = new Y.Doc(), paperMap = doc.getMap('paper'), sections = new Y.Array();
+  var T = function (s) { return new Y.Text(s); };
+  doc.transact(function () {
+    paperMap.set('sections', sections);
+    var lib = new Y.Array(); paperMap.set('equation_library', lib);
+    var e = new Y.Map(); lib.push([e]); e.set('id', 'eq-1'); e.set('name', T('Hooke law')); e.set('latex', T('F = kx')); e.set('type', 'inline');
+    paperMap.set('figure_unplaced', new Y.Array()); paperMap.set('table_unplaced', new Y.Array());
+    var vals = new Y.Array(); paperMap.set('value_library', vals);
+    function section(id, kind, label, status, blocks) {
+      var sec = new Y.Map(); sections.push([sec]);
+      sec.set('id', id); sec.set('kind', kind); sec.set('label', T(label)); sec.set('status', status);
+      var kids = new Y.Array(); sec.set('children', kids);
+      blocks.forEach(function (x) {
+        var b = new Y.Map(); kids.push([b]);
+        b.set('id', x.id); b.set('kind', x.kind); b.set('status', x.status || 'draft');
+        b.set('skeleton', T(x.skeleton || '')); b.set('body', T(x.body || ''));
+        var a = new Y.Map(); b.set('attrs', a);
+        Object.keys(x.attrs || {}).forEach(function (k) { a.set(k, x.attrs[k]); });
+        if (x.kind === 'table') { a.set('caption', T('Stiffness by day.')); a.set('rows', 2); a.set('cols', 2); a.set('cells', ['Day', 'kPa', '1', '30']); }
+      });
+      return sec;
+    }
+    section('s1', 'results', 'Results', 'draft', [
+      { id: 'b1', kind: 'paragraph', body: 'Gels reached **30 kPa** after *10 min* [@smith2020] and [@lee2021; @kim2019], see [!fig:gel] and [!tab:stiff] and Eq. [!eqr:eq:hooke]; the force $F = kx$ [!eqi:hooke-law] held[^Measured twice.] (Section [!sec:methods]).' },
+      { id: 'b2', kind: 'paragraph', body: 'Steps:\n- weigh\n- mix\n  - stir\n1. pour\n2. wait', status: 'review' },
+      { id: 'b3', kind: 'subheading', body: 'Cell spreading' },
+      { id: 'b4', kind: 'paragraph', skeleton: '', body: '' },
+      { id: 'b5', kind: 'equation', body: 'F = kx', attrs: { numbered: true, display: true, label: 'eq:hooke' } },
+      { id: 'b6', kind: 'figure', body: 'Gel stiffness over time.', attrs: { label: 'fig:gel', numbered: true } },
+      { id: 'b7', kind: 'table', attrs: { label: 'tab:stiff', numbered: true } },
+      { id: 'b8', kind: 'paragraph', body: 'Being written in: [@smith2020] here.' },
+    ]);
+    section('s2', 'methods', 'Methods', 'complete', [
+      { id: 'c1', kind: 'paragraph', body: 'A finished paragraph with [@smith2020].', status: 'complete' },
+      { id: 'c2', kind: 'equation', body: 'E = mc^2', attrs: { numbered: true, display: true, label: 'eq:e' } },
+    ]);
+  });
+  var st = session.state;
+  st.Y = Y; st.paperMap = paperMap; st.sectionsArr = sections; st.editable = true; st.meta = { id: 'p1' };
+  st.conn = { Y: Y, yDoc: doc, setFocusBlock: function () {} };
+  var TEXT = 'Gels reached **30 kPa** after *10 min*';
+  F.seed('papers/p1/comments/c1', { blockId: 'b1', body: 'Which gel?', authorUid: 'u-bo', authorName: 'Bo', resolved: false,
+    createdAt: F.Timestamp.fromMillis(1000), anchorStart: 0, anchorEnd: 4, anchorText: 'Gels', anchorQuote: 'Gels', anchorPrefix: '', anchorSuffix: ' reached **30' });
+  var R = window.PaperCoreRender.create(session, { loadMath: function () { return new Promise(function () {}); }, citeStyle: function () { return null; } });
+  var P = null;
+  var B = window.PaperCoreBind.create(session, R, { openPicker: function (x, y, s) { return P.openPicker(x, y, s); }, openCitationEditor: function () {}, onFocus: function () {} });
+  P = window.PaperCorePickers.create(session, B, R, { notice: function () {}, icon: function (el, n, t) { return ICON.label(el, n, t); }, iconSvg: function (n) { return ICON.svg(n); } });
+  var C = window.PaperCoreComments.create(session, B, R, {
+    db: function () { return F.db; }, serverTime: function () { return F.FieldValue.serverTimestamp(); },
+    user: function () { return { uid: 'u-ann' }; }, profile: function () { return { name: 'Ann' }; },
+    isAdmin: function () { return false; }, isAuthor: function () { return true; },
+    icon: function (el, n, t) { return ICON.label(el, n, t); }, iconSvg: function (n) { return ICON.svg(n); },
+    error: function () {}, confirm: function () { return true; }, root: function () { return document.getElementById('stage'); },
+  });
+  var M = window.PaperCoreMount.create(session, B, R, { icon: function (el, n, t) { return ICON.label(el, n, t); }, comments: C, pickers: P, canSendBack: function () { return true; } });
+  var mounts = M.mountSections(document.getElementById('stage')); mounts.update();
+  P.mountToolbar(document.getElementById('bar'));
+  C.start();
+  await wait(300);
+  /* a paragraph being written in */
+  var w = document.querySelector('.pe-block[data-block-id="b8"] .pe-paragraph-body-wrap > .pe-block-content');
+  if (w) { w.focus(); await wait(50); }
+  /* the shortcuts card, the right-click menu, a picker, the block inserter's menu: left open */
+  var kb = document.querySelector('#pe-gt-shortcuts'); if (kb) kb.click();
+  var b1 = document.querySelector('.pe-block[data-block-id="b1"] .pe-paragraph-body-wrap > .pe-block-content');
+  if (b1) b1.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 600, clientY: 200 }));
+  P.openPicker(300, 300, { title: 'Insert inline equation', emptyMsg: '', rows: [{ key: 'eq-1', name: 'Hooke law', latex: '', searchKey: 'hooke', insert: '[!eqi:hooke-law]' }, { key: 'x', name: 'Other', searchKey: 'other', insert: 'x', renderDisplay: false }] });
+  var ins = document.querySelector('.pe-block-inserter .pe-block-inserter-btn, .pe-block-inserter button');
+  if (ins) ins.click();
+  await wait(300);
+  r.textContent = 'drawn'; r.setAttribute('data-done', '1');
+} catch (e) {
+  r.textContent = 'THREW: ' + (e && e.stack || e); r.setAttribute('data-done', '1'); r.setAttribute('data-error', '1');
+}
+</script>
+</body></html>

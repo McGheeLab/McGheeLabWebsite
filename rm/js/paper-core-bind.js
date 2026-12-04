@@ -11,9 +11,10 @@
  *   richTextKeydownHandler, replaceParagraphRange
  *
  * host:
- *   openPicker(x, y, spec)      the picker the footnote editor opens in (PaperEquations.openPicker on the RM page)
+ *   openPicker(x, y, spec)      the picker the footnote editor opens in (the pickers core's, paper-core-pickers.js)
  *   openCitationEditor(opts)    the citation editor, for a click on a citation chip
  *   onFocus(el)                 the writer moved to another paragraph (the RM page mirrors its outline in the sidebar)
+ *   onCite(el) → bool           optional (V4.131): Cmd+K in a paragraph; true when the host opened its citation picker
  *
  * Moved from rm/js/paper-editor.js without rewriting, then (V4.128): each binding writes with an origin of its own,
  * so two bindings of one paragraph keep each other up to date; a change from elsewhere to the paragraph being
@@ -929,8 +930,8 @@
       if (!range || !el.contains(range.startContainer)) return false;
       range.collapse(true);
       var node = range.startContainer;
-      var host = (node.nodeType === Node.ELEMENT_NODE) ? node : node.parentElement;
-      var chip = (host && host.closest) ? host.closest('[data-src]') : null;
+      var nodeEl = (node.nodeType === Node.ELEMENT_NODE) ? node : node.parentElement;   // V4.131 — was `host`, which hid the core's host here
+      var chip = (nodeEl && nodeEl.closest) ? nodeEl.closest('[data-src]') : null;
       if (chip && chip !== el && el.contains(chip)) {
         try { range.setStartAfter(chip); range.collapse(true); } catch (e) { return false; }
       }
@@ -1102,6 +1103,12 @@
       if (key === 'b') { e.preventDefault(); return wrapSelectionInTokens('**'); }
       if (key === 'i') { e.preventDefault(); return wrapSelectionInTokens('*'); }
       if (key === 'e') { e.preventDefault(); return wrapSelectionInTokens('`'); }
+      /* V4.131 — Cmd+K cites, from the paragraph: the host opens its citation picker (a page-wide Cmd+K would take
+       * the key from a host that uses it for something else, as the lab notebook does for Search) */
+      if (key === 'k' && host.onCite) {
+        var cel = _findContenteditableAncestor(e.target) || e.target;
+        if (host.onCite(cel)) { e.preventDefault(); return true; }
+      }
       return false;
     }
 

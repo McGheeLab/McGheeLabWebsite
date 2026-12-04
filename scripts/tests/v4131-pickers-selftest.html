@@ -1,0 +1,252 @@
+<!-- V4.131 selftest — the paper's tools for writing in a paragraph as a core of their own (rm/js/paper-core-pickers.js).
+     A second host, the way the lab notebook will be one: its own render, bind, mount and pickers cores over a paper's
+     session, its own toolbar element, and a host that answers in its own words (no browser dialog).
+       A. the toolbar is built into the host's element: Format, Inline and Reference groups
+       B. the caret a tool saves, and an insert there: a citation lands where the caret was, as a chip
+       C. a tool with no paragraph to insert into says so through the host (not the browser's alert)
+       D. the inline-equation picker lists this paper's library; a pick inserts its token
+       E. + Note opens the picker's form; the note goes in as a footnote
+       F. the right-click menu on a paragraph: its seven items; Escape-free hide
+       G. Cmd+K in a paragraph asks the host (the notebook's Ctrl+K stays Search everywhere else)
+       H. two papers on one page: each picker lists its own paper's equations
+       I. 25 rounds of create, mount the toolbar, open the shortcuts card, open and close a picker, destroy: no
+          listener left on the document or the window, nothing left in the page
+     Run: node scripts/tests/paper-core-pages.run.mjs v4131-pickers-selftest -->
+<!doctype html><html><head><meta charset="utf-8"><title>V4.131 selftest</title>
+<script>if (!/[?&]paper=/.test(location.search)) location.replace(location.pathname + "?paper=selftest");</script>
+<link rel="stylesheet" href="/rm/css/paper-editor.css">
+</head><body>
+<h1>V4.131 selftest</h1>
+<pre id="r" data-pass="0" data-fail="0" data-detail="">running…</pre>
+<div class="pe-topbar" hidden><input type="text" id="pe-title"><select id="pe-status"></select><div id="pe-savestate"></div></div>
+<div id="pe-readonly-banner" hidden></div><ul id="pe-outline"></ul>
+<button id="pe-add-section-btn"></button><button id="pe-appendix-btn"></button>
+<div id="pe-paragraph-skel"></div><select id="pe-view-filter"></select><select id="pe-status-filter"></select>
+<div id="pe-content" hidden></div>
+<div id="pe-global-toolbar" hidden></div>
+<div id="bar1"></div><div id="paper1"></div>
+<div id="bar2"></div><div id="paper2"></div>
+<script>
+  window.__errs = [];
+  addEventListener('error', function (e) { window.__errs.push(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
+  window.alert = function (m) { window.__errs.push('alert(): ' + m); };
+  window.confirm = function (m) { window.__errs.push('confirm(): ' + m); return false; };
+  window.prompt = function (m) { window.__errs.push('prompt(): ' + m); return null; };
+  /* listeners on the document and the window, counted */
+  window.__live = 0;
+  (function () {
+    [document, window].forEach(function (t) {
+      var add = t.addEventListener, rem = t.removeEventListener, ids = new WeakMap();
+      var key = function (type, o) { return type + '|' + (typeof o === 'object' && o ? !!o.capture : !!o); };
+      t.addEventListener = function (type, fn, o) {
+        var m = ids.get(fn) || new Map(); ids.set(fn, m);
+        var k = key(type, o);
+        if (!m.has(k)) { m.set(k, true); window.__live++; }
+        return add.call(this, type, fn, o);
+      };
+      t.removeEventListener = function (type, fn, o) {
+        var m = ids.get(fn), k = key(type, o);
+        if (m && m.has(k)) { m.delete(k); window.__live--; }
+        return rem.call(this, type, fn, o);
+      };
+    });
+  })();
+</script>
+<script src="/rm/js/icons.js"></script>
+<script src="/rm/js/paper-layout-rules.js"></script>
+<script src="/rm/js/paper-schemas.js"></script>
+<script src="/rm/js/paper-core-tokens.js"></script>
+<script src="/rm/js/paper-tree-build.js"></script>
+<script src="/rm/js/paper-core-session.js"></script>
+<script src="/rm/js/paper-core-render.js"></script>
+<script src="/rm/js/paper-core-bind.js"></script>
+<script src="/rm/js/paper-core-mount.js"></script>
+<script src="/rm/js/paper-core-pickers.js"></script>
+<script src="/rm/js/paper-blocks.js"></script>
+<script type="module">
+import * as Y from '/rm/vendor/yjs/yjs.mjs';
+var pass = 0, fail = 0, detail = [];
+function ck(name, got, want) {
+  var ok = JSON.stringify(got) === JSON.stringify(want);
+  if (ok) pass++; else { fail++; detail.push(name + ': got ' + JSON.stringify(got) + ' want ' + JSON.stringify(want)); }
+}
+function done() {
+  var r = document.getElementById('r');
+  r.dataset.pass = String(pass); r.dataset.fail = String(fail);
+  r.dataset.detail = detail.concat(window.__errs.map(function (e) { return 'UNCAUGHT: ' + e; })).join(' | ');
+  r.textContent = pass + ' pass, ' + fail + ' fail\n' + r.dataset.detail;
+  r.setAttribute('data-done', '1');
+}
+var wait = function (ms) { return new Promise(function (res) { setTimeout(res, ms || 0); }); };
+async function until(fn, ms) { var t0 = Date.now(); while (Date.now() - t0 < (ms || 3000)) { var v = fn(); if (v) return v; await wait(20); } return null; }
+
+/* a paper: one section with two paragraphs, an inline equation in its library, in its own Y.Doc and session */
+function openPaper(paperId, eqName) {
+  var session = window.PaperCoreSession.create({ paperId: paperId, host: { notice: function () {}, confirm: function () { return true; }, userName: function () { return 'Ann'; } } });
+  var doc = new Y.Doc(), paperMap = doc.getMap('paper'), sections = new Y.Array(), lib = new Y.Array();
+  doc.transact(function () {
+    paperMap.set('sections', sections);
+    paperMap.set('equation_library', lib); paperMap.set('figure_unplaced', new Y.Array()); paperMap.set('table_unplaced', new Y.Array());
+    var e = new Y.Map(); lib.push([e]);
+    e.set('id', 'eq-' + paperId); e.set('name', new Y.Text(eqName)); e.set('latex', new Y.Text('E = mc^2')); e.set('type', 'inline');
+    var sec = new Y.Map(); sections.push([sec]);
+    sec.set('id', 's1'); sec.set('kind', 'results'); sec.set('label', new Y.Text('Results')); sec.set('status', 'draft');
+    var kids = new Y.Array(); sec.set('children', kids);
+    [['b1', 'Gels stiffened over time.'], ['b2', 'A second paragraph.']].forEach(function (x) {
+      var b = new Y.Map(); kids.push([b]);
+      b.set('id', x[0]); b.set('kind', 'paragraph'); b.set('status', 'draft');
+      b.set('skeleton', new Y.Text('')); b.set('body', new Y.Text(x[1])); b.set('attrs', new Y.Map());
+    });
+  });
+  var st = session.state;
+  st.Y = Y; st.paperMap = paperMap; st.sectionsArr = sections; st.editable = true; st.meta = { id: paperId };
+  st.conn = { Y: Y, yDoc: doc, setFocusBlock: function () {} };
+  var notices = [], cites = [];
+  var R = window.PaperCoreRender.create(session, { loadMath: function () { return new Promise(function () {}); }, citeStyle: function () { return null; } });
+  var Pk = null;
+  var B = window.PaperCoreBind.create(session, R, {
+    openPicker: function (x, y, spec) { return Pk.openPicker(x, y, spec); },
+    openCitationEditor: function () {}, onFocus: function () {},
+    onCite: function (el) { cites.push(el); return true; },
+  });
+  Pk = window.PaperCorePickers.create(session, B, R, {
+    notice: function (m) { notices.push(m); },
+    openCitations: function (o) { cites.push(o); },
+    insertCitationKeys: function () {},
+  });
+  var M = window.PaperCoreMount.create(session, B, R, { pickers: Pk });
+  return { session: session, doc: doc, sections: sections, B: B, R: R, P: Pk, M: M, notices: notices, cites: cites,
+    body: function (i) { return sections.get(0).get('children').get(i).get('body'); } };
+}
+function setCaret(el, offset) {
+  var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, left = offset;
+  while ((n = w.nextNode())) {
+    if (left <= n.length) { var r = document.createRange(); r.setStart(n, left); r.collapse(true); var s = getSelection(); s.removeAllRanges(); s.addRange(r); return; }
+    left -= n.length;
+  }
+}
+
+try {
+  var live0 = window.__live;
+  var A = openPaper('p1', 'Hooke law');
+  var box1 = document.getElementById('paper1'), bar1 = document.getElementById('bar1');
+  var mounts = A.M.mountSections(box1); mounts.update();
+  var bodyEl = function (box, id) { return box.querySelector('.pe-block[data-block-id="' + id + '"] .pe-paragraph-body-wrap > .pe-block-content'); };
+
+  /* ── A ── */
+  var unbar = A.P.mountToolbar(bar1);
+  ck('the toolbar is built into the host\'s element', Array.from(bar1.querySelectorAll('.pe-gt-group-label')).map(function (e) { return e.textContent; }), ['Format', 'Inline', 'Reference']);
+  ck('… with its buttons', bar1.querySelectorAll('.pe-gt-btn').length >= 12, true);
+  ck('… and the page\'s own toolbar is left alone', document.getElementById('pe-global-toolbar').children.length, 0);
+
+  /* ── B ── */
+  var el = bodyEl(box1, 'b1');
+  el.focus(); await wait(10);
+  setCaret(el, 4);   // "Gels| stiffened"
+  ck('the caret is saved from the paragraph being written in', A.P.saveCaret(), true);
+  ck('… at the caret', [A.P.caret.savedEl === el, A.P.caret.savedCaret], [true, 4]);
+  A.P.insertAtCaret('[@smith2020]');
+  await wait(10);
+  ck('an insert lands where the caret was', A.body(0).toString(), 'Gels[@smith2020] stiffened over time.');
+  ck('… drawn as a chip', !!el.querySelector('[data-src="[@smith2020]"]'), true);
+  ck('… and a second insert follows the first', (A.P.insertAtCaret(' and more'), await wait(10), A.body(0).toString()), 'Gels[@smith2020] and more stiffened over time.');
+  el.blur(); await wait(10);
+
+  /* ── C ── */
+  A.P.caret.savedEl = null;
+  document.getElementById('r').focus && document.body.focus();
+  var noB = A.session.state;   // keep the binding's last focus out of it: a fresh paper's pickers
+  var C2 = openPaper('p3', 'x');
+  var bar3 = document.createElement('div'); document.body.appendChild(bar3);
+  var unbar3 = C2.P.mountToolbar(bar3);
+  var eqBtn = Array.from(bar3.querySelectorAll('.pe-gt-btn')).filter(function (b) { return b.textContent === '+ Eq'; })[0];
+  eqBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  eqBtn.click();
+  ck('a tool with no paragraph to insert into says so through the host', C2.notices.length === 1 && /cursor in a paragraph/.test(C2.notices[0]), true);
+  ck('… and opens no picker', document.querySelectorAll('.pe-eq-picker').length, 0);
+  C2.P.destroy(); bar3.remove();
+
+  /* ── D ── */
+  el = bodyEl(box1, 'b2');
+  el.focus(); await wait(10); setCaret(el, 1);   // "A| second"
+  var ieBtn = bar1.querySelector('#pe-gt-inline-eq');
+  ieBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  ieBtn.click();
+  var pick = await until(function () { return document.querySelector('.pe-eq-picker'); });
+  ck('the inline-equation picker lists this paper\'s library', Array.from(pick.querySelectorAll('.pe-eq-picker-row-name')).map(function (e) { return e.textContent; }), ['Hooke law']);
+  pick.querySelector('.pe-eq-picker-row').click();
+  await wait(20);
+  ck('… and a pick inserts its token at the caret', A.body(1).toString(), 'A[!eqi:hooke-law] second paragraph.');
+  ck('… and closes the picker', document.querySelectorAll('.pe-eq-picker').length, 0);
+
+  /* ── E ── */
+  el.focus(); await wait(10); setCaret(el, (el.textContent || '').length);
+  var noteBtn = bar1.querySelector('#pe-gt-footnote');
+  noteBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  noteBtn.click();
+  pick = await until(function () { return document.querySelector('.pe-eq-picker'); });
+  var inp = pick && pick.querySelector('input:not(.pe-eq-picker-search), textarea');
+  ck('+ Note opens the picker\'s form', !!inp, true);
+  if (inp) {
+    inp.value = 'Measured twice.'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+    var submit = Array.from(pick.querySelectorAll('button')).filter(function (b) { return /Insert/.test(b.textContent); })[0];
+    submit.click();
+    await wait(20);
+  }
+  ck('… and the note goes in as a footnote', /\[\^Measured twice\.\]$/.test(A.body(1).toString()), true);
+  el.blur(); await wait(10);
+
+  /* ── F ── */
+  el = bodyEl(box1, 'b1');
+  el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
+  var menu = document.querySelector('.pe-eq-context-menu');
+  ck('the right-click menu on a paragraph', menu ? menu.querySelectorAll('.pe-eq-context-menu-item').length : 0, 7);
+  A.P.hideContextMenu();
+  ck('… and it goes', document.querySelectorAll('.pe-eq-context-menu').length, 0);
+
+  /* ── G ── */
+  el.focus(); await wait(10);
+  var ev = new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true, cancelable: true });
+  el.dispatchEvent(ev);
+  ck('Cmd+K in a paragraph asks the host to cite', [A.cites.length, A.cites[0] === el, ev.defaultPrevented], [1, true, true]);
+  el.blur(); await wait(10);
+
+  /* ── H ── */
+  var Bp = openPaper('p2', 'Ohm law');
+  var box2 = document.getElementById('paper2'), bar2 = document.getElementById('bar2');
+  var mounts2 = Bp.M.mountSections(box2); mounts2.update();
+  var unbar2 = Bp.P.mountToolbar(bar2);
+  var el2 = bodyEl(box2, 'b1'); el2.focus(); await wait(10); setCaret(el2, 0);
+  var ie2 = bar2.querySelector('#pe-gt-inline-eq');
+  ie2.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); ie2.click();
+  pick = await until(function () { return document.querySelector('.pe-eq-picker'); });
+  ck('a second paper\'s picker lists its own equations', Array.from(pick.querySelectorAll('.pe-eq-picker-row-name')).map(function (e) { return e.textContent; }), ['Ohm law']);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await wait(20);
+  ck('… Escape closes it', document.querySelectorAll('.pe-eq-picker').length, 0);
+  el2.blur();
+  Bp.P.destroy(); unbar2(); mounts2.unmount();
+
+  /* ── I ── */
+  A.P.destroy(); unbar(); mounts.unmount();
+  await wait(20);
+  ck('destroyed: no listener left on the document or the window', window.__live - live0, 0);
+  for (var round = 0; round < 25; round++) {
+    var X = openPaper('p1', 'x');
+    var bx = document.createElement('div'); document.body.appendChild(bx);
+    var un = X.P.mountToolbar(bx);
+    var kb = bx.querySelector('#pe-gt-shortcuts'); kb.click();
+    var h = X.P.openPicker(10, 10, { title: 'T', emptyMsg: '', rows: [] });
+    if (h && h.close) h.close();
+    X.P.destroy(); un(); bx.remove();
+  }
+  await wait(50);
+  ck('after 25 rounds: no listener left on the document or the window', window.__live - live0, 0);
+  ck('… no picker, menu or shortcuts card left in the page', document.querySelectorAll('.pe-eq-picker, .pe-eq-context-menu, .pe-shortcuts-pop').length, 0);
+  ck('nothing was said through the browser\'s dialogs', window.__errs.filter(function (e) { return /^(alert|confirm|prompt)\(\)/.test(e); }), []);
+} catch (e) {
+  fail++; detail.push('THREW: ' + (e && e.stack || e));
+}
+done();
+</script>
+</body></html>

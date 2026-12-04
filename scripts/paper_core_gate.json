@@ -6,7 +6,7 @@
    "navigate": 7,
    "byId": 24,
    "paperEvent": 0,
-   "hostGlobal": 184
+   "hostGlobal": 180
   },
   "rm/js/paper-blocks.js": {
    "dialog": 0,
@@ -16,11 +16,11 @@
    "hostGlobal": 54
   },
   "rm/js/paper-equations.js": {
-   "dialog": 19,
+   "dialog": 13,
    "navigate": 1,
-   "byId": 38,
+   "byId": 36,
    "paperEvent": 0,
-   "hostGlobal": 280
+   "hostGlobal": 236
   },
   "rm/js/paper-values.js": {
    "dialog": 0,

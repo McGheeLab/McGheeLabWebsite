@@ -42,9 +42,27 @@
     citeStyle: function () { return window.PaperCiteStyle || null; },
   });
   var _bind = window.PaperCoreBind.create(_session, _render, {
-    openPicker: function (x, y, spec) { return window.PaperEquations && window.PaperEquations.openPicker ? window.PaperEquations.openPicker(x, y, spec) : null; },
+    openPicker: function (x, y, spec) { return _pickers.openPicker(x, y, spec); },
+    onCite: function (el) { return _openCitationsFromKeys(el); },   // V4.131 — Cmd+K in a paragraph
     openCitationEditor: function (opts) { return openCitationPopover(opts); },
     onFocus: function (el) { return _updateSidebarParagraphMirror(el); },
+  });
+  /* What every core host on this page shares: the RM icons and toasts. */
+  function _icon(el, name, text) { return ICON.label(el, name, text); }
+  function _iconSvg(name) { return ICON.svg(name); }
+  function _toast(kind, title, opts) {
+    var T = window.TOAST;
+    if (T && T[kind]) T[kind](title, opts); else console.warn(title, (opts && opts.detail) || '');
+  }
+  /* V4.131 — the paper's tools for writing in a paragraph (rm/js/paper-core-pickers.js): the toolbar, the caret a
+   * tool saves, the inserts, the right-click menu and the pickers. paper-equations.js mounts the toolbar at attach. */
+  var _pickers = window.PaperCorePickers.create(_session, _bind, _render, {
+    notice: function (msg) { _toast('warn', msg); },   // the browser's alert, until V4.131
+    icon: _icon,
+    iconSvg: _iconSvg,
+    openCitations: function (opts) { return openCitationPopover(opts); },
+    insertCitationKeys: function (keys, opts) { return insertCitationKeysAtFocus(keys, opts); },
+    openValuePicker: function (anchorEl, pos) { if (window.PaperValues) window.PaperValues.openInsertPicker(anchorEl, pos); },
   });
   /* V4.130 — the paper's comments (rm/js/paper-core-comments.js): the listener, the pane, threads, the floating
    * Comment button, the highlights. The RM page hands in its pane at connect (_mountCommentsPane). */
@@ -55,12 +73,9 @@
     profile: function () { return firebridge.getProfile(); },
     isAdmin: function () { return !!(firebridge.isAdmin && firebridge.isAdmin()); },
     isAuthor: function () { return _isPaperAuthor(); },
-    icon: function (el, name, text) { return ICON.label(el, name, text); },
-    iconSvg: function (name) { return ICON.svg(name); },
-    error: function (title, opts) {
-      if (window.TOAST && window.TOAST.error) window.TOAST.error(title, opts);
-      else console.error(title, opts && opts.detail);
-    },
+    icon: _icon,
+    iconSvg: _iconSvg,
+    error: function (title, opts) { _toast('error', title, opts); },
     confirm: function (msg) { return window.confirm(msg); },
     saveStatus: function (text, cls, why) { setSaveStatus(text, cls); if (saveStateEl) saveStateEl.title = why || ''; },
     suggest: function (blockId) { if (window.PaperReview) window.PaperReview.suggest(blockId); },
@@ -103,13 +118,14 @@
   /* V4.129 — the sections are drawn by the core (rm/js/paper-core-mount.js) and kept up to date by the paper itself:
    * a change redraws only what changed, and the paragraph being written keeps its place (audit C1). */
   var _mount = window.PaperCoreMount.create(_session, _bind, _render, {
-    icon: function (el, name, text) { return ICON.label(el, name, text); },
+    icon: _icon,
     canSendBack: function () {
       return !!((firebridge.isLeadAuthor && firebridge.isLeadAuthor(state.meta)) ||
                 (firebridge.isAdmin && firebridge.isAdmin()));
     },
     onFocusBlock: function (blockId) { _comments.refocus(blockId); },
     comments: _comments,   // V4.130 — each block's count, thread and highlights
+    pickers: _pickers,     // V4.131 — each paragraph's right-click menu
     onSectionLabel: function (secId, label) { updateOutlineLabel(secId, label); },
     onSectionChanged: function () { renderChrome(); },
     addSection: function () { addSectionPrompt(); },
@@ -497,7 +513,7 @@
     // Yjs subscriptions so token chips and the panel stay live. Must
     // run AFTER paperMap is set on state since attach() reads from it.
     if (window.PaperEquations && typeof window.PaperEquations.attach === 'function') {
-      try { window.PaperEquations.attach({ events: _session }); }
+      try { window.PaperEquations.attach({ events: _session, pickers: _pickers }); }
       catch (err) { console.warn('[paper-editor] PaperEquations.attach failed:', err); }
     }
 
@@ -4031,6 +4047,7 @@
   window.PaperEditor = {
     events: _session,   // V4.127 — this page's paper's events: on(name, fn) → off, emit(name, detail)
     session: session,                                   // V4.121 — what a panel needs of this page
+    pickers: _pickers,                                  // V4.131 — the toolbar, caret, inserts and pickers (paper-equations.js)
     bindYTextToContentEditable: bindYTextToContentEditable,
     bindYTextToInput: bindYTextToInput,
     textDiff: textDiff,
@@ -4149,6 +4166,18 @@
 
   /* ── Global keybinds ── */
 
+  /* V4.131 — Cmd+K in a paragraph is the paragraph's own key (paper-core-bind.js asks the host: onCite above); this
+   * page-wide one covers the rest of the RM page, and steps aside when a paragraph has taken the key. */
+  function _openCitationsFromKeys(paragraphEl) {
+    if (!state.editable) return false;
+    var citeBtn = document.getElementById('pe-gt-cite');
+    openCitationPopover({
+      anchorEl: citeBtn || paragraphEl || _bind.focus.el,
+      paragraphEl: paragraphEl || _bind.focus.el,
+      onPickKeys: function (keys, narrative) { insertCitationKeysAtFocus(keys, { narrative: narrative }); },
+    });
+    return true;
+  }
   document.addEventListener('keydown', function (e) {
     // Cmd+K / Ctrl+K → citation popover, anchored under the toolbar
     // `+ Cite` button so the picker has a consistent screen position
@@ -4156,7 +4185,7 @@
     // lastFocusedEditable on pages where the toolbar isn't mounted.
     var meta = e.metaKey || e.ctrlKey;
     if (meta && (e.key === 'k' || e.key === 'K')) {
-      if (!state.editable) return;
+      if (!state.editable || e.defaultPrevented) return;
       e.preventDefault();
       /* V3.157 — Cmd+K uses the multi-pick popover so the user can
        * pick several citations at once + commit. Single-pick still
@@ -4168,14 +4197,8 @@
        * via Cmd+K, the toolbar, or any future surface that opens the
        * citation picker. Falls back to lastFocusedEditable when the
        * toolbar isn't on the page. */
-      var citeBtn = document.getElementById('pe-gt-cite');
-      openCitationPopover({
-        anchorEl: citeBtn || _bind.focus.el,
-        /* V3.192 — pass the source paragraph so the popover can
-         * surface its claims + linked highlights. */
-        paragraphEl: _bind.focus.el,
-        onPickKeys: function (keys, narrative) { insertCitationKeysAtFocus(keys, { narrative: narrative }); },
-      });
+      /* V3.192 — the source paragraph goes with it so the popover can surface its claims + linked highlights. */
+      _openCitationsFromKeys(null);
     }
   });
 

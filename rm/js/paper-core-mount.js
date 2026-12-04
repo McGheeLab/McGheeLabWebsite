@@ -26,6 +26,10 @@
  *   insertFromPanel(kind, sectionId, idx, anchor) → bool
  *                                             an equation, figure or table placed from the page's side panel, or
  *                                             'reagent' (Methods); false when the page has no panel for it
+ *   comments                                  the paper's comments core (paper-core-comments.js, V4.130): each block's
+ *                                             count, thread and highlights
+ *   pickers                                   the paper's pickers core (paper-core-pickers.js, V4.131): the right-click
+ *                                             menu on a paragraph or caption
  *
  * Blocks are drawn by rm/js/paper-blocks.js with a context of their own: the section's, plus `session`, `bind` and
  * `render`, their own `registerSubscription` (released when the block goes) and `requestRender` (that block only).
@@ -370,6 +374,7 @@
         render: render,
         /* registerSubscription and requestRender are each block's own (blockCtx below) */
         comments: host.comments || null,   // V4.130 — the paper's comments core: each block's count, thread, highlights
+        pickers: host.pickers || null,     // V4.131 — the paper's pickers core: the right-click menu on a paragraph
         getPresenceForBlock: session.presenceFor,
         /* V3.217 — soft per-block lock. The first presence record with
          * `focusBlockId === blockId` (deterministic tie-break by lowest

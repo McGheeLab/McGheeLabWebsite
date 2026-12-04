@@ -315,8 +315,8 @@
      * context menu with "Insert inline equation" / "Insert equation
      * reference" entries. The Equations module saves the caret position
      * on right-click and restores it before token insertion. */
-    if (ctx.editable && window.PaperEquations && window.PaperEquations.bindContextMenu) {
-      window.PaperEquations.bindContextMenu(bdEl);
+    if (ctx.editable && (ctx.pickers || window.PaperEquations) && (ctx.pickers || window.PaperEquations).bindContextMenu) {
+      (ctx.pickers || window.PaperEquations).bindContextMenu(bdEl);   // V4.131 — the paper's pickers core
     }
 
     bdWrap.appendChild(bdEl);
@@ -1992,8 +1992,8 @@
 
     /* V3.120 — bind the right-click menu so users can insert references
      * from the caption text just like in paragraph bodies. */
-    if (ctx.editable && window.PaperEquations && window.PaperEquations.bindContextMenu) {
-      window.PaperEquations.bindContextMenu(capEl);
+    if (ctx.editable && (ctx.pickers || window.PaperEquations) && (ctx.pickers || window.PaperEquations).bindContextMenu) {
+      (ctx.pickers || window.PaperEquations).bindContextMenu(capEl);   // V4.131 — the paper's pickers core
     }
 
     /* Observers */

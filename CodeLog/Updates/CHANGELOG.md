@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.131] — 2026-12-04 — Paper core, slice 8: the tools for writing in a paragraph, and messages instead of browser alerts
+
+Plan: [CodeLog/ClaudesPlan/V4.131_paper_core_pickers.md](../ClaudesPlan/V4.131_paper_core_pickers.md). Phase 5 of
+the paper program, slice 8 of 9. RM page files only.
+
+### Changed
+- **`rm/js/paper-core-pickers.js`** (new, `PaperCorePickers.create(session, bind, render, host)`): the toolbar
+  (`mountToolbar(barEl)`), the caret a tool saves and the inserts at it, the right-click menu on a paragraph, the
+  shortcuts card and every picker (inline equations; equation, figure, subfigure, table and section references;
+  footnotes; citations; values), moved from `paper-equations.js` (38 functions, about 1,400 lines) without rewriting.
+  The paper's equations, figures, tables and sections come from the session; the paragraph last written in from the
+  binding.
+- **The six browser alerts** ("Place your cursor in a paragraph first…") are a toast now (`host.notice`).
+- **Cmd+K** is the paragraph's own key (`host.onCite` in the binding); the RM page's page-wide Cmd+K covers the rest
+  of the page and steps aside when a paragraph took it.
+- `paper-equations.js` calls the core through delegates; `PaperEquations.openPicker`, `insertAtCaret` and
+  `bindContextMenu` are unchanged for `paper-values.js` and the blocks. `paper-blocks.js` binds the right-click menu
+  through `ctx.pickers`.
+- `paper-equations.js` 6,880 → 5,485 lines; its `dialog` 19 → 13, `byId` 38 → 36, `hostGlobal` 280 → 236.
+
+### Tests
+- `scripts/tests/v4131-pickers-selftest.html` (new, 24): a second host with its own cores and toolbar element: the
+  toolbar, a saved caret and inserts at it, a tool with no paragraph says so through the host, pickers list the
+  paper's own items and insert their tokens, the footnote form, the right-click menu, Cmd+K, two papers, and 25
+  rounds of create and destroy that leave no listener or element behind.
+
 ## [V4.130] — 2026-12-04 — Paper core, slice 7: a paper's comments as a core of their own, and a citation style per paper
 
 Plan: [CodeLog/ClaudesPlan/V4.130_paper_core_comments.md](../ClaudesPlan/V4.130_paper_core_comments.md). Phase 5 of

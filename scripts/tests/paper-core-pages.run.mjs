@@ -7,6 +7,10 @@
  * them; paper-tokens-golden compares the four paragraph renderers with the corpus recorded before the scanner
  * moved (scripts/tests/fixtures/paper-tokens-golden.json). Serves the repo on port 8784 for the run and stops it.
  * Needs BROWSER_MJS (the browser-automation driver) or the skill at its usual place. No Firebase.
+ *
+ *   node scripts/tests/paper-core-pages.run.mjs --styles <out.json>
+ *       V4.132: record the computed style of everything paper-core-styles.html draws (paper-core-styles.capture.mjs);
+ *       compare two records with `node scripts/tests/paper-core-styles.capture.mjs --compare a.json b.json`.
  */
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -20,12 +24,25 @@ const BROWSER = process.env.BROWSER_MJS || [
 ].find((p) => fs.existsSync(p));
 if (!BROWSER) { console.error('browser-automation driver not found (set BROWSER_MJS)'); process.exit(2); }
 
-const ALL = ['paper-tokens-golden', 'v3647-caret', 'v3649-selftest', 'v3650-selftest', 'v4127-events-selftest', 'v4128-bind-selftest', 'v4129-mount-selftest', 'v4130-comments-selftest'];
+const ALL = ['paper-tokens-golden', 'v3647-caret', 'v3649-selftest', 'v3650-selftest', 'v4127-events-selftest', 'v4128-bind-selftest', 'v4129-mount-selftest', 'v4130-comments-selftest', 'v4131-pickers-selftest'];
 const want = process.argv.slice(2).filter((a) => !a.startsWith('-'));
 const PAGES = want.length ? ALL.filter((p) => want.includes(p)) : ALL;
 
 const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 1200));
+const si = process.argv.indexOf('--styles');
+if (si > 0) {
+  const outFile = process.argv[si + 1];
+  let code = 0;
+  try {
+    const out = execFileSync('node', [BROWSER, 'http://127.0.0.1:' + PORT + '/scripts/tests/paper-core-styles.html',
+      '--script', ROOT + 'scripts/tests/paper-core-styles.capture.mjs', '--timeout', '60000'],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: Object.assign({}, process.env, { STYLES_OUT: outFile }) });
+    console.log(out.split('\n').slice(-25).join('\n'));
+  } catch (e) { code = 1; console.log('did not finish: ' + String(e.stdout || e.message).slice(-800)); }
+  srv.kill();
+  process.exit(code);
+}
 let failed = 0;
 const READ = "(()=>{const e=document.getElementById('r');return e.dataset.pass+' passed, '+e.dataset.fail+' failed'+(e.dataset.detail?' | '+e.dataset.detail:'');})()";
 try {
