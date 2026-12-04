@@ -3001,6 +3001,31 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // V4.139 — a paragraph broken out onto a note, shown in the manuscript: what is wired to the card, as its writer
+    // chose to show it ("Show in the paper", off by default). One document per card, written by the card's writer:
+    // the relation, the component's name and kind, the note's title; never the note's content. Doc id
+    // {uid}__{cardId}. Read by the manuscript's authors and mentors; written by an author about their own card;
+    // deleted by its writer (also after they leave the manuscript) or an admin.
+    match /papers/{paperId}/canvasLinks/{linkId} {
+      allow read:   if isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId);
+      allow create, update: if isPaperAuthor(paperId)
+                    && linkId.split('__')[0] == request.auth.uid
+                    && (resource == null || resource.data.uid == request.auth.uid)
+                    && request.resource.data.keys().hasOnly(['uid', 'name', 'blockId', 'noteTitle', 'links', 'at'])
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.at == request.time
+                    && request.resource.data.blockId is string
+                    && request.resource.data.blockId.size() > 0
+                    && request.resource.data.blockId.size() <= 200
+                    && request.resource.data.get('name', '') is string
+                    && request.resource.data.get('name', '').size() <= 120
+                    && request.resource.data.get('noteTitle', '') is string
+                    && request.resource.data.get('noteTitle', '').size() <= 300
+                    && request.resource.data.links is list
+                    && request.resource.data.links.size() <= 40;
+      allow delete: if isAdmin() || (request.auth != null && resource.data.uid == request.auth.uid);
+    }
+
     // V3.609 — Figure board planning canvas (🧭 pill in the paper editor).
     // Freeform cards (planned figures, experiments, reference snips, notes)
     // + connection arrows, one doc per canvas item. Authors read/write;

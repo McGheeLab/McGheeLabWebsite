@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.139] — 2026-12-04 — Who opens a manuscript's files; the rules for "Show in the paper" (phase 7, part 4)
+
+Plan: [CodeLog/ClaudesPlan/V4.139_manuscript_files_and_links_rules.md](../ClaudesPlan/V4.139_manuscript_files_and_links_rules.md).
+Deployed by Alex on 2026-12-04, including the one-time grant that lets the Storage rules read Firestore.
+
+### Changed
+- **`storage.rules`**:
+  - A manuscript's compiled PDFs are read by its authors, mentors and admins, and deleted by its authors and admins.
+  - Its figures are read by lab members and by the manuscript's own authors and mentors.
+  - A figure is never replaced.
+- **`firestore.rules`**: `papers/{id}/canvasLinks/{uid}__{cardId}` holds what a paragraph card's writer chose to show
+  in the manuscript, as labels only. Its client is next.
+
+### Tests
+- New: `paper-storage-rules.test.mjs` (32 checks) and `paper-links-rules.test.mjs` (24 checks). The four other paper
+  rules tests also pass.
+
 ## [V4.138] — 2026-12-04 — A manuscript in a note: its sections, a paragraph popped out, notes connected (phase 7, part 3)
 
 Plan: [CodeLog/ClaudesPlan/V4.138_manuscript_card.md](../ClaudesPlan/V4.138_manuscript_card.md).

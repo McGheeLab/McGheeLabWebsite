@@ -2,6 +2,24 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
+    // V4.139 — rules that read Firestore (cross-service rules; the Storage service account was granted read access
+    // once, on the first deploy). Each is at most one document read, and the same document read twice in one
+    // request is read once: users/{uid} for the role, papers/{paperId} for a manuscript's authors and mentors.
+    function userRole() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('role', 'guest');
+    }
+    function isAdminUser() { return request.auth != null && userRole() == 'admin'; }
+    function isLabUser()   { return request.auth != null && userRole() != 'guest'; }
+    function manuscript(paperId) {
+      return firestore.get(/databases/(default)/documents/papers/$(paperId)).data;
+    }
+    function isManuscriptAuthor(paperId) {
+      return request.auth != null && manuscript(paperId).get('authorUids', []).hasAny([request.auth.uid]);
+    }
+    function isManuscriptMentor(paperId) {
+      return request.auth != null && manuscript(paperId).get('mentorUids', []).hasAny([request.auth.uid]);
+    }
+
     // User profile photos & CV — anyone can view, owner or admin can upload
     match /users/{userId}/{allPaths=**} {
       allow read:  if true;
@@ -119,11 +137,14 @@ service firebase.storage {
     // for paperExports/{paperId}/compiles/{compileId} restricts the
     // delete to lab contributors, which is the real gate.
     //   paperExports/{paperId}/compiles/{compileId}.pdf
+    // V4.139 — a compiled PDF is read by the manuscript's authors and mentors and by admins, and deleted by its
+    // authors and admins (the compile history's Delete), as papers/{paperId} lists them (authorUids, mentorUids:
+    // paper-author-sync keeps them).
     match /paperExports/{paperId}/{allPaths=**} {
-      allow read:   if request.auth != null;
+      allow read:   if isAdminUser() || isManuscriptAuthor(paperId) || isManuscriptMentor(paperId);
       allow create: if false;
       allow update: if false;
-      allow delete: if request.auth != null;
+      allow delete: if isAdminUser() || isManuscriptAuthor(paperId);
     }
 
     // V3.102 — paper-builder figure assets. Distinct prefix from /papers/
@@ -131,7 +152,10 @@ service firebase.storage {
     // lab members can upload images (PNG/JPG/GIF/WebP/SVG) or rasterised
     // PDFs up to 15 MB. Path: paper-figures/{paperId}/{sha256Short}.{ext}
     match /paper-figures/{paperId}/{allPaths=**} {
-      allow read:   if request.auth != null;
+      // V4.139 — read by lab members (not guests), and by the authors and mentors of the manuscript the folder is
+      // named for, so a guest co-author still sees their manuscript's figures. The same prefix also holds figures
+      // keyed by other ids (a library item's captures, a My Week outcome), which lab members read.
+      allow read:   if isLabUser() || isManuscriptAuthor(paperId) || isManuscriptMentor(paperId);
       // V4.119 — write-once from the browser. A figure's file name is the hash
       // of its bytes, so a file is only ever CREATED (rm/js/paper-figures.js
       // looks for it first and uploads only when it is absent); nothing on the
@@ -139,6 +163,7 @@ service firebase.storage {
       // Functions' job (delete-builder-paper.js, library.js: the Admin SDK,
       // which these rules do not bind).
       allow create: if request.auth != null
+                    && resource == null   // V4.139 — an upload over an existing file is never a create (the emulator let one through)
                     && request.resource.size < 15 * 1024 * 1024
                     && (request.resource.contentType.matches('image/.*')
                         || request.resource.contentType == 'application/pdf');

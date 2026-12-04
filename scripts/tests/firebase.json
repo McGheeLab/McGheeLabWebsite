@@ -15,7 +15,14 @@
     },
     "auth": {
       "port": 9099
+    },
+    "storage": {
+      "port": 9199
     }
   },
-  "//5": "V3.646 \u2014 the auth emulator lets the E2E journeys act as REAL signed-in users, so the real firestore.rules evaluate request.auth for the real module code."
+  "//5": "V3.646 \u2014 the auth emulator lets the E2E journeys act as REAL signed-in users, so the real firestore.rules evaluate request.auth for the real module code.",
+  "storage": {
+    "rules": "placeholder-storage.rules"
+  },
+  "//6": "Storage: the storage rules tests load ../../storage.rules themselves; placeholder-storage.rules only satisfies firebase-tools."
 }
