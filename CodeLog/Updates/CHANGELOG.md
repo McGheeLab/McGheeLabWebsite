@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.124] — 2026-12-04 — Paper core, slice 1: a gate for what the core may not do, and a stand-in database for its tests
+
+Plan: [CodeLog/ClaudesPlan/V4.124_paper_core_gate.md](../ClaudesPlan/V4.124_paper_core_gate.md). Phase 5 of the
+paper program, slice 1 of 9. Tooling only: no page, rule or function changes, so nothing to deploy.
+
+### Added
+- **`scripts/paper_core_gate.mjs`**: fails when a core file (`rm/js/paper-core-*.js`) opens a browser dialog, sets
+  the address or the title, finds an element by id, sends or hears a window-wide `paper-*` event, or reads a page
+  global the host should hand in; and when a core stylesheet (`rm/css/paper-core*.css`) styles anything outside
+  `.pe-`. A small lexer masks strings, templates, regular expressions and comments first. The nine files the core
+  is cut from are a ratchet: their counts are in `scripts/paper_core_gate.json` and may only fall (`--update`,
+  `--where <file> [check]`). Today: dialog 43, navigate 8, byId 66, paperEvent 48, hostGlobal 670.
+- **`scripts/tests/lib/fake-firestore.js`**: the Firestore compat API the paper modules use (queries with every
+  operator, cursors, listeners, batches, transactions, field values), answering in a millisecond and counting what
+  Firestore would bill and how many listeners are open; `deny()` refuses chosen paths as rules would.
+- Tests: `paper-core-gate.test.mjs` (27: what is and is not counted, and the repository passing),
+  `fake-firestore.test.mjs` (20 alone; 31 with the same queries against the emulator, which must return the same
+  documents in the same order). Both are in `run-all.sh`.
+
 ## [V4.123] — 2026-12-04 — Paper builder: suggest a rewrite of a paragraph, accept it word by word; a Review drawer; comments that stay on their words, with replies
 
 Plan: [CodeLog/ClaudesPlan/V4.123_paper_review.md](../ClaudesPlan/V4.123_paper_review.md). Phase 4 of the paper

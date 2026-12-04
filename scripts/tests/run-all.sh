@@ -142,6 +142,20 @@ printf '   %-44s %s\n' "paper-review-core.test.mjs" "$(echo "$out" | grep -E 'pa
 echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
 record $rc "paper-review-core"
 
+# V4.124 — the paper core gate (scripts/paper_core_gate.mjs): what is and is
+# not counted (a word inside a string or a comment never is), that a core file
+# (rm/js/paper-core-*.js) has none of it, and that the files the core is cut
+# from have no more than scripts/paper_core_gate.json records. And the test
+# stand-in for Firestore (scripts/tests/lib/fake-firestore.js) on its own:
+# queries, writes, listeners, and what each would cost; layer 4 runs the same
+# queries against the emulator.
+for t in paper-core-gate fake-firestore; do
+  out=$(node scripts/tests/$t.test.mjs 2>&1); rc=$?
+  printf '   %-44s %s\n' "$t.test.mjs" "$(echo "$out" | grep -E 'passed,' | tail -1)"
+  echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+  record $rc "$t"
+done
+
 # V3.717 — the focus pickers over that graph: Team Focus's grants-only semester
 # dropdown and My Week's grant → aim/output cascade. Caught the analysis rows
 # being built without their card's `links`, which dropped every analysis out of
@@ -274,6 +288,14 @@ if [ "${JV:-0}" -ge 21 ] 2>/dev/null; then
   note "paper-comment-restore: $(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
   echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
   record $rc "paper-comment-restore"
+
+  # V4.124 — the test stand-in for Firestore against the real thing: the same
+  # queries must return the same documents in the same order.
+  out=$(cd scripts/tests && firebase emulators:exec --only firestore \
+        --project demo-mcgheelab-paper "node fake-firestore.test.mjs" 2>&1); rc=$?
+  note "fake-firestore (with the emulator): $(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
+  echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+  record $rc "fake-firestore-emulator"
 
   # V3.743 — Lab Meetings remodel. The load-bearing cases: a GUEST can no
   # longer read or rewrite meetings (the old block was `request.auth != null`);

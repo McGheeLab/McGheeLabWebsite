@@ -1,6 +1,8 @@
 # Architecture
 
-**Version:** V4.123 (Paper builder, review: `papers/{id}/suggestions/{sid}` (a proposed rewrite of one paragraph, kept beside the paper until an author accepts it); `rm/js/paper-review-core.js` (`changes`, `merge` — three-way, a change that lands on words changed since is not applied and is shown — `slide`, `patchText`, `anchorFor`, `locate`); `rm/js/paper-review.js` the Review drawer on `PaperEditor.session()` (open suggestions and comments in paper order; accept word by word, refused with the reason for a non-author, a checked-out paper, a finished section, a co-author in the paragraph); comments anchored on quoted source text with 32 characters either side, with replies (`parentId`, `suggestionId`), a listener on open comments only (300) — see the paper builder section)
+**Version:** V4.124 (Paper core, slice 1 of 9: `scripts/paper_core_gate.mjs` fails when a core file (`rm/js/paper-core-*.js`) opens a browser dialog, sets the address or title, looks up an element by id, sends or hears a window-wide `paper-*` event or reads a page global, or a core stylesheet styles outside `.pe-`; the files the core is cut from are a ratchet in `scripts/paper_core_gate.json`; `scripts/tests/lib/fake-firestore.js` a test stand-in that bills reads, writes and listeners as Firestore does and is checked against the emulator — see the paper builder section)
+
+**Prior:** V4.123 (Paper builder, review: `papers/{id}/suggestions/{sid}` (a proposed rewrite of one paragraph, kept beside the paper until an author accepts it); `rm/js/paper-review-core.js` (`changes`, `merge` — three-way, a change that lands on words changed since is not applied and is shown — `slide`, `patchText`, `anchorFor`, `locate`); `rm/js/paper-review.js` the Review drawer on `PaperEditor.session()` (open suggestions and comments in paper order; accept word by word, refused with the reason for a non-author, a checked-out paper, a finished section, a co-author in the paragraph); comments anchored on quoted source text with 32 characters either side, with replies (`parentId`, `suggestionId`), a listener on open comments only (300) — see the paper builder section)
 
 **Prior:** V4.122 (Paper builder, restore: `rm/js/paper-restore.js` puts a paragraph, a section, a library or the whole paper back as a version or an earlier snapshot had it, as one ordinary Yjs transaction — text spliced word by word, blocks patched in place, lists matched by id, each node built as the exact inverse of the serializer — worked out on a copy first and read back; `PaperRestore.run` takes the claim `yjs_control/restore` (30 s, one author), asks the server for every edit (`conn.catchUp`), keeps a copy first (`conn.keepBefore`: a version of kind `before` from the job, or a whole snapshot), refuses a paragraph a co-author is in and a section marked complete; the Versions panel offers it to every author; an import over an existing paper and Reset & re-import keep the same copy first; `firestore.rules`: no browser, an admin's included, writes the saved state or changes or deletes an edit)
 
@@ -346,6 +348,20 @@ Plan: [V4.123](../ClaudesPlan/V4.123_paper_review.md).
 - **The drawer** ([paper-review.js](../../rm/js/paper-review.js)) uses only `PaperEditor.session()`: `blocks()`,
   `paragraph(id)`, `reveal`, `bindText` (the editor's own paragraph binding, used on a scratch Y.Doc for the copy
   being written), `comments`, presence through `conn`. Its classes are `.prv-`.
+
+### The paper core (V4.124 onward)
+
+Phase 5 of the paper program cuts the editor into a core that more than one page can mount (the RM paper builder,
+then the lab notebook), in nine slices, the page working after each (plan:
+[V4.124](../ClaudesPlan/V4.124_paper_core_gate.md)). A core file is `rm/js/paper-core-*.js` (its styles
+`rm/css/paper-core*.css`) and gets everything from outside through the host object its session is given.
+`node scripts/paper_core_gate.mjs` enforces that: no browser dialog, no address or title, no element by id, no
+window-wide `paper-*` event, no page global (`firebridge`, `api`, `ICON`, `TOAST`, `firebase`, `katex`, `MathLive`,
+`PaperEditor`, `PaperEquations`, any `window.X` off its short list), and core styles only under `.pe-`. In the files
+the core is cut from, those counts are recorded in `scripts/paper_core_gate.json` and may only fall (`--update`
+lowers them; `--where <file> [check]` lists each finding). Tests that mount the core use
+`scripts/tests/lib/fake-firestore.js`, which answers like Firestore and counts what it would bill
+(`counts.reads/writes/deletes/listeners`).
 
 ### Yjs is one file in the repo (V4.120)
 

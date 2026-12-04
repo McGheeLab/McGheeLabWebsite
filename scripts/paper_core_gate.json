@@ -1,0 +1,68 @@
+{
+ "//": "scripts/paper_core_gate.mjs: counts in the files the paper core is cut from. They may only fall. Lower them with --update.",
+ "files": {
+  "rm/js/paper-editor.js": {
+   "dialog": 24,
+   "navigate": 7,
+   "byId": 27,
+   "paperEvent": 20,
+   "hostGlobal": 252
+  },
+  "rm/js/paper-blocks.js": {
+   "dialog": 0,
+   "navigate": 0,
+   "byId": 1,
+   "paperEvent": 16,
+   "hostGlobal": 103
+  },
+  "rm/js/paper-equations.js": {
+   "dialog": 19,
+   "navigate": 1,
+   "byId": 38,
+   "paperEvent": 3,
+   "hostGlobal": 280
+  },
+  "rm/js/paper-values.js": {
+   "dialog": 0,
+   "navigate": 0,
+   "byId": 0,
+   "paperEvent": 2,
+   "hostGlobal": 18
+  },
+  "rm/js/paper-cite-style.js": {
+   "dialog": 0,
+   "navigate": 0,
+   "byId": 0,
+   "paperEvent": 3,
+   "hostGlobal": 13
+  },
+  "rm/js/paper-versions.js": {
+   "dialog": 0,
+   "navigate": 0,
+   "byId": 0,
+   "paperEvent": 0,
+   "hostGlobal": 4
+  },
+  "rm/js/paper-restore.js": {
+   "dialog": 0,
+   "navigate": 0,
+   "byId": 0,
+   "paperEvent": 0,
+   "hostGlobal": 0
+  },
+  "rm/js/paper-review.js": {
+   "dialog": 0,
+   "navigate": 0,
+   "byId": 0,
+   "paperEvent": 4,
+   "hostGlobal": 0
+  },
+  "rm/js/paper-review-core.js": {
+   "dialog": 0,
+   "navigate": 0,
+   "byId": 0,
+   "paperEvent": 0,
+   "hostGlobal": 0
+  }
+ }
+}
