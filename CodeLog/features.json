@@ -785,7 +785,10 @@
     "rm.library",
     "rm.paper-reader",
     "rm.grants"
-   ]
+   ],
+   "distinct_from": {
+    "scientia.shortcuts": "The paper builder's toolbar card (Keyboard shortcuts & tips) lists the paper editor's own keys: formatting, citing and the inserts. It moved into the paper core (rm/js/paper-core-pickers.js) in V4.131. Scientia's list is the app's keys; when the manuscript opens in the notebook (phase 6), its keys belong in that list (SHORT.items), not in a second one."
+   }
   },
   {
    "id": "rm.grants",
