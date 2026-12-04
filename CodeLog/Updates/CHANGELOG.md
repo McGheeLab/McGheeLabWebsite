@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.137] — 2026-12-04 — "Manuscript" everywhere; the Manuscript Builder (phase 7, part 2)
+
+Plan: [CodeLog/ClaudesPlan/V4.137_manuscript_builder_name.md](../ClaudesPlan/V4.137_manuscript_builder_name.md).
+Alex: students confused the paper builder with the library's papers and the paper reader.
+
+### Changed
+- **The words people see.** The navigation says **Manuscripts**; the page is the **Manuscript Builder** (title,
+  heading, tab titles of its tools, the capability "Create manuscripts"); "+ New manuscript", "← All manuscripts",
+  "Import manuscript"; the builder's messages, the library's "Manuscript drafts", the training pages, Scientia's
+  "Open in the Manuscript Builder", and the journal templates' generated-by comment.
+- **Not changed:** the address `paper-builder.html`, code names, stored values and the bundle format, so saved links
+  and the phone app keep working; the functions' messages.
+
+### Tests
+- Six test files expect the new wording. `v4119-editor-boot`, `v4123-review`, `v4133-manuscript`, the core pages and
+  the paper unit tests pass.
+
 ## [V4.136] — 2026-12-04 — Unused parts of the paper builder removed (phase 7, part 1)
 
 Plan: [CodeLog/ClaudesPlan/V4.136_paper_builder_deletions.md](../ClaudesPlan/V4.136_paper_builder_deletions.md).

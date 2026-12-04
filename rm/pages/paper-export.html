@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Paper Export Workspace — McGhee Lab</title>
+  <title>Manuscript Export Workspace — McGhee Lab</title>
   <link rel="stylesheet" href="/rm/css/tokens.css">
   <link rel="stylesheet" href="/rm/css/style.css">
   <script src="/rm/js/runtime-mode.js"></script>
@@ -15,7 +15,7 @@
 <body>
   <div class="px-page" id="px-page">
     <div class="px-header">
-      <a class="px-back" id="px-back" href="/rm/pages/paper-builder.html">&larr; Back to paper</a>
+      <a class="px-back" id="px-back" href="/rm/pages/paper-builder.html">&larr; Back to manuscript</a>
       <h1 class="px-title" id="px-title">Loading…</h1>
       <span class="px-status" id="px-status"></span>
     </div>
@@ -30,7 +30,7 @@
           <div class="px-row">
             <label for="px-paper-type">Document type</label>
             <select id="px-paper-type">
-              <option value="journal">Journal paper</option>
+              <option value="journal">Journal article</option>
               <option value="grant">Grant</option>
               <option value="editorial">Editorial note</option>
               <option value="book-chapter">Book chapter</option>
@@ -72,7 +72,7 @@
               <option value="normal">Normal — LaTeX class defaults</option>
               <option value="loose">Loose — extra air around floats</option>
             </select>
-            <small class="form-hint" style="color:#6b7280;font-size:11px;">Sets \textfloatsep/\floatsep for the whole paper (Normal emits nothing — class defaults). Per-figure nudges layer on top in the Document view.</small>
+            <small class="form-hint" style="color:#6b7280;font-size:11px;">Sets \textfloatsep/\floatsep for the whole manuscript (Normal emits nothing — class defaults). Per-figure nudges layer on top in the Document view.</small>
           </div>
           <!-- V3.427 — column fill: how completely paragraphs fill a
                column before breaking to the next page (Document-view
@@ -214,7 +214,7 @@
           <button class="btn" id="px-run-lints">Run pre-flight checks</button>
           <button class="btn primary" id="px-compile">Compile to PDF</button>
           <button class="btn" id="px-download">Download bundle (.zip)</button>
-          <button class="btn" id="px-export-portable" title="Export the whole paper — sections, figures, equations, bibliography, comments — as a portable bundle you can re-import or share."><i data-hi="cube"></i> Export paper (portable)</button>
+          <button class="btn" id="px-export-portable" title="Export the whole manuscript — sections, figures, equations, bibliography, comments — as a portable bundle you can re-import or share."><i data-hi="cube"></i> Export manuscript (portable)</button>
         </div>
         <div id="px-export-status" class="px-hint" hidden></div>
 

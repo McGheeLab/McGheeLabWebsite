@@ -250,7 +250,7 @@ export default async function run(page) {
     };
     const restoring = async (pg) => { await pg.click('.pver-restore'); await pg.waitForSelector('.pver-rbox', { timeout: 10000 }); await settle(pg); };
     const asked = (pg) => pg.waitForFunction(() => { const a = document.querySelector('.pver-ask'); return a && a.querySelector('button'); }, null, { timeout: 30000 }).catch(() => {});
-    const finished = (pg) => pg.waitForFunction(() => /Put back|could not|stopped|nothing to put back|is putting part of this paper back|is writing|marked complete|not reached|cannot be|kept changing/.test((document.querySelector('.pver-notice') || {}).textContent || ''), null, { timeout: 60000 }).catch(() => {});
+    const finished = (pg) => pg.waitForFunction(() => /Put back|could not|stopped|nothing to put back|is putting part of this manuscript back|is writing|marked complete|not reached|cannot be|kept changing/.test((document.querySelector('.pver-notice') || {}).textContent || ''), null, { timeout: 60000 }).catch(() => {});
     const typeIn = async (pg, nth, text, delay) => {
       const sec = pg.locator('.pe-section').nth(nth);
       const w = sec.locator('.pe-mode-toggle button', { hasText: /^(Write|Prose)$/ }).first();

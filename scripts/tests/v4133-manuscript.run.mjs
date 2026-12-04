@@ -290,7 +290,7 @@ if (R) {
   truthy('Links on the page lists the card, its note, and what is wired to it', /Paragraph 1/.test(R.n || '') && /On Gel notes/.test(R.n || '') && /supports/.test(R.n || '') && /Stiffness data/.test(R.n || ''), R.n);
 
   section('O. the paragraph removed from the paper');
-  truthy('the card greys, keeps its text, and offers Put it back', R.o && R.o.gone && /No longer in the paper/.test(R.o.text) && /Still here/.test(R.o.text), JSON.stringify(R.o));
+  truthy('the card greys, keeps its text, and offers Put it back', R.o && R.o.gone && /No longer in the manuscript/.test(R.o.text) && /Still here/.test(R.o.text), JSON.stringify(R.o));
   truthy('…the paper no longer has it', R.oPaper && !/Still here\./.test(R.oPaper.text), R.oPaper && JSON.stringify(R.oPaper.text.slice(0, 300)));
   truthy('Put it back: the paragraph is in the paper again, with its last text', R.oPaper2 && /Typed in the card\. Still here\./.test(R.oPaper2.text) && /\[@lee2023\]/.test(R.oPaper2.text), R.oPaper2 && JSON.stringify(R.oPaper2.text.slice(0, 300)));
   truthy('…and the card is that paragraph, live', R.oBack && R.oBack.block && R.oBack.block !== 'blk-r1' && R.oBack.live >= 1, JSON.stringify(R.oBack));

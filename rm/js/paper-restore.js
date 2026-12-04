@@ -497,7 +497,7 @@
 
     if (!lc) {                                        // a section that has been removed: build it where it was
       var secs = c.paper.get('sections');
-      if (!tc.sec || !(secs instanceof c.Y.Array)) throw fail('no-structure', 'this paper has no place to put that back');
+      if (!tc.sec || !(secs instanceof c.Y.Array)) throw fail('no-structure', 'this manuscript has no place to put that back');
       evict();
       secs.insert(placeFor(secs, (target.sections || []).map(function (s) { return str(s.id); }), str(tc.sec.id)), [buildSection(c, tc.sec)]);
       c.rep._secCame.push(str(tc.sec.id));
@@ -549,7 +549,7 @@
     }
     if (tc.sec) { ensureKids(c, str(tc.sec.id)); L = liveContainers(c); }
     var home = firstByKey(L, tc.key);
-    if (!home) throw fail('section-gone', 'the section that paragraph was in is no longer in the paper');
+    if (!home) throw fail('section-gone', 'the section that paragraph was in is no longer in the manuscript');
     home.arr.insert(placeFor(home.arr, idsOf(tc.blocks), id), [buildBlock(c, tb)]);
     c.rep._came.push(id); touchSec(c, home.id);
   }
@@ -563,7 +563,7 @@
       changed = c.rep._gone.length + c.rep._came.length + c.rep._patched.length !== before;
     } else {
       var arr = c.paper.get(key);
-      if (!(arr instanceof c.Y.Array)) throw fail('no-structure', 'this paper has no ' + key);
+      if (!(arr instanceof c.Y.Array)) throw fail('no-structure', 'this manuscript has no ' + key);
       changed = key === 'equation_library' ? syncEquations(c, arr, target[key]) : syncValues(c, arr, target[key]);
     }
     if (changed) c.rep.libs.push(key);
@@ -574,7 +574,7 @@
     LIBS.forEach(function (k) { if (!Array.isArray(target[k])) throw fail('incomplete', 'the version’s content was not supplied in full'); });
     var secs = c.paper.get('sections'), meta = c.paper.get('meta');
     if (!(secs instanceof c.Y.Array) || !isMap(meta) || LIBS.some(function (k) { return !(c.paper.get(k) instanceof c.Y.Array); })) {
-      throw fail('no-structure', 'this paper has not been opened far enough to restore into');
+      throw fail('no-structure', 'this manuscript has not been opened far enough to restore into');
     }
     if (patchTextKey(c, meta, 'title', target.title)) c.rep.title = true;
     syncList(c, secs, target.sections || [], {
@@ -803,8 +803,8 @@
       return within(ref.get({ source: 'server' }), 10000).then(function (d) {
         var x = d.exists ? (d.data() || {}) : null;
         if (x && x.by && x.by !== session.uid && x.done !== true) {
-          return { ok: false, code: 'held', message: (x.name || 'A co-author') + ' is putting part of this paper back, and it has not finished saving. ' +
-            'Try again in a minute, so that two restores do not land on top of each other. (If their page closed in the middle of it, the paper is free again five minutes after they started.)' };
+          return { ok: false, code: 'held', message: (x.name || 'A co-author') + ' is putting part of this manuscript back, and it has not finished saving. ' +
+            'Try again in a minute, so that two restores do not land on top of each other. (If their page closed in the middle of it, the manuscript is free again five minutes after they started.)' };
         }
         /* Refused, and nobody holds it: the rule for this claim is not deployed yet (the page reached the site
          * before `firebase deploy --only firestore:rules`). Go on without it. */
@@ -819,19 +819,19 @@
    *  Never rejects: every way of stopping is a result with ok: false and a sentence to show. */
   async function run(session, o) {
     var conn = session.conn, step = (o && typeof o.onStep === 'function') ? o.onStep : function () {};
-    var what = o.what || 'part of the paper', source = o.source || 'an earlier version';
+    var what = o.what || 'part of the manuscript', source = o.source || 'an earlier version';
     var before = null;
     var stop = function (code, message) { return { ok: false, code: code, message: message, before: before }; };
     var OFFLINE = 'The lab cloud could not be reached, so nothing was changed. Check the connection and try again.';
-    if (!session.canEdit || !conn) return stop('read-only', 'Only an author who can edit this paper can restore.');
-    if (typeof conn.isLocked === 'function' && conn.isLocked()) return stop('locked', 'This paper is checked out, so it cannot be changed here.');
+    if (!session.canEdit || !conn) return stop('read-only', 'Only an author who can edit this manuscript can restore.');
+    if (typeof conn.isLocked === 'function' && conn.isLocked()) return stop('locked', 'This manuscript is checked out, so it cannot be changed here.');
 
     /* The change, worked out on a copy. → { no: a result to stop with } | { report } */
     function work() {
       var report;
       try { report = preview(conn, o.target, o.scope); }
       catch (err) {
-        if (err && err.code === 'section-gone') return { no: stop('section-gone', 'The section that paragraph was in is no longer in the paper. Put the section back instead.') };
+        if (err && err.code === 'section-gone') return { no: stop('section-gone', 'The section that paragraph was in is no longer in the manuscript. Put the section back instead.') };
         return { no: stop((err && err.code) || 'error', 'This could not be worked out, so nothing was changed (' + ((err && err.message) || err) + ').') };
       }
       if (!report.changed) return { no: stop('nothing', 'This already reads as it did then: there is nothing to put back.') };
@@ -844,7 +844,7 @@
       step('Checking…');
       var st = typeof conn.flush === 'function' ? await conn.flush(10000) : null;
       if (st && st.state && st.state !== 'saved') {
-        return stop('unsaved', 'Some of what was typed on this page has not reached the lab cloud yet, so a copy of the paper as it is now cannot be kept. Wait until the page says Saved, then restore again.');
+        return stop('unsaved', 'Some of what was typed on this page has not reached the lab cloud yet, so a copy of the manuscript as it is now cannot be kept. Wait until the page says Saved, then restore again.');
       }
       var claimed = what + ' from ' + source;
       var cl = await claim(session, claimed);
@@ -861,13 +861,13 @@
        * for (a co-author's sentence arrived in the paragraph meanwhile), the copy is kept again. */
       var prev = first.report, done = null;
       for (var round = 0; ; round++) {
-        step('Keeping a copy of the paper as it is now…');
+        step('Keeping a copy of the manuscript as it is now…');
         try {
           if (typeof conn.keepBefore !== 'function') throw new Error('this page cannot keep one');
           before = await conn.keepBefore(('Before putting ' + what + ' back from ' + source).slice(0, 120));
         } catch (err) {
           release();
-          return stop('no-copy', 'A copy of the paper as it is now could not be kept (' + ((err && err.message) || err) + '), so nothing was changed.');
+          return stop('no-copy', 'A copy of the manuscript as it is now could not be kept (' + ((err && err.message) || err) + '), so nothing was changed.');
         }
         /* The claim again (keeping the copy may have taken a while), and everything the server has, again. */
         if (!cl.unruled) {
@@ -881,7 +881,7 @@
         if (second.report.was === prev.was) break;
         if (round >= 2) {
           release();
-          return stop('changed', 'What would be replaced kept changing while a copy of the paper was being kept, so nothing was changed. Someone is writing there: try again when they have finished.');
+          return stop('changed', 'What would be replaced kept changing while a copy of the manuscript was being kept, so nothing was changed. Someone is writing there: try again when they have finished.');
         }
         prev = second.report;
       }
@@ -904,17 +904,17 @@
         try { after = Promise.resolve(conn.requestJob('now', { version: { kind: 'restored', label: ('Put ' + what + ' back from ' + source).slice(0, 120) } })).catch(function () { return null; }); }
         catch (e) { after = null; }
       }
-      var copy = before && before.n ? 'The paper as it was just before is kept as version ' + before.n + '.'
-        : 'The paper as it was just before is kept as a snapshot, under Earlier snapshots.';
+      var copy = before && before.n ? 'The manuscript as it was just before is kept as version ' + before.n + '.'
+        : 'The manuscript as it was just before is kept as a snapshot, under Earlier snapshots.';
       var left = !done.kept.length ? '' : (done.kept.length === 1
-        ? ' One paragraph that had been moved here from a section no longer in the paper was left at the end.'
-        : ' ' + done.kept.length + ' paragraphs that had been moved here from a section no longer in the paper were left at the end.');
+        ? ' One paragraph that had been moved here from a section no longer in the manuscript was left at the end.'
+        : ' ' + done.kept.length + ' paragraphs that had been moved here from a section no longer in the manuscript were left at the end.');
       return { ok: true, code: saved ? 'done' : 'done-unsaved', report: done, before: before, kept: done.kept, after: after,
         message: (done.equal ? 'Put back. ' : 'Put back, though not exactly as it was: compare again to see what differs. ') + copy + left +
           (saved ? '' : ' It has not reached the lab cloud yet: keep this page open until it says Saved.') };
     } catch (err) {
       if (typeof release === 'function' && !done) release();       // (not once the change is made: its edit may not be saved)
-      return stop('error', 'The restore stopped (' + ((err && err.message) || err) + '). ' + (before ? 'A copy of the paper as it was is kept.' : 'Nothing was changed.'));
+      return stop('error', 'The restore stopped (' + ((err && err.message) || err) + '). ' + (before ? 'A copy of the manuscript as it was is kept.' : 'Nothing was changed.'));
     }
   }
 

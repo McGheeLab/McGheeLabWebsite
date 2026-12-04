@@ -206,13 +206,13 @@
        * was, still checked out. */
       var keptBefore = null;
       if (isUpdate) {
-        report('sections', 0, 1, 'Keeping a copy of the paper as it is now…');
+        report('sections', 0, 1, 'Keeping a copy of the manuscript as it is now…');
         try {
           if (typeof conn.keepBefore !== 'function') throw new Error('this page cannot keep one; reload and import again');
           keptBefore = await conn.keepBefore('Before the bundle was imported over it');
         } catch (keepErr) {
-          throw new Error('A copy of the paper as it is now could not be kept (' + ((keepErr && keepErr.message) || keepErr) +
-            '), so the bundle was not imported. The paper is unchanged and still checked out.');
+          throw new Error('A copy of the manuscript as it is now could not be kept (' + ((keepErr && keepErr.message) || keepErr) +
+            '), so the bundle was not imported. The manuscript is unchanged and still checked out.');
         }
       }
 

@@ -109,7 +109,7 @@
 
   var KIND_WORD = { paragraph: 'paragraph', subheading: 'subheading', list: 'list', equation: 'equation', figure: 'figure', table: 'table' };
   function whereOf(info) {
-    if (!info) return 'No longer in the paper';
+    if (!info) return 'No longer in the manuscript';
     return (info.sectionLabel || 'Untitled section') + ' · ' + (KIND_WORD[info.kind] || 'block') + ' ' + info.n;
   }
   function items(sess, filter) {
@@ -139,10 +139,10 @@
   /* ── why a suggestion cannot be accepted here, or '' ── */
 
   function acceptBlock(sess, sg, para, ticked) {
-    if (!sess.isAuthor && !sess.isAdmin) return 'An author of the paper decides suggestions.';
-    if (sess.checkedOut) return 'The paper is checked out for editing elsewhere, so nothing in it can be changed here until it comes back.';
-    if (!sess.canEdit) return 'You cannot edit this paper.';
-    if (!para) return 'This paragraph is no longer in the paper.';
+    if (!sess.isAuthor && !sess.isAdmin) return 'An author of the manuscript decides suggestions.';
+    if (sess.checkedOut) return 'The manuscript is checked out for editing elsewhere, so nothing in it can be changed here until it comes back.';
+    if (!sess.canEdit) return 'You cannot edit this manuscript.';
+    if (!para) return 'This paragraph is no longer in the manuscript.';
     if (para.complete) return (para.sectionLabel || 'This section') + ' is marked complete. Reopen the section to accept.';
     var other = (sess.conn.getPresence ? sess.conn.getPresence() : []).filter(function (p) {
       return p && !p.isSelf && p.uid !== sess.uid && p.focusBlockId === sg.blockId;
@@ -373,7 +373,7 @@
       }
       var lastGroup = null;
       list.forEach(function (it) {
-        var group = it.pos === Infinity ? 'No longer in the paper' : (it.gone ? 'Text no longer found' : (it.info.sectionLabel || 'Untitled section'));
+        var group = it.pos === Infinity ? 'No longer in the manuscript' : (it.gone ? 'Text no longer found' : (it.info.sectionLabel || 'Untitled section'));
         if (group !== lastGroup) { body.appendChild(el('div', 'prv-group', group)); lastGroup = group; }
         var row = el('button', 'prv-row prv-row-' + it.type);
         row.type = 'button';
@@ -400,7 +400,7 @@
     function whereRow(sess, it) {
       var row = el('div', 'prv-where');
       row.appendChild(el('span', 'prv-where-text', whereOf(it.info)));
-      if (it.info) row.appendChild(button('Show in paper', 'prv-show', function () { sess.reveal(it.blockId); }));
+      if (it.info) row.appendChild(button('Show in manuscript', 'prv-show', function () { sess.reveal(it.blockId); }));
       if (it.info && it.info.kind === 'paragraph' && !store.refused) {
         row.appendChild(button('Suggest a rewrite', 'prv-suggest', function () { suggest(it.blockId); }));
       }
@@ -485,7 +485,7 @@
         cf.appendChild(el('div', 'prv-subhead', 'Changed since'));
         mAll.conflicts.forEach(function (c) {
           var box = el('div', 'prv-conflict');
-          [['Was', c.base], ['Now in the paper', c.current], ['Suggested', c.suggested]].forEach(function (r) {
+          [['Was', c.base], ['Now in the manuscript', c.current], ['Suggested', c.suggested]].forEach(function (r) {
             var line = el('div', 'prv-cline');
             line.appendChild(el('span', 'prv-clabel', r[0]));
             line.appendChild(el('span', 'prv-ctext', r[1] || '(nothing here)'));
@@ -516,7 +516,7 @@
         acts.appendChild(rej);
         if (why) body.appendChild(el('div', 'prv-why', why));
       } else if (!isAuthor) {
-        body.appendChild(el('div', 'prv-why', 'An author of the paper accepts or rejects it.'));
+        body.appendChild(el('div', 'prv-why', 'An author of the manuscript accepts or rejects it.'));
       }
       if (mine) {
         acts.appendChild(button('Revise', 'prv-revise', function () { composeFor(sg.blockId, sg); }));
@@ -592,7 +592,7 @@
           if (state && state !== 'saved') {
             S.busy = false;
             say('The paragraph is changed on this page, but the lab cloud has not saved it yet (' +
-              (state === 'error' ? 'it refused the edit: the paper may have been checked out, or your access changed' : 'still saving') +
+              (state === 'error' ? 'it refused the edit: the manuscript may have been checked out, or your access changed' : 'still saving') +
               '). The suggestion stays open. When the page says Saved, open it again: its changes show as already in, and Accept marks it.', 'err');
             drawBody();
             return;
@@ -689,7 +689,7 @@
     function composeFor(blockId, editing) {
       var sess = session();
       var para = sess.paragraph(blockId);
-      if (!para) { say('This paragraph is no longer in the paper.', 'err'); return; }
+      if (!para) { say('This paragraph is no longer in the manuscript.', 'err'); return; }
       if (store.refused) { say('Suggestions are not switched on yet: the database rules for them have not been deployed.', 'err'); return; }
       endCompose();
       unwatch();
@@ -714,10 +714,10 @@
       var info = sess.blocks().filter(function (b) { return b.blockId === c.blockId; })[0];
       body.appendChild(el('div', 'prv-ctitle', (c.editing ? 'Revise your suggestion' : 'Suggest a rewrite') + ' · ' + whereOf(info)));
       /* the editor's citation picker and toolbar act only for someone who can edit the paper (a mentor cannot) */
-      body.appendChild(el('div', 'prv-hint', 'Edit this copy of the paragraph. The paper does not change until an author accepts. ' +
+      body.appendChild(el('div', 'prv-hint', 'Edit this copy of the paragraph. The manuscript does not change until an author accepts. ' +
         (sess.canEdit && !sess.checkedOut
-          ? 'Citations, formulas and the toolbar work here as in the paper.'
-          : 'Write a citation as [@key] and a formula between $ signs; they show as in the paper when you click away.')));
+          ? 'Citations, formulas and the toolbar work here as in the manuscript.'
+          : 'Write a citation as [@key] and a formula between $ signs; they show as in the manuscript when you click away.')));
       var edit = el('div', 'prv-edit');
       edit.dataset.placeholder = 'The paragraph, as you would have it.';
       body.appendChild(edit);
@@ -773,7 +773,7 @@
         if (text === c.base) { say('Nothing has been changed yet.', 'err'); return; }
         if (text.length > MAX_TEXT) { say('The paragraph is too long to suggest on (over ' + MAX_TEXT + ' characters).', 'err'); return; }
         var p = sess.paragraph(c.blockId);
-        if (!p && !c.editing) { say('This paragraph is no longer in the paper.', 'err'); return; }
+        if (!p && !c.editing) { say('This paragraph is no longer in the manuscript.', 'err'); return; }
         var col = sess.db.collection('papers').doc(sess.paperId).collection('suggestions');
         S.busy = true; drawCmp();
         var noteVal = String(note.value || '').slice(0, MAX_NOTE);

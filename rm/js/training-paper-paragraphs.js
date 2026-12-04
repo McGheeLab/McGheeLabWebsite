@@ -262,7 +262,7 @@
       verdict.innerHTML = '<strong>Rendered with warnings:</strong><ul style="margin:6px 0 0 18px;">' +
         warnings.map(w => '<li>' + w + '</li>').join('') + '</ul>';
     } else {
-      verdict.innerHTML = '<strong>Voice and skeleton match the section.</strong> The paragraph below is what the reader will see — copy it into your paper builder if it works.';
+      verdict.innerHTML = '<strong>Voice and skeleton match the section.</strong> The paragraph below is what the reader will see — copy it into the Manuscript Builder if it works.';
     }
   }
 

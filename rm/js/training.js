@@ -167,7 +167,7 @@
       slug: 'rm-papers',
       icon: 'books',
       title: 'Papers in RM',
-      desc: 'Library annotations, the paper builder, citation drop, figure uploads, and how drafts surface in your PMR paper-writing block. Pairs with the V3.163 paper-writing training.',
+      desc: 'Library annotations, the Manuscript Builder, citation drop, figure uploads, and how drafts surface in your PMR paper-writing block. Pairs with the V3.163 paper-writing training.',
       available: false,
       planVersion: 'V3.180',
     },

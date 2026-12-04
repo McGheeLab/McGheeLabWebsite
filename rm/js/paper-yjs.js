@@ -169,7 +169,7 @@
     return typeof v === 'number' ? v : 0;
   }
   function loadError(what, cause, code) {
-    var e = new Error('Could not load the paper: ' + what + '. Check the connection and reload.');
+    var e = new Error('Could not load the manuscript: ' + what + '. Check the connection and reload.');
     e.code = code || 'paper-yjs/load-failed';
     if (cause) e.cause = cause;
     return e;
@@ -544,7 +544,7 @@
       // Nothing from the server and nothing in this browser's cache. An empty
       // document here says nothing about the paper, so it must not be opened.
       stopEarly();
-      throw loadError('the lab cloud cannot be reached, and this paper has not been opened on this device before',
+      throw loadError('the lab cloud cannot be reached, and this manuscript has not been opened on this device before',
         null, 'paper-yjs/offline-not-loaded');
     }
 
@@ -670,7 +670,7 @@
     function refusedMessage() {
       var code = refused.length ? refused[refused.length - 1].code : '';
       if (code === 'permission-denied') {
-        return 'the lab cloud refused the last changes (the paper may be checked out, or your access changed). They are kept on this page and will be tried again.';
+        return 'the lab cloud refused the last changes (the manuscript may be checked out, or your access changed). They are kept on this page and will be tried again.';
       }
       if (code === 'invalid-argument') {
         return 'the last change is too large to save in one piece. It is kept on this page; tell Alex.';
@@ -910,7 +910,7 @@
       }).then(function (r) {
         var v = r && r.json && r.json.version;
         if (v && v.n) return { n: v.n };
-        if (r && r.status === 403) throw new Error('only an author of this paper can keep a copy of it');
+        if (r && r.status === 403) throw new Error('only an author of this manuscript can keep a copy of it');
         var bytes = Y.encodeStateAsUpdate(yDoc);
         return bounded(paperRef.collection('snapshots').add({
           name: label,

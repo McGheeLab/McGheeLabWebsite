@@ -724,7 +724,7 @@ function renderHeroActions(item) {
     html += '<button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); deleteItemById(\'' + item.id + '\')">Delete</button>';
   }
   if (!canEdit && item.type === 'paper') {
-    html += '<span class="item-hero-readonly" title="Only first authors and admins can edit this paper.">read-only</span>';
+    html += '<span class="item-hero-readonly" title="Only first authors and admins can edit this manuscript.">read-only</span>';
   }
   return html + '</div>';
 }
@@ -781,7 +781,7 @@ window.exportBibtex = async function (draftId, writeToRepo) {
     if (!draft) { alert('Draft not found.'); return; }
     if (writeToRepo) {
       if (!draft.repo_path) {
-        alert('This paper has no repo_path set — open Edit and set one (e.g. ../MEBP-Paper).');
+        alert('This manuscript has no repo_path set — open Edit and set one (e.g. ../MEBP-Paper).');
         return;
       }
       var res = await window.LIBRARY_EXPORT.writeToRepo(draftId, data.items, draft.repo_path);
@@ -1141,7 +1141,7 @@ function renderPersonnelSection(item) {
       body += '</span>';
     });
     if (isPaper && firstAuthors.length) {
-      body += '<div style="margin-top:6px;font-size:11px;color:var(--text-muted);">' + ICON.svg('star') + ' First authors have higher admin rights to this paper.</div>';
+      body += '<div style="margin-top:6px;font-size:11px;color:var(--text-muted);">' + ICON.svg('star') + ' First authors have higher admin rights to this manuscript.</div>';
     }
   }
   var actions = canEdit
@@ -1603,7 +1603,7 @@ window.addPersonnel = function (itemId) {
   var item = _allItems.find(function (i) { return i.id === itemId; });
   // V3.135 — paper-personnel edits are restricted to first author + admin.
   if (!_canEditPaper(item)) {
-    alert('You don’t have permission to edit personnel on this paper.');
+    alert('You don’t have permission to edit personnel on this manuscript.');
     return;
   }
   var existing = new Set((item && item.personnel) || []);
@@ -1651,7 +1651,7 @@ window.removePersonnel = async function (itemId, idx) {
   if (!it || !it.personnel) return;
   // V3.135 — paper-personnel edits are restricted to first author + admin.
   if (!_canEditPaper(it)) {
-    alert('You don’t have permission to edit personnel on this paper.');
+    alert('You don’t have permission to edit personnel on this manuscript.');
     return;
   }
   var removed = it.personnel[idx];
@@ -1693,7 +1693,7 @@ window.toggleFirstAuthor = async function (itemId, pid) {
     it.first_author_uids.splice(idx, 1);
   } else {
     if (it.first_author_uids.length >= 2) {
-      alert('A paper can have at most 2 first authors. Remove one first.');
+      alert('A manuscript can have at most 2 first authors. Remove one first.');
       return;
     }
     // Sanity: must be in personnel[].
@@ -1893,7 +1893,7 @@ window.editItemById = function (itemId) {
   if (!item) return;
   // V3.135 — paper edits are restricted to first author + admin.
   if (!_canEditPaper(item)) {
-    alert('You don’t have permission to edit this paper. First authors and admins can edit.');
+    alert('You don’t have permission to edit this manuscript. First authors and admins can edit.');
     return;
   }
   openForm({
@@ -1921,7 +1921,7 @@ window.deleteItemById = async function (itemId) {
   // V3.135 — paper deletes are admin-only (other types follow the existing lab-member rule).
   var preItem = _allItems.find(function (i) { return i.id === itemId; });
   if (!_canDeleteItem(preItem)) {
-    alert('You don’t have permission to delete this paper. Admins only.');
+    alert('You don’t have permission to delete this manuscript. Admins only.');
     return;
   }
   if (!confirmAction('Delete this item?')) return;

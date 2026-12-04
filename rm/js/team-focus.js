@@ -615,7 +615,7 @@
     // V3.543 — the research this focus advances (paper drafts).
     var paperChips = (f.paper_refs || []).map(function (r) {
       return '<span class="tf-paper-chip"><a href="/rm/pages/paper-builder.html?id=' + encodeURIComponent(r.id) + '">' + ICON.svg('pencil-square') + ' ' + esc(r.title) + '</a>' +
-        (editable ? '<button type="button" class="tf-paper-del" data-act="paper-del" data-paper="' + esc(r.id) + '" aria-label="Unlink paper">✕</button>' : '') +
+        (editable ? '<button type="button" class="tf-paper-del" data-act="paper-del" data-paper="' + esc(r.id) + '" aria-label="Unlink manuscript">✕</button>' : '') +
       '</span>';
     }).join('');
     var paperAdder = '';
@@ -625,7 +625,7 @@
       });
       if (unlinked.length) {
         paperAdder = '<select class="tf-paper-add" data-act="paper-add">' +
-          '<option value="">Link a paper…</option>' +
+          '<option value="">Link a manuscript…</option>' +
           unlinked.map(function (d) { return '<option value="' + esc(d.id) + '">' + esc(d.title) + '</option>'; }).join('') +
         '</select>';
       }
@@ -1077,7 +1077,7 @@
       var draft = state.drafts.find(function (d) { return d.id === el.value; });
       if (draft) {
         await FOCUS_AREAS.addPaperRef(state.viewUid, f, draft);
-        toast('success', 'Paper linked to this focus');
+        toast('success', 'Manuscript linked to this focus');
         await reload();
       }
       return;

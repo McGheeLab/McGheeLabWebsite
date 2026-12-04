@@ -65,7 +65,7 @@
       CORE_JS.forEach(function (src) {   // downloaded together, run in order
         var s = document.createElement('script'); s.src = src; s.async = false;
         s.onload = function () { if (--left === 0 && !failed) res(true); };
-        s.onerror = function () { if (!failed) { failed = true; rej(new Error('The paper editor did not load (' + src + ').')); } };
+        s.onerror = function () { if (!failed) { failed = true; rej(new Error('The Manuscript Builder did not load (' + src + ').')); } };
         document.head.appendChild(s);
       });
     }).then(function () {
@@ -179,7 +179,7 @@
     var isAdmin = profile.role === 'admin', author = meta.lead_author_uid === user.uid || (meta.coauthor_uids || []).indexOf(user.uid) >= 0;
     var out = !!meta.checked_out_by_uid;
     var S = { paperId: paperId, db: db, user: user, profile: profile, meta: meta, isAdmin: isAdmin, author: author, citeAsked: {}, save: { state: 'saved' }, presence: [] };
-    S.why = out ? 'Checked out as a bundle: it is read-only for everyone until it comes back.' : (isAdmin || author) ? '' : 'You can read this paper and comment on it; its authors write it.';
+    S.why = out ? 'Checked out as a bundle: it is read-only for everyone until it comes back.' : (isAdmin || author) ? '' : 'You can read this manuscript and comment on it; its authors write it.';
 
     var session = S.session = window.PaperCoreSession.create({ paperId: paperId, host: {
       notice: function (msg) { say(msg, 5000); },
@@ -197,7 +197,7 @@
     S.B = window.PaperCoreBind.create(session, S.R, {
       openPicker: function (x, y, spec) { return S.P.openPicker(x, y, spec); },
       onCite: function () { S.P.saveCaret(); return cite(S, {}); },
-      openCitationEditor: function () { say('Change the papers a citation names in the paper builder (Open in the paper builder, top right).', 5000); },
+      openCitationEditor: function () { say('Change the papers a citation names in the Manuscript Builder (Open in the Manuscript Builder, top right).', 5000); },
       onFocus: function () {},
     });
     S.P = window.PaperCorePickers.create(session, S.B, S.R, {
@@ -207,7 +207,7 @@
         var k = (keys || []).filter(Boolean); if (!k.length) return;
         S.P.insertAtCaret(opts && opts.narrative && k.length === 1 ? '[@*' + k[0] + ']' : '[@' + k.join('; @') + ']');
       },
-      openValuePicker: function () { say('Values are inserted in the paper builder for now.', 4000); },
+      openValuePicker: function () { say('Values are inserted in the Manuscript Builder for now.', 4000); },
     });
     S.C = window.PaperCoreComments.create(session, S.B, S.R, {
       db: function () { return db; }, serverTime: function () { return firebase.firestore.FieldValue.serverTimestamp(); },
@@ -227,7 +227,7 @@
       decorateBlock: function (el, blockMap, ctx) { if (MS.hooks.decorate) MS.hooks.decorate(S, el, blockMap, ctx || {}); },   // V4.134
       insertFromPanel: function (kind) {
         if (kind === 'paragraph' || kind === 'subheading' || kind === 'list') return false;
-        say('Equations, figures and tables are placed in the paper builder for now.', 5000); return true;
+        say('Equations, figures and tables are placed in the Manuscript Builder for now.', 5000); return true;
       },
     });
 
@@ -239,7 +239,7 @@
     if (missing.length) {
       if (!conn.serverConfirmed && (missing.indexOf('meta') >= 0 || missing.indexOf('sections') >= 0)) {
         try { conn.disconnect(); } catch (e) {}
-        throw new Error('The copy of this paper kept in this browser is incomplete and the lab cloud cannot be reached. Check the connection and try again.');
+        throw new Error('The copy of this manuscript kept in this browser is incomplete and the lab cloud cannot be reached. Check the connection and try again.');
       }
       window.PaperYjs.ensureStructure(conn, { persist: st.editable && !out && conn.serverConfirmed });
     }
@@ -301,7 +301,7 @@
         X.failed = true; if (X.gone) return;
         el.replaceChildren(h('div.ms-fail', h('b', 'The manuscript did not open.'), h('div', String((err && err.message) || err)),
           h('div.row', h('button.btn.sm.pri', { on: { click: function () { X.gone = true; unmountX(X); page(el, paperId, sectionId, opts); } } }, 'Try again'),
-            h('button.btn.sm', { on: { click: function () { openRM(BUILDER(paperId, sectionId)); } } }, 'Open in the paper builder'))));
+            h('button.btn.sm', { on: { click: function () { openRM(BUILDER(paperId, sectionId)); } } }, 'Open in the Manuscript Builder'))));
       });
     return { unmount: function () { X.gone = true; unmountX(X); }, surface: X };
   }
@@ -314,8 +314,8 @@
   function draw(X, opts) {
     var S = X.S, el = X.el, st = S.st, secs = sectionsOf(S);
     if (!secs.length) {
-      el.replaceChildren(h('div.ms-fail', h('b', 'This manuscript has no sections yet.'), h('div', 'Start it in the paper builder; its sections then open here.'),
-        h('div.row', h('button.btn.sm.pri', { on: { click: function () { openRM(BUILDER(X.paperId)); } } }, 'Open in the paper builder'))));
+      el.replaceChildren(h('div.ms-fail', h('b', 'This manuscript has no sections yet.'), h('div', 'Start it in the Manuscript Builder; its sections then open here.'),
+        h('div.row', h('button.btn.sm.pri', { on: { click: function () { openRM(BUILDER(X.paperId)); } } }, 'Open in the Manuscript Builder'))));
       return;
     }
     var sec = secs.filter(function (s) { return s.id === X.sectionId; })[0] || secs[0];
@@ -335,7 +335,7 @@
         opts.beside ? h('button.btn.xs', { type: 'button', title: 'The page over the whole window', on: { click: function () { var sid = X.sectionId; MS.unbeside(); App.go('#/manuscript/' + encodeURIComponent(X.paperId) + '/' + encodeURIComponent(sid)); } } }, 'Full page')
           : h('button.btn.xs', { type: 'button', title: 'Half the window, beside the note you had open', on: { click: function () { MS.beside(X.paperId, X.sectionId, { back: true }); } } }, 'Beside a note'),
         opts.beside ? h('button.btn.xs', { type: 'button', title: 'Close the manuscript', on: { click: function () { MS.unbeside(); } } }, 'Close') : null,
-        h('button.btn.xs', { type: 'button', title: 'Every tool, the figures, export and compile', on: { click: function () { openRM(BUILDER(X.paperId, X.sectionId)); } } }, 'Open in the paper builder')));
+        h('button.btn.xs', { type: 'button', title: 'Every tool, the figures, export and compile', on: { click: function () { openRM(BUILDER(X.paperId, X.sectionId)); } } }, 'Open in the Manuscript Builder')));
     el.replaceChildren(head, why, h('div.ms-tools', bar, viewSeg), h('div.ms-body', rail, h('div.ms-colwrap', col, foot), side));
     if (st.editable) { var unbar = S.P.mountToolbar(bar); X.offs.push(function () { try { unbar && unbar(); } catch (e) {} }); }   // a reader has no tools to use
     applyWidth(el);                                     // V4.135 — Settings → Features → Manuscripts from RM: the page's column
@@ -345,10 +345,10 @@
     function cur() { return sectionsOf(S).filter(function (s) { return s.id === X.sectionId; })[0] || null; }
     X.head = function () {
       var c = cur(), all = sectionsOf(S);
-      title.textContent = ytext(st.titleY) || S.meta.title || 'Untitled paper';
+      title.textContent = ytext(st.titleY) || S.meta.title || 'Untitled manuscript';
       crumbs.replaceChildren(opts.beside ? h('span', 'Manuscript') : h('a', { href: '#/portfolio', title: 'Back to the Portfolio' }, '‹ Portfolio'), h('span.ms-sep', '›'),
         h('select.ms-secsel', { 'aria-label': 'Section', on: { change: function (e) { go(e.target.value); } } }, all.map(function (s) { return h('option', { value: s.id, selected: s.id === X.sectionId }, s.label); })));
-      stat.textContent = c ? (c.status === 'complete' ? 'complete' : c.status === 'needs_revision' ? 'needs revision' : 'draft') + ' · ' + c.words + ' words' : 'not in the paper';
+      stat.textContent = c ? (c.status === 'complete' ? 'complete' : c.status === 'needs_revision' ? 'needs revision' : 'draft') + ' · ' + c.words + ' words' : 'not in the manuscript';
       rail.replaceChildren.apply(rail, all.map(function (s) {
         return h('a.ms-rs' + (s.id === X.sectionId ? '.on' : '') + (s.status === 'complete' ? '.done' : ''), { href: opts.beside ? null : '#/manuscript/' + encodeURIComponent(X.paperId) + '/' + encodeURIComponent(s.id), 'data-sec': s.id,
           on: { click: function (e) { if (opts.beside) { e.preventDefault(); go(s.id); } } } }, h('span.ms-rl', s.label), h('span.ms-rw', String(s.words)));
@@ -376,7 +376,7 @@
     function remount() {
       if (X.one) { try { X.one.unmount(); } catch (e) { warn('section', e); } X.one = null; }
       var main = col.querySelector('.ms-main'), c = cur();
-      if (!c) { main.replaceChildren(h('div.ms-fail', h('b', 'This section is no longer in the paper.'), h('div', 'Someone removed it, or moved it into another paper.'))); X.head(); return; }
+      if (!c) { main.replaceChildren(h('div.ms-fail', h('b', 'This section is no longer in the manuscript.'), h('div', 'Someone removed it, or moved it into another manuscript.'))); X.head(); return; }
       X.one = S.Mo.mountSection(c.map);
       main.replaceChildren(X.one.el);
       X.head();
@@ -461,9 +461,9 @@
     var p = open(paperId); hold(paperId);
     return p.then(function (S) {
       letGo(paperId);
-      if (!S.st.editable) throw new Error(S.why || 'You cannot write in this paper.');
+      if (!S.st.editable) throw new Error(S.why || 'You cannot write in this manuscript.');
       var secs = sectionsOf(S), sec = secs.filter(function (x) { return x.id === sectionId; })[0] || secs[secs.length - 1];
-      if (!sec) throw new Error('The paper has no sections.');
+      if (!sec) throw new Error('The manuscript has no sections.');
       var n = sec.map.get('children') ? sec.map.get('children').length : 0;
       var id = S.session.insertBlockAt(sec.id, at == null ? n : Math.min(at, n), 'paragraph', { body: String(src || '') });
       if (!id) throw new Error('The paragraph could not be put back.');

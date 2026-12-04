@@ -64,7 +64,7 @@
     'calendar':           'Calendar',
     'library':            'Library',
     'library-paper':      'Paper Reader',
-    'paper-builder':      'Paper Builder',
+    'paper-builder':      'Manuscript Builder',
     'projects':           'Projects',
     'funding':            'Funding',
     'people':             'People',

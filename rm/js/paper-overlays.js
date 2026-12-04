@@ -390,7 +390,7 @@
     if (!_linkedDrafts.length) {
       pop.innerHTML = `
         <div class="lp-overlays-empty">
-          No paper or grant drafts linked yet. Link one to scope this paper's
+          No manuscript or grant drafts linked yet. Link one to scope this paper's
           highlights — and to make it eligible as evidence for the draft's
           claims.
         </div>
@@ -412,7 +412,7 @@
       const color = getColorForDraft(d.id);
       const kindBadge = d.kind === 'grant'
         ? `<span class="lp-overlay-kind lp-overlay-kind-grant">grant</span>`
-        : `<span class="lp-overlay-kind lp-overlay-kind-paper">paper</span>`;
+        : `<span class="lp-overlay-kind lp-overlay-kind-paper">manuscript</span>`;
       return `
         <label class="lp-overlay-row${active ? ' lp-overlay-row-on' : ''}">
           <input type="checkbox" data-draft-id="${_esc(d.id)}"${active ? ' checked' : ''}>
@@ -512,7 +512,7 @@
     const linkedIds = new Set(_linkedDrafts.map(d => d.id));
 
     const sections = [
-      { name: 'Paper drafts', kind: 'paper', hint: 'Papers we\'re writing — from projects/papers' },
+      { name: 'Manuscript drafts', kind: 'paper', hint: 'Manuscripts we\'re writing — from projects/papers' },
       { name: 'Grant drafts', kind: 'grant', hint: 'Grant proposals — from projects/grants'      },
     ];
     sections.forEach(s => { s.rows = allDrafts.filter(d => d.kind === s.kind); });
@@ -577,7 +577,7 @@
              highlights, this paper's rows in the builder's Evidence Inbox,
              and the default scope of the builder's Cmd+K citation search. -->
         <div class="lp-oim-summary">
-          Pick the paper drafts and grant proposals this library paper feeds.
+          Pick the manuscript drafts and grant proposals this library paper feeds.
           Linking turns on that draft's highlight lens here, offers it when you
           file a highlight, and puts this paper in the draft's Evidence Inbox
           and citation search in the builder.

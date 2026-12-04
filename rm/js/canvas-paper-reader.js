@@ -215,7 +215,7 @@ function pickTarget(anchor, card, row) {
   const items = cols.map(c => ({ label: (c.data && c.data.claim ? '◆ ' : '') + (c.title || (c.data && c.data.claim ? 'Claim' : 'Collection')) + (linked.has(c.id) ? ' ✓' : ''), sub: `${((c.data && c.data.items) || []).length} item${((c.data && c.data.items) || []).length === 1 ? '' : 's'}${linked.has(c.id) ? ' · already connected' : ''}`, run: () => { if (!linked.has(c.id)) linkNode(card, row, c.id); } }));
   const place = () => ({ pageId: card.pageId, x: Math.min(0.64, (card.x || 0) + (card.w || 0.42) + 0.03), y: card.y || 0 });
   items.push({ label: '＋ New collection', sub: 'A list card beside this paper', run: async () => { const id = await I.addWidget(Object.assign({ kind: 'collection', title: 'Collection', w: 0.36, data: { items: [], claim: null }, text: '' }, place())); if (id) linkNode(card, row, id); } });
-  items.push({ label: '＋ New claim', sub: 'A claim for a paper draft; this becomes its evidence', run: async () => { const id = await I.addWidget(Object.assign({ kind: 'collection', title: 'Claim', w: 0.36, data: { items: [], claim: null, claimSetup: true }, text: '' }, place())); if (id) linkNode(card, row, id); } });
+  items.push({ label: '＋ New claim', sub: 'A claim for a manuscript draft; this becomes its evidence', run: async () => { const id = await I.addWidget(Object.assign({ kind: 'collection', title: 'Claim', w: 0.36, data: { items: [], claim: null, claimSetup: true }, text: '' }, place())); if (id) linkNode(card, row, id); } });
   window.CANVAS_WIDGETS.actionMenu({ anchor, title: `Connect “${(row.type === 'figure' ? (row.name || 'Figure') : row.quote).slice(0, 40)}” to…`, items });
 }
 
@@ -435,8 +435,8 @@ async function openDraftPicker(anchor, it) {
   hostDrafts().forEach(p => { if (!rows.some(r => r.id === p.id)) rows.unshift({ id: p.id, title: p.title }); });
   const cur = currentItem(it.id); const have = new Set(((cur ? asCollection(cur).data : {}).drafts || []).map(x => x.id));
   const items = rows.filter(r => !have.has(r.id)).slice(0, 20).map(r => ({ label: '✎ ' + r.title, sub: 'Every paper in this collection gets linked to it', run: () => linkDraft(it, r) }));
-  if (!items.length) { toast('info', rows.length ? 'Already linked to every paper you are writing.' : 'You have no paper drafts yet — start one in the Paper builder.'); return; }
-  window.CANVAS_WIDGETS.actionMenu({ anchor, title: 'Link to a paper you\'re writing', items });
+  if (!items.length) { toast('info', rows.length ? 'Already linked to every manuscript you are writing.' : 'You have no manuscript drafts yet — start one in the Manuscript Builder.'); return; }
+  window.CANVAS_WIDGETS.actionMenu({ anchor, title: 'Link to a manuscript you\'re writing', items });
 }
 
 /* the notebook mirror (userData/{uid}/litReviews/{itemId} — the V3.838 path, so placed lit-review cards keep working):
@@ -998,8 +998,8 @@ function renderCollection(it, body, api) {
   const forN = list.filter(e => stanceOf(e.rel) === 'for').length, againstN = list.filter(e => stanceOf(e.rel) === 'against').length;
   body.innerHTML = `<div class="cpr-coll${claim ? ' cpr-isclaim' : ''}">
     ${conv.rest.length && canEdit ? `<div class="cpr-split"><span>${ICON.svg('books')} This lit review has ${conv.rest.length + 1} sections — ${esc([conv.firstTitle || 'Papers'].concat(conv.rest.map(r => r.title)).join(', '))}.</span><button type="button" class="cpr-mini" data-cpr-split>Split into ${conv.rest.length + 1} collections</button></div>` : ''}
-    ${claim ? `<div class="cpr-claimhead"><span class="cpr-claimbadge">◆ Claim</span><span class="cpr-claimdraft" title="${esc(claim.draftTitle || '')}">${esc(claim.draftTitle || 'a paper draft')}</span><span class="cpr-claimcounts"><i class="cpr-dot cpr-dot-for"></i>${forN} for <i class="cpr-dot cpr-dot-against"></i>${againstN} against</span></div>` : ''}
-    ${drafts.length ? `<div class="cpr-drafts"><span class="cpr-drafts-lbl">Linked to</span>${drafts.map(x => `<span class="cpr-dchip" title="${esc(x.title || '')}"><span class="cpr-dchip-t">✎ ${esc(x.title || 'a draft')}</span>${canEdit ? `<button type="button" class="cpr-dx" data-cpr-undraft="${esc(x.id)}" aria-label="Unlink ${esc(x.title || 'this draft')}" title="Unlink">×</button>` : ''}</span>`).join('')}${canEdit ? '<button type="button" class="cpr-dadd" data-cpr-linkdraft title="Link to another paper you\'re writing" aria-label="Link to another paper you\'re writing">＋</button>' : ''}</div>` : ''}
+    ${claim ? `<div class="cpr-claimhead"><span class="cpr-claimbadge">◆ Claim</span><span class="cpr-claimdraft" title="${esc(claim.draftTitle || '')}">${esc(claim.draftTitle || 'a manuscript draft')}</span><span class="cpr-claimcounts"><i class="cpr-dot cpr-dot-for"></i>${forN} for <i class="cpr-dot cpr-dot-against"></i>${againstN} against</span></div>` : ''}
+    ${drafts.length ? `<div class="cpr-drafts"><span class="cpr-drafts-lbl">Linked to</span>${drafts.map(x => `<span class="cpr-dchip" title="${esc(x.title || '')}"><span class="cpr-dchip-t">✎ ${esc(x.title || 'a draft')}</span>${canEdit ? `<button type="button" class="cpr-dx" data-cpr-undraft="${esc(x.id)}" aria-label="Unlink ${esc(x.title || 'this draft')}" title="Unlink">×</button>` : ''}</span>`).join('')}${canEdit ? '<button type="button" class="cpr-dadd" data-cpr-linkdraft title="Link to another manuscript you\'re writing" aria-label="Link to another manuscript you\'re writing">＋</button>' : ''}</div>` : ''}
     ${papers.length ? `<div class="cpr-cgroup" style="--chip:${PAPER_HEX}"><span class="cpr-cgroup-name">papers</span><span class="cpr-cgroup-n">${papers.length}</span></div>${papers.map(e => paperRowHTML(e, canEdit)).join('')}` : ''}
     ${groups.map(g => `<div class="cpr-cgroup" style="--chip:${g.rel.hex}"><span class="cpr-cgroup-name">${esc(g.rel.label)}</span><span class="cpr-cgroup-n">${g.rows.length}</span></div>${g.rows.map(e => entryRowHTML(e, canEdit)).join('')}`).join('')}
     ${kp.length ? `<div class="cpr-cgroup" style="--chip:#0d675e"><span class="cpr-cgroup-name">key points</span><span class="cpr-cgroup-n">${kp.filter(k => String(k || '').trim()).length}</span></div><div class="cpr-kps">${kp.map((k, i) => `<div class="cpr-kprow"><span class="cpr-kpdot" aria-hidden="true"></span>${canEdit ? `<input type="text" class="cpr-kpin" data-kp="${i}" value="${esc(k)}" placeholder="A distilled point…" aria-label="Key point ${i + 1}"><button type="button" class="cpr-x" data-kpdel="${i}" title="Remove this key point" aria-label="Remove this key point">×</button>` : `<span class="cpr-kptext">${esc(k)}</span>`}</div>`).join('')}</div>` : ''}
@@ -1010,7 +1010,7 @@ function renderCollection(it, body, api) {
       <button type="button" class="cpr-mini cpr-mini-ghost" data-kpadd>＋ Key point</button>
       ${showNotes ? '' : '<button type="button" class="cpr-mini cpr-mini-ghost" data-cpr-addnote>＋ Note</button>'}
       <button type="button" class="cpr-mini cpr-mini-ghost" data-cpr-addquote>❝ Quote</button>
-      ${drafts.length ? '' : '<button type="button" class="cpr-mini cpr-mini-ghost" data-cpr-linkdraft>✎ Link to a paper you\'re writing…</button>'}
+      ${drafts.length ? '' : '<button type="button" class="cpr-mini cpr-mini-ghost" data-cpr-linkdraft>✎ Link to a manuscript you\'re writing…</button>'}
       ${!claim && !d.claimSetup ? '<button type="button" class="cpr-mini" data-cpr-makeclaim>◆ Make this a claim…</button>' : ''}
     </div>` : ''}
   </div>`;
@@ -1109,7 +1109,7 @@ function renderClaimSetup(it, root, commit) {
   const preset = (H && typeof H.draftId === 'function') ? (H.draftId() || '') : '';
   const linked = (d.drafts || [])[0] ? d.drafts[0].id : '';
   box.innerHTML = `<div class="cpr-sf-head">◆ Make this a claim</div>
-    <label class="cpr-lbl">For which paper draft?<select class="cpr-sel" data-cl-draft><option value="">Loading your drafts…</option></select></label>
+    <label class="cpr-lbl">For which manuscript draft?<select class="cpr-sel" data-cl-draft><option value="">Loading your drafts…</option></select></label>
     <div class="cpr-claims" data-cl-existing hidden></div>
     <label class="cpr-lbl">The claim<textarea class="cpr-ta" data-cl-stmt rows="2" placeholder="One sentence you intend to defend…">${esc(cur.title && !/^(Collection|Claim|Lit review)$/.test(cur.title) ? cur.title : '')}</textarea></label>
     <div class="cpr-sf-acts"><button type="button" class="cpr-btn cpr-btn-primary" data-cl="create">Create the claim</button><button type="button" class="cpr-btn" data-cl="cancel">Cancel</button></div><div class="cpr-sf-err" data-cl-err hidden></div>`;
@@ -1132,7 +1132,7 @@ function renderClaimSetup(it, root, commit) {
     let rows = [];
     try { rows = (await loadMyDrafts()).slice(); } catch (e) { rows = []; }
     (d.drafts || []).concat(hostDrafts()).forEach(p => { if (p && p.id && !rows.some(r => r.id === p.id)) rows.unshift({ id: p.id, title: p.title }); });
-    sel.innerHTML = rows.length ? `<option value="">Choose a draft…</option>` + rows.map(r => `<option value="${esc(r.id)}"${r.id === want ? ' selected' : ''}>${esc(r.title)}</option>`).join('') : '<option value="">You have no paper drafts yet</option>';
+    sel.innerHTML = rows.length ? `<option value="">Choose a draft…</option>` + rows.map(r => `<option value="${esc(r.id)}"${r.id === want ? ' selected' : ''}>${esc(r.title)}</option>`).join('') : '<option value="">You have no manuscript drafts yet</option>';
     if (want) loadExisting(want);
   })();
   sel.addEventListener('change', () => loadExisting(sel.value));
@@ -1150,7 +1150,7 @@ function renderClaimSetup(it, root, commit) {
     const b = e.target.closest('[data-cl]'); if (!b) return;
     if (b.dataset.cl === 'cancel') { await commit({ claimSetup: false }, { refresh: true }); return; }
     const draftId = sel.value, stmt = (box.querySelector('[data-cl-stmt]').value || '').trim();
-    if (!draftId) { showErr('Choose the paper draft this claim belongs to.'); return; }
+    if (!draftId) { showErr('Choose the manuscript draft this claim belongs to.'); return; }
     if (!stmt) { showErr('Type the claim first.'); return; }
     if (!window.CLAIMS || !window.CLAIMS.create) { showErr('The claims module is not loaded on this page.'); return; }
     b.disabled = true; b.textContent = 'Creating…'; err.hidden = true;
@@ -1178,8 +1178,8 @@ function collectionMenu(it, api) {
   if (d.claim) {
     acts.push({ label: 'Open the claim\'s draft ↗', sub: d.claim.draftTitle || '', run: () => { try { window.open(`/rm/pages/paper-builder.html?paper=${encodeURIComponent(d.claim.draftId)}`, '_blank', 'noopener'); } catch (e) {} } });
     acts.push({ label: 'Detach from the claim', sub: 'The list stays; the claim keeps its evidence', run: () => commit({ claim: null }, { refresh: true }) });
-  } else acts.push({ label: 'Make this a claim…', sub: 'For one of your paper drafts', then: 'content', run: () => commit({ claimSetup: true }, { refresh: true }) });
-  acts.push({ label: 'Link to a paper you\'re writing…', sub: (d.drafts || []).length ? 'Linked to ' + d.drafts.map(x => x.title).join(', ') : 'Every paper in it gets linked to that draft', run: () => openDraftPicker(anchorOf(), it) });
+  } else acts.push({ label: 'Make this a claim…', sub: 'For one of your manuscript drafts', then: 'content', run: () => commit({ claimSetup: true }, { refresh: true }) });
+  acts.push({ label: 'Link to a manuscript you\'re writing…', sub: (d.drafts || []).length ? 'Linked to ' + d.drafts.map(x => x.title).join(', ') : 'Every paper in it gets linked to that draft', run: () => openDraftPicker(anchorOf(), it) });
   const one = list.length === 1 && (list[0].type === 'quote' || list[0].type === 'highlight') && !(d.keyPoints || []).length && !String(d.notes_html || '').trim() && !d.claim;
   if (one) acts.push(d.shape === 'quote' ? { label: 'Show as a list', sub: 'Room for papers, key points and notes', then: 'content', run: () => commit({ shape: 'list' }, { refresh: true }) } : { label: 'Show as a quote', then: 'content', run: () => commit({ shape: 'quote' }, { refresh: true }) });
   if (c.rest.length) acts.push({ label: `Split into ${c.rest.length + 1} collections`, sub: 'One per section of this lit review', run: () => adopt(it) });

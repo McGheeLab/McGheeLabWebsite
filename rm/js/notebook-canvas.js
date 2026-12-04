@@ -1526,10 +1526,10 @@ function renderPicker() {
       <div class="nbb-pk-head"><span class="nbb-pk-title">From a paper in the library</span>
         <button type="button" class="btn btn-small btn-ghost" data-pk="close" title="Close">✕</button></div>
       <div class="nbb-pk-search"><input type="search" class="wb-input" data-pk-q placeholder="Search title, author, year, journal…" value="${esc(P.q)}" autocomplete="off"></div>
-      <div class="nbb-pk-sel-row"><select class="nbb-pk-sel" data-pk-draft title="Every highlight and figure you selected for one of your papers, across the library"><option value="">Selected for a paper…</option></select></div>
+      <div class="nbb-pk-sel-row"><select class="nbb-pk-sel" data-pk-draft title="Every highlight and figure you selected for one of your manuscripts, across the library"><option value="">Selected for a manuscript…</option></select></div>
       <div class="nbb-pk-list" data-pk-list><div class="nbb-pk-status">Loading the library…</div></div>`;
     wirePicker();
-    loadMyDrafts().then(rows => { const sel = pk.querySelector('[data-pk-draft]'); if (!sel) return; sel.innerHTML = '<option value="">Selected for a paper…</option>' + rows.map(r => `<option value="${esc(r.id)}">${esc(r.title)}${r.type === 'grant' ? ' (grant)' : ''}</option>`).join('') + (rows.length ? '' : '<option value="" disabled>— you have no paper drafts yet —</option>'); }).catch(e => console.warn('[notebook] drafts', e));
+    loadMyDrafts().then(rows => { const sel = pk.querySelector('[data-pk-draft]'); if (!sel) return; sel.innerHTML = '<option value="">Selected for a manuscript…</option>' + rows.map(r => `<option value="${esc(r.id)}">${esc(r.title)}${r.type === 'grant' ? ' (grant)' : ''}</option>`).join('') + (rows.length ? '' : '<option value="" disabled>— you have no manuscript drafts yet —</option>'); }).catch(e => console.warn('[notebook] drafts', e));
     loadPapers().then(() => renderPaperList()).catch(e => { const l = pk.querySelector('[data-pk-list]'); if (l) l.innerHTML = `<div class="nbb-pk-status nbb-err">Could not load the library: ${esc(e.message || e)}</div>`; });
     const q = pk.querySelector('[data-pk-q]'); if (q) setTimeout(() => CANVAS_WIDGETS.autoFocus(q), 50);
     return;

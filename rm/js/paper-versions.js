@@ -280,7 +280,7 @@
       var name = el('input', 'pver-input'); name.type = 'text'; name.maxLength = 120; name.placeholder = 'A name for this version, for example “Sent to Maria”'; name.required = true;
       var note = el('textarea', 'pver-input pver-note'); note.maxLength = 1000; note.rows = 2; note.placeholder = 'A note (optional)';
       var go = el('button', 'btn btn-sm btn-primary', 'Save'); go.type = 'submit';
-      var hint = el('span', 'pver-hint', 'Saves the paper as it is now, with everything typed so far.');
+      var hint = el('span', 'pver-hint', 'Saves the manuscript as it is now, with everything typed so far.');
       f.appendChild(name); f.appendChild(note); f.appendChild(go); f.appendChild(hint);
       f.addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -304,13 +304,13 @@
             return 'Saved as version ' + j.version.n + '.' + (S.refused ? ' It will be listed here once the lab cloud has been updated to show versions.' : '');
           });
         }
-        if (j && (j.skipped === 'locked')) return 'The lab cloud is busy with this paper. Try again in a minute.';
-        if (r && r.status === 403) return 'Only an author of this paper can save a version.';
+        if (j && (j.skipped === 'locked')) return 'The lab cloud is busy with this manuscript. Try again in a minute.';
+        if (r && r.status === 403) return 'Only an author of this manuscript can save a version.';
         // The job is not there, or has not been updated to keep versions: save a snapshot the way it was done before.
         if (!session.legacy || !session.legacy.save) return 'The version could not be saved.';
         return Promise.resolve().then(function () { return session.legacy.save(label, note); }).then(function () {
           S.snapshots = null;
-          return 'Saved as a snapshot. The lab cloud is not keeping versions for this paper yet, so it is listed under Earlier snapshots.';
+          return 'Saved as a snapshot. The lab cloud is not keeping versions for this manuscript yet, so it is listed under Earlier snapshots.';
         }, function (err) { return 'The version could not be saved: ' + ((err && err.message) || err); });
       }, function (err) { return 'The version could not be saved: ' + ((err && err.message) || err); });
     }
@@ -362,7 +362,7 @@
       listEl.appendChild(snapHead);
       if (S.snapshots === null) {
         listEl.appendChild(button('Show earlier snapshots', 'pver-older', function () { S.busy = 'snaps'; draw(); loadSnapshots().then(function () { S.busy = ''; draw(); }); }));
-        listEl.appendChild(el('div', 'pver-listnote', S.busy === 'snaps' ? 'Reading…' : 'Saved by hand before versions were kept automatically. Each is a whole copy of the paper, so they are read only when asked for.'));
+        listEl.appendChild(el('div', 'pver-listnote', S.busy === 'snaps' ? 'Reading…' : 'Saved by hand before versions were kept automatically. Each is a whole copy of the manuscript, so they are read only when asked for.'));
       } else if (!S.snapshots.length) {
         listEl.appendChild(el('div', 'pver-listnote', 'None.'));
       } else {
@@ -386,20 +386,20 @@
         var v = sel.v;
         var asker = (v.names || {})[v.askedBy] || 'an author';
         var how = v.kind === 'auto' ? 'kept automatically' : (v.kind === 'compiled' ? 'taken when a PDF was compiled'
-          : (v.kind === 'before' ? 'kept before ' + asker + ' replaced part of the paper' : (v.kind === 'restored' ? 'kept after ' + asker + ' put part of the paper back' : 'saved by ' + asker)));
+          : (v.kind === 'before' ? 'kept before ' + asker + ' replaced part of the manuscript' : (v.kind === 'restored' ? 'kept after ' + asker + ' put part of the manuscript back' : 'saved by ' + asker)));
         var meta = when(v.atMs || millis(v.at)) + ' · ' + how + ' · ' + plural(v.words || 0, 'word');
         top.appendChild(el('div', 'pver-dmeta', meta));
         if (v.note) top.appendChild(el('div', 'pver-dnote', v.note));
-        if (v.compiles && v.compiles.length) top.appendChild(el('div', 'pver-dmeta', 'A PDF was compiled from the paper as it stood here' + (v.compiles.length > 1 ? ' (' + v.compiles.length + ' times).' : '.')));
+        if (v.compiles && v.compiles.length) top.appendChild(el('div', 'pver-dmeta', 'A PDF was compiled from the manuscript as it stood here' + (v.compiles.length > 1 ? ' (' + v.compiles.length + ' times).' : '.')));
         if (v.changes && v.changes.gap) top.appendChild(el('div', 'pver-hint', 'Part of what changed here was saved by a run that was cut short, so some changes carry no name.'));
         if (v.flag === 'shrunk') {
-          var warn = el('div', 'pver-warn', 'This version is much smaller than the one before it and shares none of its sections. If that was not intended, the version before it holds the paper as it was, and the paper can be put back from it. ');
+          var warn = el('div', 'pver-warn', 'This version is much smaller than the one before it and shares none of its sections. If that was not intended, the version before it holds the manuscript as it was, and the manuscript can be put back from it. ');
           var before = typeof v.prev === 'number' ? byN(v.prev) : null;
           if (before) warn.appendChild(button('Open version ' + before.n, 'pver-openprev', function () { if (S.work) return; S.sel = { type: 'version', v: before }; S.base = 'prev'; S.renaming = false; S.restoring = false; draw(); }));
           top.appendChild(warn);
         }
       } else if (sel.type === 'snapshot') {
-        top.appendChild(el('div', 'pver-dmeta', when(millis(sel.snap.takenAt)) + ' · a whole copy of the paper, saved by hand' + (sel.snap.message ? ' · ' + sel.snap.message : '')));
+        top.appendChild(el('div', 'pver-dmeta', when(millis(sel.snap.takenAt)) + ' · a whole copy of the manuscript, saved by hand' + (sel.snap.message ? ' · ' + sel.snap.message : '')));
       }
       detailEl.appendChild(top);
 
@@ -443,10 +443,10 @@
       if (S.restoring) {
         R = restorer(sel);
         var rbox = el('div', 'pver-rbox');
-        rbox.appendChild(el('div', 'pver-rbox-text', 'Below is everything that differs between ' + R.source + ' and the paper as it is now. ' +
-          'Put back one paragraph, one section, or the whole paper. The paper as it is now is kept as a version first, so a restore can itself be undone.'));
+        rbox.appendChild(el('div', 'pver-rbox-text', 'Below is everything that differs between ' + R.source + ' and the manuscript as it is now. ' +
+          'Put back one paragraph, one section, or the whole manuscript. The manuscript as it is now is kept as a version first, so a restore can itself be undone.'));
         var whole = el('div', 'pver-rbox-row');
-        whole.appendChild(R.button({ kind: 'paper' }, 'the whole paper', 'Put the whole paper back', whole));
+        whole.appendChild(R.button({ kind: 'paper' }, 'the whole manuscript', 'Put the whole manuscript back', whole));
         rbox.appendChild(whole);
         detailEl.appendChild(rbox);
       }
@@ -522,7 +522,7 @@
     /* What a restore would do, in words, from paper-restore.js's report. */
     function inWords(rep, scope) {
       var bits = [], b = rep.blocks, sc = rep.sections;
-      if (scope.kind === 'block') return b.inserted.length ? 'It goes back into its section, where it was.' : 'Its content goes back to how it was. Where it sits in the paper does not change.';
+      if (scope.kind === 'block') return b.inserted.length ? 'It goes back into its section, where it was.' : 'Its content goes back to how it was. Where it sits in the manuscript does not change.';
       if (sc.inserted.length) bits.push(sc.inserted.length === 1 ? 'a section comes back' : sc.inserted.length + ' sections come back');
       if (sc.removed.length) bits.push(sc.removed.length === 1 ? 'a section added since is removed' : sc.removed.length + ' sections added since are removed');
       if (b.patched.length) bits.push(plural(b.patched.length, 'paragraph') + (b.patched.length === 1 ? ' changes' : ' change'));
@@ -559,7 +559,7 @@
           var rep;
           try { rep = PR.preview(session.conn, target, scope); }
           catch (err) {
-            stopAsking(err && err.code === 'section-gone' ? 'The section this was in is no longer in the paper. Put the section back instead.'
+            stopAsking(err && err.code === 'section-gone' ? 'The section this was in is no longer in the manuscript. Put the section back instead.'
               : 'This cannot be put back from here (' + ((err && err.message) || err) + ').');
             return;
           }
@@ -573,7 +573,7 @@
            * restore; someone working offline cannot be seen, so it is said. */
           var rebuilt = rep.blocks.moved.length + rep.blocks.removed.length;
           text.textContent = 'Put ' + what + ' back as it was in ' + source + '? ' + inWords(rep, scope) +
-            ' The paper as it is now is kept as a version first.' +
+            ' The manuscript as it is now is kept as a version first.' +
             (rebuilt ? ' If a co-author is working offline in ' + (rebuilt === 1 ? 'the paragraph that is removed or moved' : 'one of the paragraphs that are removed or moved') +
               ', what they type there will not be kept when they reconnect.' : '');
           var go = button('Put it back', 'btn-primary pver-go', function () {

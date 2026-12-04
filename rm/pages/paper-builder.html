@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Papers — McGhee Lab</title>
+  <title>Manuscript Builder — McGhee Lab</title>
   <link rel="stylesheet" href="/rm/css/tokens.css">
   <link rel="stylesheet" href="/rm/css/style.css">
   <script src="/rm/js/runtime-mode.js"></script>
@@ -43,17 +43,17 @@
       if (PAGES.indexOf(page) < 0) page = 'write';
       window.__PAPER_PAGE = page;
       var PAGE_TITLES = {
-        write: 'Paper Editor', guide: 'Writing Guide — Paper Editor',
-        equations: 'Equations — Paper Editor', symbols: 'Math Symbols — Paper Editor',
-        values: 'Value Keys — Paper Editor',
+        write: 'Manuscript Builder', guide: 'Writing Guide — Manuscript Builder',
+        equations: 'Equations — Manuscript Builder', symbols: 'Math Symbols — Manuscript Builder',
+        values: 'Value Keys — Manuscript Builder',
         figures: 'Figure Editor',
-        'figure-board': 'Figure Board — Paper Editor',
-        tables: 'Tables — Paper Editor', references: 'References — Paper Editor',
-        'grant-docs': 'Grant Documents — Paper Editor',
+        'figure-board': 'Figure Board — Manuscript Builder',
+        tables: 'Tables — Manuscript Builder', references: 'References — Manuscript Builder',
+        'grant-docs': 'Grant Documents — Manuscript Builder',
       };
       document.title = (mode === 'editor')
         ? PAGE_TITLES[page] + ' — McGhee Lab'
-        : 'Papers — McGhee Lab';
+        : 'Manuscript Builder — McGhee Lab';
       document.documentElement.dataset.paperMode = mode;
       if (mode === 'editor') document.documentElement.dataset.paperPage = page;
     })();
@@ -74,16 +74,16 @@
   <!-- ===== List mode ===== -->
   <div class="page paper-list-mode">
     <div class="page-header">
-      <h1 class="page-title">Papers</h1>
+      <h1 class="page-title">Manuscript Builder</h1>
       <div>
         <!-- V3.741 — check a paper out as a .paperbundle.zip (locks it until the
              bundle is imported back). Label + icon filled by paper-builder.js. -->
-        <button class="btn" id="pb-checkout-btn" title="Export a paper for updates — downloads its .paperbundle.zip and locks the paper until the bundle is imported back">Export for updates</button>
+        <button class="btn" id="pb-checkout-btn" title="Export a manuscript for updates — downloads its .paperbundle.zip and locks the manuscript until the bundle is imported back">Export for updates</button>
         <!-- V3.47x — import a portable paper bundle (.paperbundle.zip).
              V3.742 — a bundle carrying a `checkout` block updates its paper in place. -->
-        <button class="btn" id="pb-import-btn" title="Import a paper bundle (.paperbundle.zip) — a checked-out bundle updates its paper in place"><i data-hi="arrow-down-tray"></i> Import paper</button>
+        <button class="btn" id="pb-import-btn" title="Import a manuscript bundle (.paperbundle.zip) — a checked-out bundle updates its manuscript in place"><i data-hi="arrow-down-tray"></i> Import manuscript</button>
         <input type="file" id="pb-import-file" accept=".zip,application/zip" hidden>
-        <button class="btn btn-primary" id="pb-new-paper-btn">+ New paper</button>
+        <button class="btn btn-primary" id="pb-new-paper-btn">+ New manuscript</button>
       </div>
     </div>
     <div id="pb-status" class="pb-status"></div>
@@ -96,7 +96,7 @@
   <div id="pb-modal" class="pb-modal paper-list-mode" hidden>
     <div class="pb-modal-card">
       <div class="pb-modal-header">
-        <h2>New paper</h2>
+        <h2>New manuscript</h2>
         <button class="pb-icon-btn" id="pb-modal-close" aria-label="Close">×</button>
       </div>
       <div class="pb-modal-body">
@@ -112,7 +112,7 @@
         <div class="form-group">
           <label for="pb-new-type">Document type</label>
           <select id="pb-new-type">
-            <option value="journal" selected>Journal paper</option>
+            <option value="journal" selected>Journal article</option>
             <option value="grant">Grant</option>
             <option value="editorial">Editorial note</option>
             <option value="book-chapter">Book chapter</option>
@@ -154,21 +154,21 @@
   <div class="pe-page paper-editor-mode rm-mobile-drawer-host">
     <div class="pe-topbar">
       <button class="rm-mobile-drawer-toggle pe-mobile-toggle" id="pe-mobile-left-toggle" type="button" aria-label="Open outline sidebar">☰ Outline</button>
-      <a class="pe-back" href="/rm/pages/paper-builder.html">← All papers</a>
-      <input type="text" class="pe-title-input" id="pe-title" placeholder="Untitled paper" disabled>
+      <a class="pe-back" href="/rm/pages/paper-builder.html">← All manuscripts</a>
+      <input type="text" class="pe-title-input" id="pe-title" placeholder="Untitled manuscript" disabled>
       <!-- V3.365 — draft status selector. Writing projects/papers.json is
            admin-only per firestore.rules, so paper-editor.js enables this
            only for admins; flipping to `published` derives every library
            association pill for this draft inactive (LIBRARY_ASSOC). -->
-      <select class="pe-status-select" id="pe-status" title="Paper status" disabled></select>
+      <select class="pe-status-select" id="pe-status" title="Manuscript status" disabled></select>
       <div class="pe-savestate" id="pe-savestate"></div>
       <button class="rm-mobile-drawer-toggle pe-mobile-toggle" id="pe-mobile-right-toggle" type="button" aria-label="Open comments pane"><i data-hi="chat-bubble-left-right"></i> Comments<span class="rm-mobile-drawer-toggle-badge" id="pe-mobile-right-toggle-badge" hidden>0</span></button>
     </div>
     <!-- V3.120 — pill-tab bar + global toolbar live persistently between
          the topbar and the editor layout. paper-equations.js populates
          the pills + toolbar buttons on attach(). -->
-    <div class="pe-pillbar" id="pe-pillbar" role="tablist" aria-label="Paper tabs"></div>
-    <div class="pe-global-toolbar" id="pe-global-toolbar" role="toolbar" aria-label="Paper toolbar"></div>
+    <div class="pe-pillbar" id="pe-pillbar" role="tablist" aria-label="Manuscript tabs"></div>
+    <div class="pe-global-toolbar" id="pe-global-toolbar" role="toolbar" aria-label="Manuscript toolbar"></div>
     <div class="pe-readonly-banner" id="pe-readonly-banner" hidden></div>
     <!-- Tool-page root — the full-width host the former side-panel tabs
          mount into on ?page=guide|equations|figures|tables|references.

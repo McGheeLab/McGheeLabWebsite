@@ -211,7 +211,7 @@ if (R) {
     truthy('a suggestion in a section marked complete cannot be accepted, and says why', R.o1 && R.o1.acceptDisabled && /^Discussion is marked complete/.test(R.o1.why || ''), JSON.stringify(R.o1));
     const sD = end.suggestions.find((s) => s.blockId === 'blk-3');
     truthy('its writer withdraws it', sD && sD.status === 'withdrawn' && (R.oPaper || { paras: {} }).paras['blk-3'] === P3, JSON.stringify(sD));
-    truthy('a mentor is offered no Accept and no Reject', R.o2 && !R.o2.hasAccept && !R.o2.hasReject && /An author of the paper accepts or rejects it/.test(R.o2.why || ''), JSON.stringify(R.o2));
+    truthy('a mentor is offered no Accept and no Reject', R.o2 && !R.o2.hasAccept && !R.o2.hasReject && /An author of the manuscript accepts or rejects it/.test(R.o2.why || ''), JSON.stringify(R.o2));
   }
 
   section('P. comments that stay on their text, replies, resolve');

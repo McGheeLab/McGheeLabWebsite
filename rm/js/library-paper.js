@@ -569,7 +569,7 @@
         'What this paper is FOR — the manuscripts and proposals it feeds. ' +
         'Ends when that work ships. Contrast Topics, which is what it is ABOUT.')}
       <div id="lp-assoc-pills"></div>
-      <div style="font-size:10px;color:#9ca3af;margin-top:4px;">Papers we're writing that this one feeds. Published drafts show as inactive; <span style="display:inline-block;width:7px;height:7px;border-radius:50%;border:1.5px solid #fbbf24;vertical-align:baseline;"></span> = linked but not yet cited in that draft.</div>
+      <div style="font-size:10px;color:#9ca3af;margin-top:4px;">Manuscripts we're writing that this one feeds. Published drafts show as inactive; <span style="display:inline-block;width:7px;height:7px;border-radius:50%;border:1.5px solid #fbbf24;vertical-align:baseline;"></span> = linked but not yet cited in that draft.</div>
     `;
     LIBRARY_ASSOC.renderPills(document.getElementById('lp-assoc-pills'), item, {
       showCited: true,

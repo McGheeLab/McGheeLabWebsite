@@ -284,7 +284,7 @@
   function buildMarkdown(tree, manifest, assetMap) {
     var out = [];
     _mdValueLibrary = (tree && tree.value_library) || [];
-    out.push('# ' + esc(tree.title || 'Untitled paper'));
+    out.push('# ' + esc(tree.title || 'Untitled manuscript'));
     out.push('');
     (tree.sections || []).forEach(function (s) {
       out.push('## ' + esc(s.label || s.kind));
@@ -435,12 +435,12 @@
   function buildReadme(manifest) {
     var co = manifest.checkout || {};
     var lines = [
-      '# ' + (manifest.paper && manifest.paper.title || 'Paper') + ' — RM paper bundle',
+      '# ' + (manifest.paper && manifest.paper.title || 'Manuscript') + ' — RM manuscript bundle',
       '',
       co.paper_id
-        ? 'Checked out from mcgheelab.com/rm paper **' + co.paper_id + '** by ' + (co.checked_out_by || 'unknown') +
+        ? 'Checked out from mcgheelab.com/rm manuscript **' + co.paper_id + '** by ' + (co.checked_out_by || 'unknown') +
           ' on ' + (co.checked_out_at || '').slice(0, 16).replace('T', ' ') + '. The web draft is LOCKED (read-only for everyone) until this bundle is imported back.'
-        : 'Portable copy of an RM paper draft. Importing it creates a NEW paper.',
+        : 'Portable copy of an RM manuscript draft. Importing it creates a NEW manuscript.',
       '',
       '## What to edit',
       '',
@@ -457,9 +457,9 @@
       '',
       '## Putting it back',
       '',
-      'Re-zip the folder contents (paper.json at the zip root) and use **Import paper** on',
+      'Re-zip the folder contents (paper.json at the zip root) and use **Import manuscript** on',
       'mcgheelab.com/rm/pages/paper-builder.html. The importer recognises the `checkout` block, updates',
-      'the same paper in place, and releases the lock.',
+      'the same manuscript in place, and releases the lock.',
       '',
       'Do not delete the `checkout` block from paper.json — it is the return address.',
       '',
@@ -561,7 +561,7 @@
     opts = opts || {};
     function say(m) { if (statusCb) statusCb(m); }
     if (!window.PaperYjs) throw new Error('PaperYjs not loaded');
-    say('Opening paper…');
+    say('Opening manuscript…');
     var conn = await window.PaperYjs.connect(paperId, { touchActivity: false });
     try {
       await conn.ready;

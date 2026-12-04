@@ -400,7 +400,7 @@
     const cur = _filters.paper_id || '';
     let html = `<option value="">All drafts (${rows.length} annotation${rows.length === 1 ? '' : 's'})</option>`;
     if (!drafts.length) {
-      html += `<option value="" disabled>No draft papers yet — add one on Research → Projects</option>`;
+      html += `<option value="" disabled>No draft manuscripts yet — add one on Research → Projects</option>`;
     }
     for (const d of drafts) {
       const isCur = d.paperId === cur ? ' selected' : '';

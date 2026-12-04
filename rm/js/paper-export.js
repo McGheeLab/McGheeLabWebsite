@@ -58,7 +58,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     state.paperId = new URLSearchParams(window.location.search).get('paper');
     if (!state.paperId) {
-      _fatal('No ?paper=<id> in URL. Open this page from the Export LaTeX button in the paper editor.');
+      _fatal('No ?paper=<id> in URL. Open this page from the Export LaTeX button in the Manuscript Builder.');
       return;
     }
 
@@ -79,7 +79,7 @@
 
     /* firebridge auto-inits (see end of rm/js/firebase-bridge.js); we just
      * wait for the auth listener to fire. */
-    if (firebridge.requireSignIn) firebridge.requireSignIn('Sign in to export papers.');
+    if (firebridge.requireSignIn) firebridge.requireSignIn('Sign in to export manuscripts.');
     firebridge.onAuth(function (user) {
       if (!user) {
         _setStatus('Sign in required.', 'err');
@@ -102,7 +102,7 @@
     var rows = (papers && papers.papers) || [];
     state.meta = rows.find(function (p) { return p.id === state.paperId; });
     if (!state.meta) {
-      _fatal('Paper "' + state.paperId + '" not in projects/papers.json.');
+      _fatal('Manuscript "' + state.paperId + '" not in projects/papers.json.');
       return;
     }
     state.canEdit = firebridge.canEditPaper(state.meta);
@@ -589,11 +589,11 @@
    * children Y.Array, paragraph {skeleton/body Y.Text, attrs Y.Map}). */
   function _writeAuthorContribSection(text) {
     var conn = state.yConn;
-    if (!conn || !conn.yDoc || !conn.Y) throw new Error('Paper document not connected.');
+    if (!conn || !conn.yDoc || !conn.Y) throw new Error('Manuscript document not connected.');
     var Y = conn.Y;
     var paperMap = conn.yDoc.getMap('paper');
     var sections = paperMap.get('sections');
-    if (!sections) throw new Error('Paper has no sections array.');
+    if (!sections) throw new Error('Manuscript has no sections array.');
     var target = null;
     sections.forEach(function (sec) {
       if (target || !sec || typeof sec.get !== 'function') return;
@@ -1454,7 +1454,7 @@
     var statusEl = els['px-export-status'];
     function say(m) { if (statusEl) { statusEl.hidden = false; statusEl.textContent = m; } }
     if (!window.PaperExportBundle) { say('Export module not loaded.'); return; }
-    if (!state.yConn || !state.yConn.yDoc) { say('Paper document not connected.'); return; }
+    if (!state.yConn || !state.yConn.yDoc) { say('Manuscript document not connected.'); return; }
     var btn = els['px-export-portable'];
     if (btn) { btn.disabled = true; }
     try {

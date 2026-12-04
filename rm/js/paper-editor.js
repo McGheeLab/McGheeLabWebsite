@@ -324,7 +324,7 @@
   /* ── Boot ── */
 
   if (!paramId) {
-    contentEl.innerHTML = '<div class="empty-state">Missing paper id. <a href="/rm/pages/paper-builder.html">Back to papers</a>.</div>';
+    contentEl.innerHTML = '<div class="empty-state">Missing manuscript id. <a href="/rm/pages/paper-builder.html">Back to manuscripts</a>.</div>';
     return;
   }
 
@@ -340,14 +340,14 @@
     ActivitySignals.recordWork({
       source: 'rm-paper-editor',
       sourceRef: { kind: 'paper', id: state.paperId },
-      text: 'Paper: ' + ((state.meta && state.meta.title) || state.paperId),
+      text: 'Manuscript: ' + ((state.meta && state.meta.title) || state.paperId),
       categoryPath: ['research', 'paper-writing'],
     });
   }, true);
 
   loadMeta().then(function () {
     if (typeof firebridge === 'undefined') {
-      showReadonlyBanner('Firebase is not loaded — paper edits cannot be saved.');
+      showReadonlyBanner('Firebase is not loaded — manuscript edits cannot be saved.');
       return;
     }
     firebridge.onAuth(function () {
@@ -356,7 +356,7 @@
       // "sign in to load" banner on the first.
       var user = firebridge.getUser();
       if (!user) {
-        showReadonlyBanner('Sign in to the website (top-right avatar) to load and edit this paper.');
+        showReadonlyBanner('Sign in to the website (top-right avatar) to load and edit this manuscript.');
         renderPlaceholder();
         return;
       }
@@ -374,7 +374,7 @@
         var msg = err && err.message ? err.message : String(err);
         // Permission errors get a hint pointing at the rules workflow.
         if (/permission|insufficient/i.test(msg)) {
-          showReadonlyBanner('Firestore permissions block this paper. Edit ' +
+          showReadonlyBanner('Firestore permissions block this manuscript. Edit ' +
             'firestore.rules in the McGheeLabWebsite repo, then run ' +
             '`firebase deploy --only firestore:rules` and reload. ' +
             'Raw error: ' + msg);
@@ -384,7 +384,7 @@
           renderLoadFailed();
           return;
         } else {
-          showReadonlyBanner('Failed to load paper: ' + msg);
+          showReadonlyBanner('Failed to load manuscript: ' + msg);
           renderLoadFailed();
           return;
         }
@@ -414,16 +414,16 @@
         } catch (e) { /* fall through to the not-found message */ }
       }
       if (!found) {
-        contentEl.innerHTML = '<div class="empty-state">Paper "' + escapeHtml(paramId) +
-          '" not found. <a href="/rm/pages/paper-builder.html">Back to papers</a>.</div>';
+        contentEl.innerHTML = '<div class="empty-state">Manuscript "' + escapeHtml(paramId) +
+          '" not found. <a href="/rm/pages/paper-builder.html">Back to manuscripts</a>.</div>';
         return;
       }
       state.meta = found;
       titleInput.value = found.title || '';
-      document.title = (found.title || 'Paper') + ' — Editor';
+      document.title = (found.title || 'Manuscript') + ' — Editor';
       populateStatusSelect(found.status || 'drafting');
     } catch (err) {
-      contentEl.innerHTML = '<div class="empty-state">Failed to load paper metadata: ' + escapeHtml(err.message) + '</div>';
+      contentEl.innerHTML = '<div class="empty-state">Failed to load manuscript metadata: ' + escapeHtml(err.message) + '</div>';
     }
   }
 
@@ -458,7 +458,7 @@
     } else if (!canEdit) {
       if (user) {
         showReadonlyBanner('Read-only. Signed in as ' + who + ' (role: ' + role +
-          '). To edit, you must be admin OR have your uid in this paper\'s ' +
+          '). To edit, you must be admin OR have your uid in this manuscript\'s ' +
           'lead_author_uid / coauthor_uids in data/projects/papers.json. ' +
           'Open the browser console for full auth diagnostics.');
       }
@@ -475,9 +475,9 @@
       var canSetStatus = firebridge.isAdmin();
       statusSel.disabled = !canSetStatus;
       statusSel.title = canSetStatus
-        ? 'Paper status — `published` marks this draft\'s library associations inactive'
+        ? 'Manuscript status — `published` marks this draft\'s library associations inactive'
         : 'Status: ' + (state.meta.status || 'drafting') +
-          ' — only admins can change it (shared papers list is admin-write)';
+          ' — only admins can change it (shared manuscripts list is admin-write)';
     }
 
     setSaveStatus('Connecting…', 'saving');
@@ -531,7 +531,7 @@
       if (!conn.serverConfirmed && (missingKeys.indexOf('meta') >= 0 || missingKeys.indexOf('sections') >= 0)) {
         try { conn.disconnect(); } catch (e) {}
         state.conn = null;
-        throw new Error('the copy of this paper kept in this browser is incomplete and the lab cloud cannot be reached. Check the connection and reload.');
+        throw new Error('the copy of this manuscript kept in this browser is incomplete and the lab cloud cannot be reached. Check the connection and reload.');
       }
       window.PaperYjs.ensureStructure(conn, { persist: canWriteStructure });
     }
@@ -615,7 +615,7 @@
       readOnly: !state.editable,
       onLocalChange: function () {
         // Keep tab title in sync.
-        document.title = (titleY.toString() || 'Paper') + ' — Editor';
+        document.title = (titleY.toString() || 'Manuscript') + ' — Editor';
         // Also propagate to papers.json (debounced through a short timer).
         scheduleTitleSync();
       },
@@ -638,7 +638,7 @@
     }
     // Watch the title for tab-title updates from remote edits.
     titleY.observe(function () {
-      document.title = (titleY.toString() || 'Paper') + ' — Editor';
+      document.title = (titleY.toString() || 'Manuscript') + ' — Editor';
     });
 
     // Presence row + per-block presence dot refresh.
@@ -661,7 +661,7 @@
   }
 
   function renderPlaceholder() {
-    contentEl.innerHTML = '<div class="empty-state">Sign in to load this paper.</div>';
+    contentEl.innerHTML = '<div class="empty-state">Sign in to load this manuscript.</div>';
   }
   /* V4.119 — the paper could not be read (see PaperYjs.connect). The page
    * stays empty on purpose: an empty document that LOOKS loaded is what let a
@@ -670,7 +670,7 @@
     setSaveStatus('Not loaded', 'err');
     if (addSectionBtn) addSectionBtn.disabled = true;
     if (appendixBtn) appendixBtn.hidden = true;
-    contentEl.innerHTML = '<div class="empty-state">This paper could not be loaded, so nothing is shown and nothing was changed. ' +
+    contentEl.innerHTML = '<div class="empty-state">This manuscript could not be loaded, so nothing is shown and nothing was changed. ' +
       '<button type="button" class="btn btn-sm" id="pe-load-retry">Try again</button></div>';
     var b = document.getElementById('pe-load-retry');
     if (b) b.addEventListener('click', function () { window.location.reload(); });
@@ -748,7 +748,7 @@
   function _loadImportPackage(importId) {
     if (state.meta && state.meta.import_source === 'upload' && window.LOCAL_CACHE) {
       return window.LOCAL_CACHE.scope('paperImport::' + importId, 3600 * 1000).get().then(function (w) {
-        if (!w || !w.data || !w.data.manifest) throw new Error('import stash missing (reload the Papers list and re-import)');
+        if (!w || !w.data || !w.data.manifest) throw new Error('import stash missing (reload the Manuscripts list and re-import)');
         return { bundle: w.data.manifest, assets: w.data.assets || {}, comments: w.data.comments || [], stashKey: importId };
       });
     }
@@ -1296,7 +1296,7 @@
       var data = await api.load('projects/papers.json');
       var rows = (data && data.papers) || [];
       var row = rows.find(function (p) { return p.id === state.paperId; });
-      if (!row) throw new Error('paper row not found');
+      if (!row) throw new Error('manuscript row not found');
       if (row.status === newStatus) { state.meta.status = newStatus; return; }
       row.status = newStatus;
       await api.save('projects/papers.json', { papers: rows });
@@ -1406,10 +1406,10 @@
     var last = 0;
     try { last = parseInt(sessionStorage.getItem(key) || '0', 10) || 0; } catch (e) {}
     if (Date.now() - last < 60000) {
-      showReadonlyBanner('This paper was replaced underneath this page a second time. Do not write here: reload the page, and tell Alex.');
+      showReadonlyBanner('This manuscript was replaced underneath this page a second time. Do not write here: reload the page, and tell Alex.');
       return;
     }
-    showReadonlyBanner('This paper was changed underneath this page on another device. Reloading to show it as it is now…');
+    showReadonlyBanner('This manuscript was changed underneath this page on another device. Reloading to show it as it is now…');
     try { sessionStorage.setItem(key, String(Date.now())); } catch (e) {}
     var go = function () { window.location.reload(); };
     try { Promise.resolve(state.conn && state.conn.flush ? state.conn.flush(3000) : null).then(go, go); }
@@ -1465,7 +1465,7 @@
     imp.className = 'pe-checkout-btn';
     imp.href = '/rm/pages/paper-builder.html';
     imp.textContent = 'Import updated bundle';
-    imp.title = 'Go to the papers list and use Import paper with the edited .paperbundle.zip';
+    imp.title = 'Go to the manuscripts list and use Import manuscript with the edited .paperbundle.zip';
     acts.appendChild(imp);
     var user = firebridge.getUser();
     var mayUnlock = firebridge.isAdmin() ||
@@ -1580,7 +1580,7 @@
       inviteBtnEl.type = 'button';
       inviteBtnEl.className = 'btn pe-invite-btn';
       inviteBtnEl.textContent = 'Coauthors';
-      inviteBtnEl.title = 'Manage paper coauthors';
+      inviteBtnEl.title = 'Manage manuscript coauthors';
       inviteBtnEl.addEventListener('click', openInviteDialog);
       topbarEl.insertBefore(inviteBtnEl, saveStateEl);
     }
@@ -1593,7 +1593,7 @@
       docViewBtnEl.type = 'button';
       docViewBtnEl.className = 'btn pe-invite-btn';
       ICON.label(docViewBtnEl, 'document-text', ' Document');
-      docViewBtnEl.title = 'Preview the paper as journal-styled pages — design figure layout and switch the target journal';
+      docViewBtnEl.title = 'Preview the manuscript as journal-styled pages — design figure layout and switch the target journal';
       docViewBtnEl.addEventListener('click', function () { window.PaperDocView.open(); });
       topbarEl.insertBefore(docViewBtnEl, saveStateEl);
     }
@@ -1619,7 +1619,7 @@
       versionsBtnEl.className = 'btn pe-invite-btn';
       versionsBtnEl.id = 'pe-versions-btn';
       versionsBtnEl.textContent = 'Versions';
-      versionsBtnEl.title = 'Versions of this paper: what changed, who changed it, and a name for the present state';
+      versionsBtnEl.title = 'Versions of this manuscript: what changed, who changed it, and a name for the present state';
       versionsBtnEl.addEventListener('click', openVersionsPanel);
       topbarEl.insertBefore(versionsBtnEl, saveStateEl);
     }
@@ -1651,7 +1651,7 @@
       importRefsBtnEl.type = 'button';
       importRefsBtnEl.className = 'btn pe-invite-btn';
       importRefsBtnEl.textContent = 'Import refs';
-      importRefsBtnEl.title = 'Import a reference list (BibTeX or DOIs) into the library, attach to this paper, and convert numeric [N] markers to [@key]';
+      importRefsBtnEl.title = 'Import a reference list (BibTeX or DOIs) into the library, attach to this manuscript, and convert numeric [N] markers to [@key]';
       importRefsBtnEl.addEventListener('click', openImportReferences);
       topbarEl.insertBefore(importRefsBtnEl, saveStateEl);
     }
@@ -1727,7 +1727,7 @@
 
   function _maybeRewriteMarkers(keyByOrder) {
     if (!keyByOrder || !keyByOrder.length || !_docHasNumericMarkers()) return;
-    if (!window.confirm('Rewrite this paper\'s numeric [N] citations to [@key] using the imported reference order?\n\nThis edits the section body text. Markers not covered by this import (out-of-range numbers) are left unchanged.')) return;
+    if (!window.confirm('Rewrite this manuscript\'s numeric [N] citations to [@key] using the imported reference order?\n\nThis edits the section body text. Markers not covered by this import (out-of-range numbers) are left unchanged.')) return;
     var res = _rewriteNumericCitations(keyByOrder);
     var msg = 'Converted ' + res.replaced + ' citation group(s) to [@key].';
     if (res.unmapped.length) msg += '\n' + res.unmapped.length + ' marker(s) left unchanged (out of range / unresolved): ' + res.unmapped.slice(0, 12).join(' ');
@@ -1749,8 +1749,8 @@
     // happened"). Now every phase reports to the topbar and the finish (or any
     // failure) pops a summary so import is diagnosable at a glance.
     if (!window.REFERENCE_IMPORT) {
-      window.alert('This paper carries ' + refs.length + ' references, but the reference importer ' +
-        '(rm/js/reference-import.js) is not loaded on this page. Deploy the latest rm/ and reopen the paper.');
+      window.alert('This manuscript carries ' + refs.length + ' references, but the reference importer ' +
+        '(rm/js/reference-import.js) is not loaded on this page. Deploy the latest rm/ and reopen the manuscript.');
       return;
     }
     try {
@@ -1766,7 +1766,7 @@
       // Attach every reference (new + already-in-library) to this draft.
       var linked = 0;
       if (window.LIBRARY_LINKS && state.paperId) {
-        setSaveStatus('Linking references to this paper…', 'saving');
+        setSaveStatus('Linking references to this manuscript…', 'saving');
         for (var i = 0; i < res.entries.length; i++) {
           var e = res.entries[i];
           var id = e.status === 'existing' ? e.existingId : (e.item && e.item.id);
@@ -1779,7 +1779,7 @@
       setSaveStatus('✓ ' + fresh.length + ' references added, ' + linked + ' linked', 'saved');
       window.alert('References imported:\n' +
         '• ' + fresh.length + ' added to the library\n' +
-        '• ' + linked + ' linked to this paper\n' +
+        '• ' + linked + ' linked to this manuscript\n' +
         '• ' + rw.replaced + ' [N] citation group(s) converted to [@key]' +
         (rw.unmapped.length ? '\n• ' + rw.unmapped.length + ' marker(s) left unchanged (out of range)' : '') +
         '\n\nOpen the Library to see them; the bibliography generates on compile.');
@@ -1787,7 +1787,7 @@
       console.warn('[paper-editor] bundled reference materialization failed', e);
       setSaveStatus('Reference import failed', 'err');
       window.alert('Reference import failed: ' + (e && e.message || e) +
-        '\n\n(The paper itself imported fine — this only affects the references.)');
+        '\n\n(The manuscript itself imported fine — this only affects the references.)');
     }
   }
 
@@ -1807,7 +1807,7 @@
     extLinksBtnEl = document.createElement('button');
     extLinksBtnEl.type = 'button';
     extLinksBtnEl.className = 'btn pe-invite-btn';
-    extLinksBtnEl.title = 'Linked files (Synology, Drive, etc.) attached to this paper';
+    extLinksBtnEl.title = 'Linked files (Synology, Drive, etc.) attached to this manuscript';
     refreshExternalLinksBtnLabel();
     extLinksBtnEl.addEventListener('click', toggleExternalLinksPopover);
     topbarEl.insertBefore(extLinksBtnEl, saveStateEl);
@@ -2417,7 +2417,7 @@
     var pop = document.createElement('div');
     pop.className = 'pe-cite-popover pe-coauthor-popover';
     pop.innerHTML =
-      '<div class="pe-cite-pop-title">Paper authors</div>' +
+      '<div class="pe-cite-pop-title">Manuscript authors</div>' +
       '<div class="pe-coauthor-pop-hint">Pick one or two First authors. Everyone else can be a Coauthor.</div>' +
       '<div class="pe-cite-pop-list pe-coauthor-pop-list"></div>';
     document.body.appendChild(pop);
@@ -2476,7 +2476,7 @@
       var sel = document.createElement('select');
       sel.className = 'pe-coauthor-role';
       [
-        { v: 'none',     l: 'Not on paper' },
+        { v: 'none',     l: 'Not on manuscript' },
         { v: 'coauthor', l: 'Coauthor' },
         { v: 'first',    l: 'First author' },
         { v: 'cofirst',  l: 'Co-first author' },
@@ -2510,7 +2510,7 @@
       var data = await api.load('projects/papers.json');
       var rows = (data && data.papers) || [];
       var row = rows.find(function (p) { return p.id === state.paperId; });
-      if (!row) throw new Error('Paper row missing');
+      if (!row) throw new Error('Manuscript row missing');
 
       row.coauthor_uids = row.coauthor_uids || [];
       row.coauthor_emails = row.coauthor_emails || [];
@@ -3040,7 +3040,7 @@
       listEl.innerHTML = '';
       if (!current.length) {
         listEl.innerHTML = citationPopoverState._scopedEmpty
-          ? '<div class="pe-cite-pop-empty">No papers associated with this draft yet. Switch to <b>All library</b>, or associate papers via the References tab search / the library reader’s "Used in paper drafts" pills.</div>'
+          ? '<div class="pe-cite-pop-empty">No papers associated with this draft yet. Switch to <b>All library</b>, or associate papers via the References tab search / the library reader’s "Used in manuscript drafts" pills.</div>'
           : '<div class="pe-cite-pop-empty">No matching library entries. Add one in /pages/library.html first.</div>';
         return;
       }

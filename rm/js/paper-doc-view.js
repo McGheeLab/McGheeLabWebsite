@@ -503,7 +503,7 @@
     if (state.open) return;
     var pe = _pe();
     if (!pe || !pe.getPaperMap || !pe.getPaperMap()) {
-      alert('Document view needs an open paper.');
+      alert('Document view needs an open manuscript.');
       return;
     }
     state.open = true;
@@ -604,7 +604,7 @@
       '<div class="pdv-toolbar">' +
       '<span class="pdv-toolbar-title">' + ICON.svg('document-text') + ' Document view</span>' +
       '<label class="pdv-toolbar-field">Journal ' +
-      '<select id="pdv-template"' + (editable ? '' : ' disabled title="Read-only — only paper authors can change the journal"') + '></select>' +
+      '<select id="pdv-template"' + (editable ? '' : ' disabled title="Read-only — only manuscript authors can change the journal"') + '></select>' +
       '</label>' +
       /* V3.914 — a grant's separate uploads (NSF: Project Description,
        * References Cited, Project Summary, DMSP …), each in the grant's
@@ -1648,7 +1648,7 @@
         !items.some(function (it) { return it.blockKind && it.blockKind !== 'title'; })) {
       var none = document.createElement('p');
       none.className = 'pdv-para pdv-empty-doc';
-      none.textContent = 'This document has no section in the paper yet. Add it with + Add section in the editor, or upload its PDF on the Grant Docs page.';
+      none.textContent = 'This document has no section in the manuscript yet. Add it with + Add section in the editor, or upload its PDF on the Grant Docs page.';
       push(none, 'col', 'note');
     }
     if (bib) {
@@ -1823,7 +1823,7 @@
     var cfg = state.config || {};
     var wrap = document.createElement('div');
     wrap.className = 'pdv-titleblock';
-    var html = '<div class="pdv-title">' + _esc(title || 'Untitled paper') + '</div>';
+    var html = '<div class="pdv-title">' + _esc(title || 'Untitled manuscript') + '</div>';
     var authors = Array.isArray(cfg.authors) ? cfg.authors : [];
     var affs = Array.isArray(cfg.affiliations) ? cfg.affiliations : [];
     if (authors.length) {
@@ -1894,7 +1894,7 @@
     var wrap = document.createElement('div');
     wrap.className = 'pdv-titleblock pdv-look-front';
     var html = (look.title && look.title.show === false) ? ''
-      : '<div class="pdv-title">' + _pe().renderParagraphHtml(title || 'Untitled paper') + '</div>';
+      : '<div class="pdv-title">' + _pe().renderParagraphHtml(title || 'Untitled manuscript') + '</div>';
     /* V3.911 — a grant narrative names no authors */
     if (look.authors && look.authors.show === false) {
       wrap.innerHTML = html;
@@ -4623,7 +4623,7 @@
     if (!state.overlayEl || state.overlayEl.querySelector('.pdv-remote-banner')) return;
     var b = document.createElement('div');
     b.className = 'pdv-remote-banner';
-    b.textContent = 'A collaborator edited the paper — exit ⬒ Layout to refresh.';
+    b.textContent = 'A collaborator edited the manuscript — exit ⬒ Layout to refresh.';
     state.overlayEl.appendChild(b);
   }
   function _hideRemoteBanner() {
@@ -6963,7 +6963,7 @@
       if (!list.length) return '';
       var shown = cap ? list.slice(-cap) : list;   // capped lists keep the ones nearest the end
       return '<h4>' + title + ' <span class="pdv-check-n">' + list.length + '</span></h4><ul>' + shown.map(fmt).join('') + '</ul>' +
-        (shown.length < list.length ? '<p class="pdv-check-hint">' + (list.length - shown.length) + ' more earlier in the paper.</p>' : '');
+        (shown.length < list.length ? '<p class="pdv-check-hint">' + (list.length - shown.length) + ' more earlier in the manuscript.</p>' : '');
     }
     var body =
       section('Loose lines', rep.loose, function (it) {

@@ -664,7 +664,7 @@
       .filter(g => g.kind === 'draft').map(g => g.draft_id));
     const ids = Object.keys(titles).sort((a, b) => (titles[a] || '').localeCompare(titles[b] || ''));
     if (!ids.length) {
-      _toast('No paper drafts found — draft groups mirror papers linked to a draft.', 'info');
+      _toast('No manuscript drafts found — draft groups mirror papers linked to a draft.', 'info');
       return;
     }
     const rows = ids.map(did => `

@@ -959,7 +959,7 @@
      bar offering the templates until something is written. */
   var PF = { status: null };
   LAB.portfolio = PF;
-  var KIND = { grant: 'Grant', aim: 'Aim', output: 'Output', concept: 'Concept', specialty: 'Specialty', paper: 'Paper', course: 'Course', tool: 'Tool', infrastructure: 'Infrastructure' };
+  var KIND = { grant: 'Grant', aim: 'Aim', output: 'Output', concept: 'Concept', specialty: 'Specialty', paper: 'Manuscript', course: 'Course', tool: 'Tool', infrastructure: 'Infrastructure' };
   var KIND_ORDER = ['grant', 'aim', 'output', 'concept', 'specialty', 'paper', 'course', 'tool', 'infrastructure'];
   var SHUT = { archived: 1, closed: 1, completed: 1 };
   function isAssigned(p) { return !!(p && p.rm && p.rmAssigned !== false); }
@@ -2895,7 +2895,7 @@
         if (DESK) {
           App.setTitle('Manuscript', [h('span', 'on the lab site')]);
           return h('div.page', h('div.eyebrow', 'The lab site'), h('h1.title', 'Manuscript'),
-            h('p.stand', 'A paper you write in RM opens on the lab site, in the Lab Notebook. This app shows each section card’s text, read only.'),
+            h('p.stand', 'A manuscript you write in RM opens on the lab site, in the Lab Notebook. This app shows each section card’s text, read only.'),
             h('div.card.flat', h('div.row', btn('pri', 'Open on the lab site', function () { openRM(siteLink(paperId, sectionId)); }))));
         }
         if (!msOn()) { App.setTitle('Manuscript', null); return h('div.page', h('p.stand', 'Manuscripts are turned off in Settings → Features.')); }
@@ -2937,7 +2937,7 @@
           var list = h('div.lab-ms-secs', h('div.tiny.muted', 'The manuscript’s sections…'));
           var acts = body.querySelector('.pf-acts'); if (acts) acts.after(list); else body.append(list);
           latest(p.rmDraftId).then(function (v) {
-            if (!v || !v.sections.length) { list.replaceChildren(h('div.tiny.muted', 'Its sections are listed here once the paper keeps a version; Write opens it now.')); return; }
+            if (!v || !v.sections.length) { list.replaceChildren(h('div.tiny.muted', 'Its sections are listed here once the manuscript keeps a version; Write opens it now.')); return; }
             list.replaceChildren(h('div.lab-ms-sh', h('span', 'Manuscript'), h('span.tiny.muted', plural(v.words, 'word') + ' · as kept ' + fmtDay(new Date(v.atMs || Date.now())))),
               v.sections.map(function (s) {
                 return h('a.lab-ms-sr' + (s.status === 'complete' ? '.done' : ''), { href: route(p.rmDraftId, s.id), title: 'Open this section' },
@@ -2973,15 +2973,15 @@
     }
     function pickSection(d, p) {
       var ps = DB.all('projects').filter(function (x) { return x.rm && x.rmDraftId && x.rmAssigned !== false; });
-      if (!ps.length) { toast('No manuscript of yours in RM yet: a paper you write there shows in the Portfolio.', 5000); return null; }
+      if (!ps.length) { toast('No manuscript of yours in RM yet: a manuscript you write there shows in the Portfolio.', 5000); return null; }
       var m = modal({ title: 'Place a manuscript section in this note', wide: true, actions: [{ label: 'Cancel' }],
-        body: optionPicker({ placeholder: 'Which paper…', sort: 'rm-ms',
+        body: optionPicker({ placeholder: 'Which manuscript…', sort: 'rm-ms',
           items: function (q) { q = String(q || '').toLowerCase(); return ps.filter(function (x) { return !q || String(x.name || '').toLowerCase().indexOf(q) >= 0; }).map(function (x) { return { p: x, label: x.name || 'Untitled' }; }); },
           render: function (x) { return h('div', h('b', x.label), h('span.s', ' ' + (KIND[x.p.rmKind] || 'Project'))); },
           onPick: function (x) {
             m.close(); toast('Opening the manuscript…');
             loadMs().then(function (MS) { return MS.sections(x.p.rmDraftId); }).then(function (got) {
-              if (!got.sections.length) { toast('That manuscript has no sections yet: start it in the paper builder.', 5000); return; }
+              if (!got.sections.length) { toast('That manuscript has no sections yet: start it in the Manuscript Builder.', 5000); return; }
               var m2 = modal({ title: 'Which section of ' + (got.title || x.label) + '?', wide: true, actions: [{ label: 'Cancel' }],
                 body: optionPicker({ placeholder: 'Section…', sort: 'rm-ms-sec',
                   items: function (q) { q = String(q || '').toLowerCase(); return got.sections.filter(function (s) { return !q || s.label.toLowerCase().indexOf(q) >= 0; }).map(function (s) { return { s: s, label: s.label }; }); },
@@ -3015,7 +3015,7 @@
     LAB.placeManuscriptParagraph = placePara;
     function breakOut(S, blockId) {
       var MS = window.SIS_MS, w = MS && MS.where(S.paperId, blockId);
-      if (!w) { toast('That paragraph is not in the paper any more.', 4000); return null; }
+      if (!w) { toast('That paragraph is not in the manuscript any more.', 4000); return null; }
       w.blockId = blockId;
       var r = App.parse(), docId = r.name === 'doc' && MS.besideOpen() ? r.args[0] : LAB.lastDoc();
       if (!docId) { toast('Open a note first: Break out puts the paragraph on the note you had open (Beside a note shows both).', 6000); return null; }
@@ -3037,7 +3037,7 @@
       var MSx = window.SIS_MS, lb = MSx && MSx.lastBy && FEAT.tune('manuscript', 'by') !== 'off' ? MSx.lastBy(S.paperId, id) : null;
       var byWho = lb ? lb.names.slice(0, 2).join(', ') + (lb.names.length > 2 ? ' +' + (lb.names.length - 2) : '') : '';
       bar.appendChild(h('span.lab-para-deco',
-        lb ? h('span.lab-para-by', { title: 'Last changed by ' + lb.names.join(', ') + (lb.at ? ', ' + fmtWhen(lb.at) : '') + ' (as the paper’s last saved version has it)' }, byWho + (lb.at ? ' · ' + fmtWhen(lb.at) : '')) : null,
+        lb ? h('span.lab-para-by', { title: 'Last changed by ' + lb.names.join(', ') + (lb.at ? ', ' + fmtWhen(lb.at) : '') + ' (as the manuscript’s last saved version has it)' }, byWho + (lb.at ? ' · ' + fmtWhen(lb.at) : '')) : null,
         cards.slice(0, 2).map(function (c) { var d = M.doc(c.docId); return h('a.lab-para-on', { href: '#/doc/' + encodeURIComponent(c.docId), title: 'This paragraph is on this note, as a card' }, 'On ' + ((d && d.title) || 'a note')); }),
         cards.length > 2 ? h('span.lab-para-more', '+' + (cards.length - 2)) : null,
         S.st.editable ? h('button.btn.xs.lab-para-out', { type: 'button', title: 'Put this paragraph on the note you had open, as a card to write in and wire', on: { click: function (e) { e.preventDefault(); e.stopPropagation(); breakOut(S, id); } } }, 'Break out') : null));
@@ -3080,7 +3080,7 @@
         gone = true; el.classList.add('gone');
         if (one) { one.unmount(); one = null; }
         live.replaceChildren(h('div.lab-para-copy', (b.body && b.body.text) || ''));
-        acts.replaceChildren(h('span.lab-para-why', 'No longer in the paper.'),
+        acts.replaceChildren(h('span.lab-para-why', 'No longer in the manuscript.'),
           btn('xs pri', 'Put it back', function () {
             loadMs().then(function (MS) { return MS.putBack(p.paperId, p.sectionId, p.src || (b.body && b.body.text) || '', p.index); }).then(function (nid) {
               var bb = M.block(b.id); if (!bb || !bb.para) return;
@@ -3136,7 +3136,7 @@
       return DESK ? [{ label: 'Open on the lab site', run: function () { openRM(siteLink(p.paperId, p.sectionId)); } }]
         : [{ label: 'Its section as a page', run: function () { App.go(route(p.paperId, p.sectionId)); } },
           { label: 'Beside', sub: 'Its section in half the window', run: function () { loadMs().then(function (MS) { MS.beside(p.paperId, p.sectionId); }); } },
-          { label: 'Open in the paper builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(p.paperId) + '&focus=' + encodeURIComponent(p.blockId || '')); } }];
+          { label: 'Open in the Manuscript Builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(p.paperId) + '&focus=' + encodeURIComponent(p.blockId || '')); } }];
     } };
     var oHeavy = DocView.heavy;
     DocView.heavy = function (b) { return (!!b && b.kind === 'rmpara' && !DESK) || oHeavy.apply(this, arguments); };   // its node, and the caret in it, kept across redraws
@@ -3165,16 +3165,16 @@
       return DESK ? [{ label: 'Open on the lab site', run: function () { openRM(siteLink(m.paperId, m.sectionId)); } }]
         : [{ label: 'Open', sub: 'The section as a page', run: function () { App.go(route(m.paperId, m.sectionId)); } },
           { label: 'Beside', sub: 'Half the window, this note in the other', run: function () { loadMs().then(function (MS) { MS.beside(m.paperId, m.sectionId); }); } },
-          { label: 'Open in the paper builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(m.paperId) + '&focus=' + encodeURIComponent(m.sectionId || '')); } }];
+          { label: 'Open in the Manuscript Builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(m.paperId) + '&focus=' + encodeURIComponent(m.sectionId || '')); } }];
     } };
-    INSERTS.push({ id: 'manuscript', group: 'Writing', icon: '§', label: 'Manuscript section…', sub: 'A section of a paper you write in RM: open it as a page, or beside this note',
+    INSERTS.push({ id: 'manuscript', group: 'Writing', icon: '§', label: 'Manuscript section…', sub: 'A section of a manuscript you write in RM: open it as a page, or beside this note',
       when: function () { return !DESK && msOn(); }, run: function (d, p) { pickSection(d, p); } });
     PILL_ICONS.newspaper = "<path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5M6 7.5h3v3H6v-3Z\"/>";
     INS_PICS.manuscript = 'newspaper';
 
     function retuneMs() { if (window.SIS_MS && SIS_MS.retune) SIS_MS.retune(); }   // V4.135 — open pages follow a setting
     if (FEAT && FEAT.def) FEAT.def({ id: 'manuscript', group: 'structures', label: 'Manuscripts from RM', isNew: true, presets: { simple: false, standard: true },
-      desc: 'A paper you write in RM’s paper builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the paper’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. Break out, on a paragraph, puts it on a note as a card that is the paragraph: write in it there, wire it like any component; Links, on the page, lists what is wired. Typing / at the start of a word in a paragraph offers citations, footnotes, equations and references; hovering a paragraph says who last changed it. A section card (+ Insert → Manuscript section…, or /manuscript) keeps a section in a note. It is the same paper as RM’s: what you write here is there at once. On the website; the installed app shows a card’s text.',
+      desc: 'A manuscript you write in RM’s Manuscript Builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the manuscript’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. Break out, on a paragraph, puts it on a note as a card that is the paragraph: write in it there, wire it like any component; Links, on the page, lists what is wired. Typing / at the start of a word in a paragraph offers citations, footnotes, equations and references; hovering a paragraph says who last changed it. A section card (+ Insert → Manuscript section…, or /manuscript) keeps a section in a note. It is the same manuscript as RM’s: what you write here is there at once. On the website; the installed app shows a card’s text.',
       tune: [{ key: 'side', label: 'Beside a note, on the', type: 'seg', def: 'right', opts: [['right', 'Right'], ['left', 'Left']] },
         { key: 'view', label: 'Paragraphs open as', type: 'seg', def: 'mixed', opts: [['mixed', 'As last shown'], ['body', 'Prose'], ['skeleton', 'Outline']] },
         { key: 'width', label: 'The page’s column', type: 'seg', def: 'normal', opts: [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']], changed: retuneMs },
@@ -3187,7 +3187,7 @@
 
     /* the keys of a manuscript paragraph, in the one list of keys (Settings → Keys & commands, the ? dialog) */
     if (typeof SHORT !== 'undefined' && SHORT.items && SHORT.GROUPS) {
-      if (!SHORT.GROUPS.some(function (g) { return g[0] === 'ms'; })) SHORT.GROUPS.push(['ms', 'In a manuscript', 'writing in a paper from RM: its section page, or a paragraph card']);
+      if (!SHORT.GROUPS.some(function (g) { return g[0] === 'ms'; })) SHORT.GROUPS.push(['ms', 'In a manuscript', 'writing in a manuscript from RM: its section page, or a paragraph card']);
       var oShort = SHORT.items;
       SHORT.items = function () {
         var out = oShort.apply(SHORT, arguments);

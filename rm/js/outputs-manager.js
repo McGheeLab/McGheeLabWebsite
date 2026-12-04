@@ -32,17 +32,17 @@
   }
 
   var TYPE_LABEL = {
-    journal: 'Paper', paper: 'Paper', grant: 'Grant', editorial: 'Editorial',
+    journal: 'Journal article', paper: 'Journal article', grant: 'Grant', editorial: 'Editorial',
     'book-chapter': 'Chapter', patent: 'Patent', presentation: 'Presentation',
   };
-  function typeOf(p) { return TYPE_LABEL[p.paper_type] || TYPE_LABEL[p.kind] || 'Paper'; }
+  function typeOf(p) { return TYPE_LABEL[p.paper_type] || TYPE_LABEL[p.kind] || 'Journal article'; }
 
   // V3.561 — admin re-categorization. A record's category is its
   // paper_type on the projects/papers.json row; a mis-filed grant (created
   // as a paper) is fixed here with one select. Grant vs output matters:
   // grants live within concepts; outputs are papers/presentations/patents.
   var TYPE_CHOICES = [
-    ['grant', 'Grant'], ['journal', 'Paper'], ['presentation', 'Presentation'],
+    ['grant', 'Grant'], ['journal', 'Journal article'], ['presentation', 'Presentation'],
     ['patent', 'Patent'], ['editorial', 'Editorial'], ['book-chapter', 'Chapter'],
   ];
 
@@ -143,7 +143,7 @@
   function render() {
     if (!root) return;
     if (!state.rows.length) {
-      root.innerHTML = '<p class="rf-empty-sm">No papers, grants, or patents yet.</p>';
+      root.innerHTML = '<p class="rf-empty-sm">No manuscripts, grants, or patents yet.</p>';
       return;
     }
     var canDel = state.isAdmin;
@@ -183,8 +183,8 @@
 
     root.innerHTML =
       '<div class="om-wrap">' +
-        '<p class="rf-hub-intro">Every paper, grant, and patent the lab is building — with its type, when it was created, and a quick activity report. ' +
-          (canDel ? 'The ' + ICON.svg('trash') + ' deletes a paper or grant <strong>everywhere in RM</strong> (its content, figures, comments, reader highlights, and library links) — this cannot be undone.' : '') +
+        '<p class="rf-hub-intro">Every manuscript, grant, and patent the lab is building — with its type, when it was created, and a quick activity report. ' +
+          (canDel ? 'The ' + ICON.svg('trash') + ' deletes a manuscript or grant <strong>everywhere in RM</strong> (its content, figures, comments, reader highlights, and library links) — this cannot be undone.' : '') +
         '</p>' +
         '<div class="om-scroll"><table class="om-table"><thead><tr>' +
           '<th>Title</th><th>Type</th><th>Created</th><th>Activity</th>' + (canDel ? '<th></th>' : '') +

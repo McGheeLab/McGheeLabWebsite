@@ -372,7 +372,7 @@
     if (!_isGrantPaper()) {
       var note = document.createElement('p');
       note.className = 'pgd-lead';
-      note.textContent = 'This page applies to grant papers. Set the document type to “Grant” on the Export page.';
+      note.textContent = 'This page applies to grant manuscripts. Set the document type to “Grant” on the Export page.';
       wrap.appendChild(note);
       _root.appendChild(wrap);
       return;
@@ -522,7 +522,7 @@
   }
   function _saveGrantDocs(docs) {
     var db = _db(), pid = _paperId();
-    if (!db || !pid) return Promise.reject(new Error('no paper'));
+    if (!db || !pid) return Promise.reject(new Error('no manuscript'));
     return db.collection('paperExports').doc(pid).set({
       grantDocs: docs,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),

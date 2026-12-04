@@ -79,7 +79,7 @@ const NAV_ITEMS = [
     // V3.837 — the canvas notebook is THE Lab Notebook; lab-notebook.html and notebook-blocks.html redirect here
     { label: 'Lab Notebook', href: '/rm/pages/notebook.html', gate: 'lab-member', icon: 'book-open' },
     { label: 'Protocols',    href: '/rm/pages/protocols.html', gate: 'lab-member', icon: 'queue-list' },
-    { label: 'Papers',       href: '/rm/pages/paper-builder.html', icon: 'pencil-square' },
+    { label: 'Manuscripts',  href: '/rm/pages/paper-builder.html', icon: 'pencil-square' },
     // V3.178 — Grants workflow phase 1. V3.179 added the grant writer +
     // budget editor; the federal grants portal + AI matcher land last.
     { label: 'Grants',         href: '/rm/pages/grant-builder.html',    gate: 'lab-member', icon: 'banknotes' },
@@ -179,7 +179,7 @@ const NAV_PAGE_DESCRIPTIONS = {
   'library':                            'Captured papers (Chrome extension or PDF drop), tags, citations, the reader.',
   'library__tab__comments':             'Cross-paper annotations + claims feed for literature review.',
   'library__tab__themes':               'Topics — the lab\'s reading themes and key labs, with bulk import.',
-  'paper-builder':                      'Paper editor — write, draft, manage figures, export to LaTeX.',
+  'paper-builder':                      'Manuscript Builder — write, draft, manage figures, export to LaTeX.',
   'teaching':                           'Course planning + outlines for current and upcoming courses.',
   'service':                            'Conferences, committees, reviews, outreach activities.',
   'notebook':                           'Electronic lab notebook — entries built from blocks: notes, calculators, protocols followed, figures, checklists and a personal whiteboard with voice recording.',
@@ -250,7 +250,7 @@ const _WF_DEFAULT_SEEDS = [
   },
   {
     id: 'paper-writing', label: 'Paper Writing', icon: 'pencil-square',
-    description: 'Compose papers with the editor, pull annotations from the library, track tasks and PMRs, coordinate via chat.',
+    description: 'Compose manuscripts with the editor, pull annotations from the library, track tasks and PMRs, coordinate via chat.',
     landingPageId: 'paper-builder',
     pageIds: ['paper-builder', 'library', 'library__tab__comments', 'tasks', 'pmr', 'chat', 'notebook'],
   },

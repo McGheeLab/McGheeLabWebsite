@@ -121,7 +121,7 @@
   var selectedPanelUid = null;
   var allPapers = null;
   var USER_RAIL_COLORS = ['#1e40af', '#16a34a', '#b45309', '#7c3aed', '#0e7490', '#be185d', '#15803d', '#92400e', '#1f2937'];
-  var PAPER_ROLE_OPTS = [['none', 'Not on paper'], ['coauthor', 'Coauthor'], ['first', 'First author'], ['cofirst', 'Co-first author']];
+  var PAPER_ROLE_OPTS = [['none', 'Not on manuscript'], ['coauthor', 'Coauthor'], ['first', 'First author'], ['cofirst', 'Co-first author']];
 
   function setStatus(msg, kind) {
     var el = document.getElementById('perm-status');
@@ -1409,13 +1409,13 @@
     var btn = document.getElementById('perm-recompute-authors');
     if (!btn) return;
     if (!confirm(
-      'Walk every paper (projects where type==paper) and materialize '
+      'Walk every manuscript (projects where type==paper) and materialize '
       + 'papers/{id}.authorUids from its lead/co-first/coauthor fields. This '
-      + 'lets non-admin coauthors open & edit their papers. Run once after the '
+      + 'lets non-admin coauthors open & edit their manuscripts. Run once after the '
       + 'V3.473 rules + paper-author-sync function are deployed. Continue?'
     )) return;
     btn.disabled = true;
-    setStatus('Recomputing paper author grants…');
+    setStatus('Recomputing manuscript author grants…');
     try {
       var snap = await db().collection('projects').where('type', '==', 'paper').get();
       var ops = [];
@@ -1436,10 +1436,10 @@
         touched++;
       });
       await Promise.all(ops);
-      setStatus('Paper author grants materialized. papers=' + touched, 'ok');
+      setStatus('Manuscript author grants materialized. manuscripts=' + touched, 'ok');
     } catch (err) {
       console.error('[admin-permissions] paper author recompute failed:', err);
-      setStatus('Paper author recompute failed: ' + err.message, 'err');
+      setStatus('Manuscript author recompute failed: ' + err.message, 'err');
     } finally {
       btn.disabled = false;
     }
@@ -1722,10 +1722,10 @@
         '<span class="perm-user-paper-title">' + escHtml(p.title || p.id) + '</span>' +
         '<span class="perm-user-status st-' + escHtml(st) + '">' + escHtml(st) + '</span>' +
         _paperRoleSelect(p.id, uid, role) + '</div>';
-    }).join('') || '<div class="perm-empty" style="padding:10px;">Not a coauthor on any paper.</div>';
-    var addOpts = '<option value="">+ Add to a paper…</option>' +
+    }).join('') || '<div class="perm-empty" style="padding:10px;">Not a coauthor on any manuscript.</div>';
+    var addOpts = '<option value="">+ Add to a manuscript…</option>' +
       offPapers.map(function (p) { return '<option value="' + escHtml(p.id) + '">' + escHtml(p.title || p.id) + '</option>'; }).join('');
-    el.innerHTML = '<h2>Papers <span class="perm-user-section-hint">— role writes projects/papers.json; the sync function grants real edit access</span></h2>' +
+    el.innerHTML = '<h2>Manuscripts <span class="perm-user-section-hint">— role writes projects/papers.json; the sync function grants real edit access</span></h2>' +
       _createPaperCapRow(uid) +
       rows +
       '<div style="margin-top:10px;"><select class="perm-user-add-paper" data-uid="' + escHtml(uid) + '">' + addOpts + '</select></div>';
@@ -1750,12 +1750,12 @@
     var checked = _effectiveCaps(uid).has(CREATE_PAPER_CAP);
     var changed = pendingEdits.has('cap:' + uid + ':' + CREATE_PAPER_CAP) ? ' perm-cell-changed' : '';
     var desc = isMember
-      ? 'Already allowed — lab members can start papers and grants in the Paper Builder. Ticking this keeps the power if the role is ever set back to guest.'
-      : 'Lets this guest start new papers and grants as lead author, and opens the Paper Builder page for them. Coauthor access to other people’s papers still comes from the roles below.';
+      ? 'Already allowed — lab members can start manuscripts and grants in the Manuscript Builder. Ticking this keeps the power if the role is ever set back to guest.'
+      : 'Lets this guest start new manuscripts and grants as lead author, and opens the Manuscript Builder page for them. Coauthor access to other people’s manuscripts still comes from the roles below.';
     return '<label class="perm-user-cap-row perm-user-create-paper' + changed + '" title="' + CREATE_PAPER_CAP + '">' +
       '<input type="checkbox" data-uid="' + escHtml(uid) + '" data-cap-id="' + CREATE_PAPER_CAP + '"' + (checked ? ' checked' : '') + '>' +
       '<span class="perm-user-cap-row-main">' +
-        '<span class="perm-user-cap-row-label">Can create papers' + (isMember && !checked ? ' <em>(lab member — implicit)</em>' : '') + '</span>' +
+        '<span class="perm-user-cap-row-label">Can create manuscripts' + (isMember && !checked ? ' <em>(lab member — implicit)</em>' : '') + '</span>' +
         '<span class="perm-user-cap-row-desc">' + escHtml(desc) + '</span>' +
       '</span></label>';
   }
@@ -1819,7 +1819,7 @@
     if (role !== 'guest') out.push({ source: 'role', text: 'Can highlight & annotate library papers and create claims' });
     // V3.729 — members create papers by role; guests only via the cap
     // (which the capability loop below lists as "Paper Builder: Create papers").
-    if (role !== 'guest') out.push({ source: 'role', text: 'Can create papers & grants in the Paper Builder (lead author)' });
+    if (role !== 'guest') out.push({ source: 'role', text: 'Can create manuscripts & grants in the Manuscript Builder (lead author)' });
     // V3.605 — capability grants (registry labels; reflects saved state).
     var CAPS = window.CAPABILITY_REGISTRY;
     if (CAPS && savedCaps.size) {
@@ -1836,7 +1836,7 @@
       var r = _paperRoleOf(p, uid);
       if (r === 'none') return;
       var src = (r === 'first' || r === 'cofirst') ? 'ownership' : 'coauthor';
-      out.push({ source: src, text: 'Can edit paper "' + (p.title || p.id) + '" (' + _roleLabel(r) + ')' });
+      out.push({ source: src, text: 'Can edit manuscript "' + (p.title || p.id) + '" (' + _roleLabel(r) + ')' });
     });
     initialState.mentor.forEach(function (set, menteeUid) {
       if (set && set.has(uid)) {

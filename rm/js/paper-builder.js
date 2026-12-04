@@ -80,7 +80,7 @@
    */
 
   var TYPE_GROUPS = [
-    { key: 'journal',      label: 'Papers' },
+    { key: 'journal',      label: 'Journal articles' },
     { key: 'grant',        label: 'Grants' },
     { key: 'editorial',    label: 'Editorials' },
     { key: 'book-chapter', label: 'Book chapters' },
@@ -156,7 +156,7 @@
       render();
       ensureDeleteAvailable();
     } catch (err) {
-      listEl.innerHTML = '<div class="empty-state">Failed to load papers: ' + err.message + '</div>';
+      listEl.innerHTML = '<div class="empty-state">Failed to load manuscripts: ' + err.message + '</div>';
     }
   }
 
@@ -164,7 +164,7 @@
     listEl.innerHTML = '';
     if (!papers.length) {
       listEl.classList.remove('pb-grouped');
-      listEl.innerHTML = '<div class="empty-state">No papers yet. Click "New paper" to start.</div>';
+      listEl.innerHTML = '<div class="empty-state">No manuscripts yet. Click "New manuscript" to start.</div>';
       return;
     }
     listEl.classList.add('pb-grouped');
@@ -227,7 +227,7 @@
       if (canCheckOut(p)) {
         var imp = document.createElement('button');
         imp.type = 'button'; imp.className = 'pb-lock-btn';
-        imp.title = 'Import the updated .paperbundle.zip back into this paper';
+        imp.title = 'Import the updated .paperbundle.zip back into this manuscript';
         imp.textContent = 'Import update';
         imp.addEventListener('click', function (e) {
           e.preventDefault(); e.stopPropagation();
@@ -251,7 +251,7 @@
       var exp = document.createElement('button');
       exp.type = 'button';
       exp.className = 'pb-card-export';
-      exp.title = 'Export for updates — downloads the .paperbundle.zip and locks this paper until it comes back';
+      exp.title = 'Export for updates — downloads the .paperbundle.zip and locks this manuscript until it comes back';
       exp.setAttribute('aria-label', 'Export for updates');
       ICON.label(exp, 'arrow-down-tray');
       exp.addEventListener('click', function (e) {
@@ -267,8 +267,8 @@
       var del = document.createElement('button');
       del.type = 'button';
       del.className = 'pb-card-del';
-      del.title = 'Delete this paper';
-      del.setAttribute('aria-label', 'Delete paper');
+      del.title = 'Delete this manuscript';
+      del.setAttribute('aria-label', 'Delete manuscript');
       ICON.label(del, 'trash');
       del.addEventListener('click', function (e) {
         e.preventDefault();
@@ -285,12 +285,12 @@
   async function deletePaperRow(p) {
     var title = p.title || p.id;
     var msg = 'Delete "' + title + '"?\n\n' +
-      'This permanently removes the paper, its figures, comments, and reader ' +
+      'This permanently removes the manuscript, its figures, comments, and reader ' +
       'highlights, and unlinks it from any library evidence. This cannot be undone.';
     if (!window.confirm(msg)) return;
 
     var me = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) || null;
-    if (!me) { setStatus('Sign in to delete papers.', 'error'); return; }
+    if (!me) { setStatus('Sign in to delete manuscripts.', 'error'); return; }
 
     setStatus('Deleting "' + title + '"…');
     try {
@@ -435,7 +435,7 @@
       return;
     }
     if (papers.some(function (p) { return p.id === id; })) {
-      modalError.textContent = 'A paper with that slug already exists.';
+      modalError.textContent = 'A manuscript with that slug already exists.';
       modalError.hidden = false;
       return;
     }
@@ -599,7 +599,7 @@
     if (!window.PaperImportEngine) { setStatus('Import engine not loaded — reload and retry.', 'err'); return; }
     var db = (typeof firebridge !== 'undefined' && firebridge.db) ? firebridge.db() : null;
     var user = (typeof firebridge !== 'undefined') ? firebridge.getUser() : null;
-    if (!db || !user) { setStatus('Sign in to import a paper.', 'err'); return; }
+    if (!db || !user) { setStatus('Sign in to import a manuscript.', 'err'); return; }
 
     // V3.742 — read paper.json first (cheap) so a checked-out bundle can be
     // routed back into ITS paper before any heavy work starts.
@@ -607,7 +607,7 @@
     try {
       zip = await window.JSZip.loadAsync(file);
       var manifestFile = zip.file('paper.json');
-      if (!manifestFile) throw new Error('paper.json missing — not a paper bundle.');
+      if (!manifestFile) throw new Error('paper.json missing — not a manuscript bundle.');
       manifest = JSON.parse(await manifestFile.async('string'));
       if (!manifest.tree || !Array.isArray(manifest.tree.sections)) throw new Error('bundle has no section tree.');
     } catch (err) {
@@ -632,7 +632,7 @@
     var isUpdate = opts.mode === 'update';
     var target = opts.target || null;
 
-    var modal = _openImportModal('paper', isUpdate ? 'Updating' : 'Importing');
+    var modal = _openImportModal('manuscript', isUpdate ? 'Updating' : 'Importing');
     try {
       modal.set('unzip', 'Reading bundle…', 0, 1, '');
       var comments = [];
@@ -650,7 +650,7 @@
       }
       modal.set('unzip', 'Unzipped', assetEntries.length, assetEntries.length, '');
 
-      var title = (manifest.paper && manifest.paper.title) || (manifest.tree.meta && manifest.tree.meta.title) || 'Imported paper';
+      var title = (manifest.paper && manifest.paper.title) || (manifest.tree.meta && manifest.tree.meta.title) || 'Imported manuscript';
       modal.setTitle(title);
       var slug;
       var profile = (typeof firebridge !== 'undefined') ? firebridge.getProfile() : null;
@@ -665,7 +665,7 @@
         slug = target.id;
         var holder = target.checked_out_by_uid || null;
         if (holder !== user.uid) {
-          modal.set('unzip', holder ? 'Taking over the checkout…' : 'Locking paper for update…', 0, 1, '');
+          modal.set('unzip', holder ? 'Taking over the checkout…' : 'Locking manuscript for update…', 0, 1, '');
           await db.collection('projects').doc(slug).set({
             checked_out_by_uid: user.uid,
             checked_out_by: (profile && profile.name) || user.displayName || user.email || 'Unknown',
@@ -728,8 +728,8 @@
       modal.done();
       await load();                         // refresh the list; the new card links to ?paper=slug
       // V4.122 — say where the paper as it was before the update can be found
-      var keptAs = (runRes && runRes.before) ? (runRes.before.n ? ' The paper as it was is kept as version ' + runRes.before.n + ' (Versions, in the editor).'
-        : ' The paper as it was is kept as a snapshot (Versions, in the editor, under Earlier snapshots).') : '';
+      var keptAs = (runRes && runRes.before) ? (runRes.before.n ? ' The manuscript as it was is kept as version ' + runRes.before.n + ' (Versions, in the editor).'
+        : ' The manuscript as it was is kept as a snapshot (Versions, in the editor, under Earlier snapshots).') : '';
       setStatus(isUpdate
         ? 'Updated “' + title + '” from the bundle and unlocked it.' + keptAs
         : 'Imported “' + title + '” — click it in the list to open.', 'ok');
@@ -818,7 +818,7 @@
       enrichStart: function (total) {
         order.forEach(function (k) { var li = back.querySelector('li[data-k="' + k + '"]'); if (li) li.className = 'pi-done'; });
         phaseEl.textContent = 'Enriching references via Semantic Scholar… (0/' + total + ')';
-        noteEl.textContent = 'Adds abstracts + reference lists. The paper is ready now — safe to skip.';
+        noteEl.textContent = 'Adds abstracts + reference lists. The manuscript is ready now — safe to skip.';
         barEl.style.width = '0%';
         if (!back.querySelector('.pi-skip')) {
           var b = document.createElement('button');
@@ -990,8 +990,8 @@
     _openDialog({
       title: 'Export “' + title + '” for updates?',
       body:
-        '<p>Downloads the paper as a <code>.paperbundle.zip</code> to edit in its VSCode repo.</p>' +
-        '<p class="pi-warn"><b>The paper is then locked</b> — read-only for everyone, you included, ' +
+        '<p>Downloads the manuscript as a <code>.paperbundle.zip</code> to edit in its VSCode repo.</p>' +
+        '<p class="pi-warn"><b>The manuscript is then locked</b> — read-only for everyone, you included, ' +
         'until the updated bundle is imported back here (or an admin unlocks it).</p>',
       actions: [
         { label: 'Cancel' },
@@ -1002,7 +1002,7 @@
 
   async function runCheckOut(p) {
     var title = p.title || p.id;
-    if (!canCheckOut(p)) { setStatus('Only the paper’s authors or an admin can check it out.', 'err'); return; }
+    if (!canCheckOut(p)) { setStatus('Only the manuscript’s authors or an admin can check it out.', 'err'); return; }
     if (isCheckedOut(p)) { setStatus('“' + title + '” is already checked out by ' + (p.checked_out_by || 'someone') + '.', 'err'); return; }
     var busy = _openBusyModal('Exporting “' + title + '”', 'Loading export tools…');
     var downloaded = false;
@@ -1017,7 +1017,7 @@
       var res = await window.PaperExportBundle.buildForPaper(p.id, { meta: p, checkout: checkout }, busy.say);
       downloaded = true;
       // Zip is on disk — NOW lock. Single-doc merge on the paper's own row.
-      busy.say('Locking paper…');
+      busy.say('Locking manuscript…');
       await firebridge.db().collection('projects').doc(p.id).set({
         checked_out_by_uid: checkout.checked_out_by_uid,
         checked_out_by: checkout.checked_out_by,
@@ -1032,7 +1032,7 @@
     } catch (err) {
       console.error('[paper-checkout]', err);
       var msg = (err && err.message) || String(err);
-      busy.error(downloaded ? 'Bundle downloaded but the paper could NOT be locked: ' + msg : msg);
+      busy.error(downloaded ? 'Bundle downloaded but the manuscript could NOT be locked: ' + msg : msg);
       setStatus(downloaded
         ? 'Downloaded, but locking failed — “' + title + '” is still editable: ' + msg
         : 'Export failed — “' + title + '” was not locked: ' + msg, 'err');
@@ -1076,8 +1076,8 @@
     var eligible = papers.filter(function (p) { return canCheckOut(p) && !isCheckedOut(p); });
     if (!eligible.length) {
       setStatus(papers.some(isCheckedOut)
-        ? 'Every paper you can export is already checked out.'
-        : 'No papers you can export — you must be an author on the paper.', 'err');
+        ? 'Every manuscript you can export is already checked out.'
+        : 'No manuscripts you can export — you must be an author on the manuscript.', 'err');
       return;
     }
     var list = document.createElement('div');
@@ -1105,7 +1105,7 @@
     });
     var picked = null;
     var dlg = _openDialog({
-      title: 'Export a paper for updates',
+      title: 'Export a manuscript for updates',
       body: list,
       actions: [
         { label: 'Cancel' },
@@ -1115,7 +1115,7 @@
     });
     var note = document.createElement('p');
     note.className = 'pi-warn';
-    note.innerHTML = 'The chosen paper downloads as a <code>.paperbundle.zip</code> and is <b>locked</b> until that bundle is imported back.';
+    note.innerHTML = 'The chosen manuscript downloads as a <code>.paperbundle.zip</code> and is <b>locked</b> until that bundle is imported back.';
     dlg.body.appendChild(note);
     list.addEventListener('change', function (e) {
       var id = e.target && e.target.value;
@@ -1134,19 +1134,19 @@
       '<p>This bundle was checked out from <b>' + escapeHtml(title) + '</b>' +
       (co.checked_out_by ? ' by ' + escapeHtml(co.checked_out_by) : '') + (when ? ' on ' + escapeHtml(when) : '') + '.</p>';
     if (!mayUpdate) {
-      html += '<p class="pi-warn">Only that paper’s authors or an admin can update it. You can still import the bundle as a new copy.</p>';
+      html += '<p class="pi-warn">Only that manuscript’s authors or an admin can update it. You can still import the bundle as a new copy.</p>';
     } else if (isCheckedOut(target)) {
       if (target.checkout_token && co.token && target.checkout_token !== co.token) {
         needsAck = true;
-        html += '<p class="pi-warn"><b>Different checkout.</b> The paper is currently checked out by ' +
+        html += '<p class="pi-warn"><b>Different checkout.</b> The manuscript is currently checked out by ' +
           escapeHtml(target.checked_out_by || 'someone else') + ' — this bundle is from an older checkout. ' +
           'Updating will overwrite whatever that checkout brings back.</p>';
       } else {
-        html += '<p class="pi-ok">The paper is locked, waiting for this bundle.</p>';
+        html += '<p class="pi-ok">The manuscript is locked, waiting for this bundle.</p>';
       }
     } else {
       needsAck = true;
-      html += '<p class="pi-warn"><b>The paper is no longer locked.</b> Anything edited on the web since this ' +
+      html += '<p class="pi-warn"><b>The manuscript is no longer locked.</b> Anything edited on the web since this ' +
         'export will be <b>overwritten</b> by the bundle.</p>';
     }
     if (needsAck) {
@@ -1182,7 +1182,7 @@
   }
 
   (typeof firebridge !== 'undefined' && firebridge.requireSignIn
-    ? firebridge.requireSignIn('Sign in to manage paper drafts.')
+    ? firebridge.requireSignIn('Sign in to manage manuscript drafts.')
     : Promise.resolve()).then(applyCreateGate).then(load).then(function () {
     // V3.229 — deep-link from the research view ("+ Add Item" type=paper)
     // opens this page with ?new=1 and expects the create modal to appear

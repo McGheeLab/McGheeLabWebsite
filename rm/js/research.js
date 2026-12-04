@@ -163,7 +163,7 @@
           (state.isAdmin
             ? '<div class="rf-toolbar">' +
                 (!state.foci.length ? '<button class="rf-btn rf-btn-primary" data-act="seed">' + ICON.svg('sparkles') + ' Seed the 6 lab specialties</button>' : '') +
-                '<button class="rf-btn" data-act="add-existing">' + ICON.svg('arrow-turn-right-down') + ' Add existing paper</button>' +
+                '<button class="rf-btn" data-act="add-existing">' + ICON.svg('arrow-turn-right-down') + ' Add existing manuscript</button>' +
                 (legacyGrantConcepts().length
                   ? '<button class="rf-btn rf-btn-primary" data-act="migrate-grants">' + ICON.svg('arrow-turn-right-up') + ' Move grants out of concepts (' + legacyGrantConcepts().length + ')</button>'
                   : '') +
@@ -777,9 +777,9 @@
   function sectionOutputs(f, canEdit) {
     var refs = f.links.draft_refs || [];
     var patents = f.links.patents || [];
-    var head = '<div class="rf-sec-head"><h2>Papers, drafts &amp; patents</h2>' +
+    var head = '<div class="rf-sec-head"><h2>Manuscripts, drafts &amp; patents</h2>' +
       (canEdit ? '<span class="rf-sec-actions">' +
-        '<button class="rf-btn rf-btn-sm" data-act="new-paper">' + ICON.svg('plus') + ' Paper</button>' +
+        '<button class="rf-btn rf-btn-sm" data-act="new-paper">' + ICON.svg('plus') + ' Manuscript</button>' +
         '<button class="rf-btn rf-btn-sm" data-act="edit-links" data-part="drafts">' + ICON.svg('pencil') + ' Link</button>' +
       '</span>' : '') + '</div>';
     var body = '<div data-draft-pills>' +
@@ -793,7 +793,7 @@
         return '<span class="rf-draft-pill" data-kind="patent">' + ICON.svg('scale') + ' ' + esc(p.title || p.number || 'Patent') +
           (p.status ? ' <span class="rf-draft-status">' + esc(p.status) + '</span>' : '') + '</span>';
       }).join('') +
-      (!refs.length && !patents.length ? '<p class="rf-empty-sm">No linked papers, grants, or patents yet.</p>' : '') +
+      (!refs.length && !patents.length ? '<p class="rf-empty-sm">No linked manuscripts, grants, or patents yet.</p>' : '') +
     '</div>';
     return '<section class="rf-sec rf-sec-outputs">' + head + body + '</section>';
   }
@@ -1242,7 +1242,7 @@
       title: 'Remove from the research map?',
       okLabel: 'Remove from map', danger: true,
       bodyHtml: '<p><strong>' + esc(titleOf(f)) + '</strong> comes off the map.</p>' +
-        '<p class="rf-empty-sm">The paper itself is NOT deleted — it stays in the builder, and “' + ICON.svg('arrow-turn-right-down') + ' Add existing paper” puts it back any time.</p>',
+        '<p class="rf-empty-sm">The manuscript itself is NOT deleted — it stays in the builder, and “' + ICON.svg('arrow-turn-right-down') + ' Add existing manuscript” puts it back any time.</p>',
     });
     if (!okRemove) return;
     try {

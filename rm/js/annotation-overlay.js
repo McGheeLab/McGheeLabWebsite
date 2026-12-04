@@ -126,7 +126,7 @@
         draftsRow.appendChild(chip);
       }
       const add = _mkBtn('ann-pop-draft ann-pop-draft-add', '+ draft…',
-        'Link another paper/grant draft to this paper');
+        'Link another manuscript/grant draft to this paper');
       add.addEventListener('click', (e) => {
         e.preventDefault();
         if (window.PAPER_OVERLAYS && window.PAPER_OVERLAYS.openLinkPicker) {

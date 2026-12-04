@@ -218,7 +218,7 @@ async function runSelfTest() {
     ok(!!document.querySelector('.nav-palette-back.open'), 'palette opens from + (lazy-loaded nav-palette.js)');
     ok(document.querySelector('.nav-palette-mode') && !document.querySelector('.nav-palette-mode').hidden, 'palette in Add-to-workflow mode');
     const addRows = Array.from(document.querySelectorAll('.nav-palette-row .nav-palette-row-label')).map(l => l.textContent.trim());
-    ok(addRows.indexOf('Paper Builder') < 0 && addRows.indexOf('Papers') < 0 && addRows.indexOf('Library') < 0, 'pages already in the workflow are not offered');
+    ok(addRows.indexOf('Manuscript Builder') < 0 && addRows.indexOf('Manuscripts') < 0 && addRows.indexOf('Library') < 0, 'pages already in the workflow are not offered');
     ok(addRows.indexOf('PMR') >= 0, 'the removed page is offered again');
     document.querySelector('.nav-palette-input').value = 'proto';
     document.querySelector('.nav-palette-input').dispatchEvent(new Event('input'));

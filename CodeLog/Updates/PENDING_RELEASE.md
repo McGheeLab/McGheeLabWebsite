@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (240 changes — ready to push)
+## Pending (241 changes — ready to push)
+- **Papers are now Manuscripts (V4.137).** The page you write in is called the **Manuscript Builder**, and the menu says **Manuscripts**, so it is no longer confused with the library's papers or the paper reader. Links you saved still work.
 
 - **Papers, behind the scenes (V4.136).** Nothing changes on the page. Old pieces of the paper builder that nothing used any more are gone: an export dialog from before the Export page, an upload box for grant PDFs from before the Grant Docs page, and a button only an admin on a local server could see. Opening a paper no longer makes one request that could never succeed.
 - **Lab Notebook: "/" in your paper, and who changed what (V4.135).** In a paragraph of a manuscript (on its page or on a card), typing **/** at the start of a word offers a citation, a footnote, an equation or a reference to a figure, table or section. Hovering a paragraph on the page shows who last changed it. Settings → Features → Manuscripts from RM can widen or narrow the page and hide that line; its other two settings (which side the page opens beside a note, how paragraphs first show) now take effect.

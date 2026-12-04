@@ -1360,7 +1360,7 @@
         return;
       }
       if (!ctx.paperId) {
-        statusEl.textContent = 'No paper id — cannot upload.';
+        statusEl.textContent = 'No manuscript id — cannot upload.';
         return;
       }
       uploadBtn.disabled = true;

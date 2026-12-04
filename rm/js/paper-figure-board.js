@@ -261,7 +261,7 @@
     hint.className = 'pfb-empty-hint';
     hint.innerHTML =
       '<h2>' + ICON.svg('compass') + ' Figure board</h2>' +
-      '<p>Plan this paper\'s methods &amp; results: add the <strong>figures</strong> you ' +
+      '<p>Plan this manuscript\'s methods &amp; results: add the <strong>figures</strong> you ' +
       'intend to produce, the <strong>experiments</strong> that generate them, reference ' +
       'images from your reading, and notes — then <strong>' + ICON.svg('arrow-top-right-on-square') + ' Connect</strong> them to map the flow.</p>' +
       '<p class="pfb-empty-sub">Drag the background to pan · scroll to pan · ' +
@@ -540,7 +540,7 @@
     }, function (err) {
       console.warn('[figure-board] subscribe failed', err);
       _status(err && err.code === 'permission-denied'
-        ? 'You need to be an author on this paper to use its figure board.'
+        ? 'You need to be an author on this manuscript to use its figure board.'
         : 'Figure board failed to load: ' + (err && err.message), true);
     });
   }

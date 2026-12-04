@@ -125,7 +125,7 @@
     {
       id: 'paper-writing',
       label: 'Paper Writing',
-      description: 'Compose papers with the editor, pull annotations from the library, track tasks and PMRs, coordinate via chat.',
+      description: 'Compose manuscripts with the editor, pull annotations from the library, track tasks and PMRs, coordinate via chat.',
       icon: 'pencil-square',
       landingPageId: 'paper-builder',
       pageIds: [

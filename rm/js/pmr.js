@@ -2538,7 +2538,7 @@
       const auto = document.createElement('button');
       auto.className = 'pmr-add-btn';
       ICON.label(auto, 'arrow-down-tray', ' Auto-fill from my work');
-      auto.title = 'Pull in notebook entries, protocols, paper drafts, past PMRs, and grant drafts you have created';
+      auto.title = 'Pull in notebook entries, protocols, manuscript drafts, past PMRs, and grant drafts you have created';
       auto.onclick = autoFillReferenceLinks;
       actions.appendChild(auto);
     }
@@ -2608,7 +2608,7 @@
 
     // 3. Paper drafts — already loaded into state.paperDrafts by loadPaperDraftsFor.
     (state.paperDrafts || []).forEach(p => {
-      pushCandidate('other', 'Paper: ' + p.title,
+      pushCandidate('other', 'Manuscript: ' + p.title,
                     '/rm/pages/paper-builder.html?id=' + encodeURIComponent(p.id));
     });
 
@@ -4177,7 +4177,7 @@
     const block = document.createElement('section');
     block.className = 'pmr-block';
     const head = document.createElement('h2');
-    head.innerHTML = 'Paper writing <span class="pmr-help">drafts you are authoring · status + per-paper conversation</span>';
+    head.innerHTML = 'Paper writing <span class="pmr-help">drafts you are authoring · status + per-manuscript conversation</span>';
     block.appendChild(head);
 
     if (!state.paperDraftsLoaded) {
@@ -4198,11 +4198,11 @@
       const empty = document.createElement('div');
       empty.className = 'pmr-empty';
       empty.style.padding = '14px';
-      empty.textContent = 'No paper drafts found. When the student starts a paper in the paper builder (and is listed in authorUids), it will appear here.';
+      empty.textContent = 'No manuscript drafts found. When the student starts a manuscript in the Manuscript Builder (and is listed in authorUids), it will appear here.';
       block.appendChild(empty);
       // V3.190 — always render the archive section so the system is
       // discoverable even on empty PMRs. Will show "Archive (0)".
-      block.appendChild(renderItemArchive('Discussed paper drafts', [], (p) => renderPaperDraftRow(p)));
+      block.appendChild(renderItemArchive('Discussed manuscript drafts', [], (p) => renderPaperDraftRow(p)));
       buildCommentToggle(block, 'paper_writing', null, 'Section discussion');
       return block;
     }
@@ -4219,7 +4219,7 @@
       else                    activeDrafts.push(d);
     });
     activeDrafts.forEach(p => block.appendChild(renderPaperDraftRow(p)));
-    block.appendChild(renderItemArchive('Discussed paper drafts', archivedDrafts, (p) => renderPaperDraftRow(p)));
+    block.appendChild(renderItemArchive('Discussed manuscript drafts', archivedDrafts, (p) => renderPaperDraftRow(p)));
     buildCommentToggle(block, 'paper_writing', null, 'Section discussion');
     return block;
   }
@@ -4241,7 +4241,7 @@
 
     const pill = document.createElement('span');
     pill.textContent = draft.status;
-    pill.title = 'Status from papers/{id}.status — edit in the paper builder';
+    pill.title = 'Status from papers/{id}.status — edit in the Manuscript Builder';
     pill.style.cssText = 'display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:2px 8px;border-radius:10px;';
     if (draft.status === 'submitted')      { pill.style.background = '#fef3c7'; pill.style.color = '#92400e'; }
     else if (draft.status === 'in_revision') { pill.style.background = '#fee2e2'; pill.style.color = '#991b1b'; }
@@ -4259,7 +4259,7 @@
     const assignBtn = document.createElement('button');
     assignBtn.type = 'button';
     ICON.label(assignBtn, 'plus', ' task');
-    assignBtn.title = 'Create a task related to this paper';
+    assignBtn.title = 'Create a task related to this manuscript';
     assignBtn.style.cssText = 'font-size:11px;padding:3px 8px;border:1px solid #c4b5fd;color:#5b21b6;background:#f5f3ff;border-radius:4px;cursor:pointer';
     assignBtn.onclick = () => openAssignFromPaperDraft(draft);
     head.appendChild(assignBtn);
@@ -4300,7 +4300,7 @@
       pmrSectionId: 'paper_writing',
       pmrTargetId: draft.id,
       defaultAssigneeUid: (me && studentUid && studentUid !== me) ? studentUid : null,
-      titlePrefill: 'Paper task: ' + draft.title,
+      titlePrefill: 'Manuscript task: ' + draft.title,
       paperRef: {
         paperId: draft.id,
         paperTitle: draft.title,

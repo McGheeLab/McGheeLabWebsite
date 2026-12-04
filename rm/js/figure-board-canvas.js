@@ -77,7 +77,7 @@ function installAuthShim() {
    ================================================================ */
 async function boot() {
   const content = $('fbc-content');
-  if (!state.paperId) { content.innerHTML = '<div class="nbk-gate">No paper given (expected ?paper=&lt;id&gt;).</div>'; return; }
+  if (!state.paperId) { content.innerHTML = '<div class="nbk-gate">No manuscript given (expected ?paper=&lt;id&gt;).</div>'; return; }
   if (typeof firebridge === 'undefined' || !firebridge.requireSignIn) { content.innerHTML = '<div class="nbk-gate">The sign-in bridge did not load.</div>'; return; }
   const gate = await firebridge.requireSignIn('Sign in to open the figure board.');
   if (!gate.allowed) return;
@@ -86,7 +86,7 @@ async function boot() {
   state.uid = firebridge.getUser().uid; state.isAdmin = firebridge.isAdmin();
   installAuthShim();
   try { const s = await db().collection('papers').doc(state.paperId).get(); state.paper = s.exists ? s.data() : null; } catch (e) { state.paper = null; }
-  if (!state.paper) { content.innerHTML = '<div class="nbk-gate">This paper could not be opened (missing, or not yours).</div>'; return; }
+  if (!state.paper) { content.innerHTML = '<div class="nbk-gate">This manuscript could not be opened (missing, or not yours).</div>'; return; }
   const au = Array.isArray(state.paper.authorUids) ? state.paper.authorUids : [], mu = Array.isArray(state.paper.mentorUids) ? state.paper.mentorUids : [];
   state.canEdit = state.isAdmin || au.includes(state.uid) || mu.includes(state.uid);
   content.className = 'nbc-root fbc-root';
@@ -114,9 +114,9 @@ async function boot() {
 }
 function renderHeader() {
   const h = $('fbc-header'); if (!h) return;
-  const title = state.paper?.title || state.paper?.short_title || 'Paper';
+  const title = state.paper?.title || state.paper?.short_title || 'Manuscript';
   h.innerHTML = `
-    <a class="nbc-brand" href="/rm/pages/paper-builder.html?paper=${encodeURIComponent(state.paperId)}" target="_top" title="Back to the paper">FB</a>
+    <a class="nbc-brand" href="/rm/pages/paper-builder.html?paper=${encodeURIComponent(state.paperId)}" target="_top" title="Back to the manuscript">FB</a>
     <span class="nbc-title nbc-title-empty" title="${esc(title)}">${esc(title)}</span>
     <div class="nbc-meta"><span>figure board</span>${state.canEdit ? '' : '<span>· read only</span>'}<span class="nbc-status" id="nbc-status"></span></div>
     <span class="spacer"></span>
@@ -273,7 +273,7 @@ function widgetMenuItems(item, api) {
     { label: 'Bring to front', run: () => api.save({ z: Date.now() }) },
     ...((def && def.menu) ? (def.menu(item, api) || []) : []),
     (def && def.duplicate !== false && def.make) ? { label: 'Duplicate', run: () => state.inst.addWidget({ kind: item.kind, title: item.title, data: JSON.parse(JSON.stringify(item.data || {})), text: item.text || '', w: item.w, pageId: item.pageId, x: (item.x || 0) + 0.03, y: (item.y || 0) + 0.03 }) } : null,
-    { label: 'Remove', sub: item.kind === 'litref' ? 'Also unlinks its papers from this paper' : 'Take this card off the board', danger: true, confirm: 'Really remove?', run: async () => { if (item.kind === 'litref') await unlinkLitRef(item); if (item.kind === 'panel' && item.data?.cleanup === 'hide') await state.inst.unhideStrokes(item.id); api.remove(); } }
+    { label: 'Remove', sub: item.kind === 'litref' ? 'Also unlinks its papers from this manuscript' : 'Take this card off the board', danger: true, confirm: 'Really remove?', run: async () => { if (item.kind === 'litref') await unlinkLitRef(item); if (item.kind === 'panel' && item.data?.cleanup === 'hide') await state.inst.unhideStrokes(item.id); api.remove(); } }
   ];
 }
 function openWidgetMenu(item, btn, api) {
@@ -446,7 +446,7 @@ function registerKinds() {
   B.registerNote({ group: 'Writing', placeholder: 'Thinking out loud…', uploadImage: (f) => window.PAPER_FIGURES.uploadImage(state.paperId, f), fileInput: $('nbk-file-input'), toast });
   B.registerChecklist({ group: 'Writing' });
   /* V3.856 — 📖 Paper + 📑 Collection / claim (the board's own paper is the claim's draft) */
-  if (window.CANVAS_PAPER_READER) window.CANVAS_PAPER_READER.registerKinds({ hostKind: 'figureboard', group: 'Figures', getInst: () => state.inst, toast, draftId: () => state.paperId, draftTitle: () => (state.paper && (state.paper.title || state.paper.short_title)) || 'This paper' });
+  if (window.CANVAS_PAPER_READER) window.CANVAS_PAPER_READER.registerKinds({ hostKind: 'figureboard', group: 'Figures', getInst: () => state.inst, toast, draftId: () => state.paperId, draftTitle: () => (state.paper && (state.paper.title || state.paper.short_title)) || 'This manuscript' });
   R({ kind: 'figcard', label: 'Planned figure', icon: 'test-tube', group: 'Figures', sub: 'What should this figure show? planned → expected → collected', w: 0.3,
     make: () => ({ title: 'Figure', data: { html: '', status: 'planned', url: '', storagePath: '' } }), render: (it, body, api) => renderCard(it, body, api, 'figcard'),
     menu: (it, api) => [{ label: it.data?.url ? 'Replace the image…' : 'Add an image…', run: () => pickImage(it, api) }],
@@ -472,7 +472,7 @@ function registerKinds() {
       return out;
     },
     summary: (it) => `${it.title || it.data?.letter || '?'}${it.data?.caption ? ' · ' + it.data.caption : ' · panel'}`, text: (it) => `Panel ${it.title || ''}: ${it.data?.caption || ''}` });
-  R({ kind: 'litref', label: 'Lit review', icon: 'books', group: 'Figures', sub: 'Key points from a lit review in a notebook; its papers link to this paper', w: 0.34, when: () => false, duplicate: false,
+  R({ kind: 'litref', label: 'Lit review', icon: 'books', group: 'Figures', sub: 'Key points from a lit review in a notebook; its papers link to this manuscript', w: 0.34, when: () => false, duplicate: false,
     make: () => null, render: renderLitRef, summary: (it) => `${it.data?.title || 'lit review'} · ${(it.data?.paperIds || []).length} papers`, text: (it) => `Lit review: ${it.data?.title || ''} — ${(it.data?.keyPoints || []).join(' · ')}` });
   /* V3.841 — an .html file (a simulation, an interactive figure) in its own sandboxed frame */
   B.registerHtmlFrame({ group: 'Figures', upload: (f) => B.uploadCanvasFile(f, state.uid), toast });
@@ -570,14 +570,14 @@ async function openLitPicker(anchor) {
   const linkedHere = (r) => Array.isArray(r.draftIds) && r.draftIds.includes(state.paperId);
   rows.sort((a, b) => (linkedHere(b) - linkedHere(a)) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
   if (!rows.length) { toast('info', 'No collections yet — in the Lab Notebook, add a Collection from the ＋ pill and collect papers there.'); return; }
-  const sub = (r) => (window.CANVAS_PAPER_READER ? CANVAS_PAPER_READER.mirrorSubline(r) : `${(r.paperIds || []).length} papers · ${(r.keyPoints || []).length} key points`) + (linkedHere(r) ? ' · linked to this paper' : '');
+  const sub = (r) => (window.CANVAS_PAPER_READER ? CANVAS_PAPER_READER.mirrorSubline(r) : `${(r.paperIds || []).length} papers · ${(r.keyPoints || []).length} key points`) + (linkedHere(r) ? ' · linked to this manuscript' : '');
   CANVAS_WIDGETS.actionMenu({ anchor, title: 'Collections in your notebook', items: rows.slice(0, 16).map(r => ({ label: (linkedHere(r) ? '✎ ' : '') + (r.claim ? '◆ ' : '') + (r.title || 'Collection'), sub: sub(r), run: () => addLitRef(r) })) });
 }
 async function addLitRef(r) {
   const id = await state.inst.addWidget({ kind: 'litref', title: r.title || 'Lit review', w: 0.34, data: { ownerUid: state.uid, reviewId: r.id, boardId: r.boardId || '', entryId: r.entryId || '', title: r.title || '', paperIds: r.paperIds || [], keyPoints: r.keyPoints || [], linked: [] }, text: `Lit review: ${r.title || ''}` });
   if (id) {
-    toast('success', `Collection added — linking ${(r.paperIds || []).length} paper${(r.paperIds || []).length === 1 ? '' : 's'} to this paper…`); syncLitLinks();
-    if (window.CANVAS_PAPER_READER) CANVAS_PAPER_READER.linkSourceToDraft(r, state.paperId, (state.paper && (state.paper.title || state.paper.short_title)) || 'This paper');   /* V3.859 — the notebook card shows the link too */
+    toast('success', `Collection added — linking ${(r.paperIds || []).length} paper${(r.paperIds || []).length === 1 ? '' : 's'} to this manuscript…`); syncLitLinks();
+    if (window.CANVAS_PAPER_READER) CANVAS_PAPER_READER.linkSourceToDraft(r, state.paperId, (state.paper && (state.paper.title || state.paper.short_title)) || 'This manuscript');   /* V3.859 — the notebook card shows the link too */
   }
 }
 function renderLitRef(it, body, api) {
@@ -585,7 +585,7 @@ function renderLitRef(it, body, api) {
   const draw = (rev) => {
     const kp = (rev && rev.keyPoints) || d.keyPoints || [];
     const line = (rev && window.CANVAS_PAPER_READER) ? CANVAS_PAPER_READER.mirrorSubline(rev) : `${((rev && rev.paperIds) || d.paperIds || []).length} papers`;   /* V3.859 */
-    body.innerHTML = `${rev && rev.claim ? `<div class="fbc-lit-claim">◆ Claim · ${esc(rev.claim.draftTitle || 'a paper draft')}</div>` : ''}<div class="fbc-lit-meta">${esc(rev?.title || d.title || 'Lit review')} · ${esc(line)}${d.entryId ? ` · <a href="/rm/pages/notebook.html?entry=${encodeURIComponent(d.entryId)}" target="_blank" rel="noopener">open in the notebook ↗</a>` : ''}</div>
+    body.innerHTML = `${rev && rev.claim ? `<div class="fbc-lit-claim">◆ Claim · ${esc(rev.claim.draftTitle || 'a manuscript draft')}</div>` : ''}<div class="fbc-lit-meta">${esc(rev?.title || d.title || 'Lit review')} · ${esc(line)}${d.entryId ? ` · <a href="/rm/pages/notebook.html?entry=${encodeURIComponent(d.entryId)}" target="_blank" rel="noopener">open in the notebook ↗</a>` : ''}</div>
       ${kp.length ? `<ul class="fbc-lit-points">${kp.map(k => `<li>${esc(typeof k === 'string' ? k : k.text || '')}</li>`).join('')}</ul>` : '<div class="nbk-pick-empty">No key points distilled yet.</div>'}`;
   };
   draw(null);
@@ -627,7 +627,7 @@ async function unlinkLitRef(item) {
   /* a paper another review on this board also brought stays linked */
   state.inst.getItems().filter(i => i.type === 'widget' && i.kind === 'litref' && i.id !== item.id).forEach(o => (o.data?.linked || []).forEach(p => mine.delete(p)));
   for (const pid of mine) { try { await window.LIBRARY_LINKS.toggleDraftLink(pid, state.paperId, false); } catch (e) { console.warn('[figure-board] unlink failed', pid, e); } }
-  if (mine.size) toast('info', `Unlinked ${mine.size} paper${mine.size === 1 ? '' : 's'} from this paper.`);
+  if (mine.size) toast('info', `Unlinked ${mine.size} paper${mine.size === 1 ? '' : 's'} from this manuscript.`);
 }
 
 /* ================================================================
@@ -636,7 +636,7 @@ async function unlinkLitRef(item) {
 function togglePicker() {
   const pk = $('nbb-picker');
   if (!pk.hidden) { closePicker(); return; }
-  if (!state.canEdit) { toast('info', 'Only the paper\'s authors can add to the board.'); return; }
+  if (!state.canEdit) { toast('info', 'Only the manuscript\'s authors can add to the board.'); return; }
   pk.hidden = false;
   if (!state.pk) state.pk = { papers: null, q: '', paper: null, tab: 'pages', viewer: null, figs: null, hls: null, mq: null };
   renderPicker(); state.inst?.setTools(toolsList());
@@ -647,7 +647,7 @@ function renderPicker() {
   if (!P.paper) {
     pk.innerHTML = `<div class="nbb-pk-head"><span class="nbb-pk-title">From a paper in the library</span><button type="button" class="btn btn-small btn-ghost" data-pk="close" title="Close">✕</button></div>
       <div class="nbb-pk-search"><input type="search" data-pk-q placeholder="Search title, author, year, journal…" value="${esc(P.q)}" autocomplete="off"></div>
-      <div class="nbb-pk-sel-row"><button type="button" class="nbb-pk-sel" data-pk="selected" title="Every highlight and figure selected for this paper in the reader, across the library">${ICON.svg('pin')} Highlights &amp; figures selected for this paper</button></div>
+      <div class="nbb-pk-sel-row"><button type="button" class="nbb-pk-sel" data-pk="selected" title="Every highlight and figure selected for this manuscript in the reader, across the library">${ICON.svg('pin')} Highlights &amp; figures selected for this manuscript</button></div>
       <div class="nbb-pk-list" data-pk-list><div class="nbb-pk-status">Loading the library…</div></div>`;
     wirePicker();
     loadPapers().then(() => renderPaperList()).catch(e => { const l = pk.querySelector('[data-pk-list]'); if (l) l.innerHTML = `<div class="nbb-pk-status nbb-err">Could not load the library: ${esc(e.message || e)}</div>`; });
@@ -717,7 +717,7 @@ async function loadSelectedFor(draftId) {
 }
 function openSelected() {
   const P = state.pk; destroyViewer();
-  P.paper = { id: '__selected__', title: 'Selected for this paper', selected: true, draftId: state.paperId, first: '', nAuthors: 0, year: '', pdf: '' };
+  P.paper = { id: '__selected__', title: 'Selected for this manuscript', selected: true, draftId: state.paperId, first: '', nAuthors: 0, year: '', pdf: '' };
   P.tab = 'figs'; P.figs = null; P.hls = null; renderPicker();
   const me = P.paper;
   loadSelectedFor(state.paperId).then(r => { if (state.pk && state.pk.paper === me) { P.figs = r.figs; P.hls = r.hls; P.selPapers = r.papers; renderPicker(); } })
@@ -728,7 +728,7 @@ function renderPaperList() {
   const terms = (state.pk.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
   const rows = (state.pk.papers || []).filter(r => terms.every(t => r.hay.includes(t))).slice(0, 80);
   if (!rows.length) { list.innerHTML = `<div class="nbb-pk-status">${state.pk.papers?.length ? 'No paper matches.' : 'The library is empty.'}</div>`; return; }
-  list.innerHTML = rows.map(r => `<button type="button" class="nbb-pk-row${r.pdf ? '' : ' nbb-pk-row-nopdf'}" data-pk-open="${esc(r.id)}"><div class="nbb-pk-row-title">${esc(r.title)}</div><div class="nbb-pk-row-meta">${esc(citeFor(r))}${r.journal ? ' · ' + esc(r.journal) : ''}${r.linked ? ' · linked to this paper' : ''}${r.pdf ? '' : ' · no PDF'}</div></button>`).join('');
+  list.innerHTML = rows.map(r => `<button type="button" class="nbb-pk-row${r.pdf ? '' : ' nbb-pk-row-nopdf'}" data-pk-open="${esc(r.id)}"><div class="nbb-pk-row-title">${esc(r.title)}</div><div class="nbb-pk-row-meta">${esc(citeFor(r))}${r.journal ? ' · ' + esc(r.journal) : ''}${r.linked ? ' · linked to this manuscript' : ''}${r.pdf ? '' : ' · no PDF'}</div></button>`).join('');
 }
 function citeFor(r, page) { let who = r.first || 'Unknown'; if (r.nAuthors === 2 && r.second) who = `${r.first} & ${r.second}`; else if (r.nAuthors > 2) who = `${r.first} et al.`; return `${who}${r.year ? ', ' + r.year : ''}${page ? ', p. ' + page : ''}`; }
 async function openPaper(row) { const P = state.pk; P.paper = row; P.tab = row.pdf ? 'pages' : 'figs'; P.figs = null; P.hls = null; renderPicker(); loadAnnotations(row.id).then(() => { if (state.pk && state.pk.paper === row) renderPicker(); }).catch(e => console.warn('[figure-board] annotations', e)); }

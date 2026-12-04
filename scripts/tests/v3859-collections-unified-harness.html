@@ -283,7 +283,7 @@ const firebridge = window.firebridge; delete window.firebridge;</script>
     /* ── shapes, summaries, the block mirror ── */
     var colDef = CANVAS_WIDGETS.get('collection');
     var q1menu = colDef.menu(Object.assign({ id: 'q1' }, item('q1')), {}).map(function (a) { return a.label; });
-    check('a quote\'s ⋯ offers Show as a list, Link to a paper you\'re writing, Make this a claim', q1menu.indexOf('Show as a list') >= 0 && q1menu.some(function (l) { return /Link to a paper/.test(l); }) && q1menu.some(function (l) { return /Make this a claim/.test(l); }), q1menu.join(' · '));
+    check('a quote\'s ⋯ offers Show as a list, Link to a paper you\'re writing, Make this a claim', q1menu.indexOf('Show as a list') >= 0 && q1menu.some(function (l) { return /Link to a manuscript/.test(l); }) && q1menu.some(function (l) { return /Make this a claim/.test(l); }), q1menu.join(' · '));
     check('summaries: a quote shows its passage, a list its counts (a blank key point is not counted)', /^❝ Stiffer gels/.test(CANVAS_WIDGETS.summary(Object.assign({ id: 'q1' }, item('q1')))) && /2 papers · 1 highlight · 1 quote · 1 key point$/.test(CANVAS_WIDGETS.summary(Object.assign({ id: 'c1' }, item('c1')))), CANVAS_WIDGETS.summary(Object.assign({ id: 'c1' }, item('c1'))));
     var h = window.CANVAS_PAPER_READER.toHtml(Object.assign({ id: 'c1' }, item('c1')));
     check('the block mirror (PMR) reads the collection: claim, linked draft, papers, passages, key points, notes', /◆/.test(h) && /GELS grant/.test(h) && /Collagen fibril alignment/.test(h) && /A passage typed by hand/.test(h) && /Key points/.test(h) && /Compare with the Results/.test(h));

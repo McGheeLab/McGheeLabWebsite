@@ -980,14 +980,14 @@
 
       _openPicker(x, y, {
         title: 'Reference a section',
-        emptyMsg: 'This paper has no sections yet.',
+        emptyMsg: 'This manuscript has no sections yet.',
         renderRowMode: 'plain',
         rows: rows,
         onPick: function (row) {
           if (!row || !row._anchorId) return;
           var label = session.ensureSectionRefLabel(row._anchorId);
           if (!label) {
-            notice('Could not label that section — is the paper read-only?');
+            notice('Could not label that section — is the manuscript read-only?');
             return;
           }
           _insertAtSavedCaret('[!sec:' + label + ']');
@@ -1481,7 +1481,7 @@
     var INSERTS = [
       { kind: 'cite', label: 'Citation', sub: 'A paper of the lab library', icon: 'books' },
       { kind: 'footnote', label: 'Footnote', sub: 'A numbered note at the foot of the page' },
-      { kind: 'inline-eq', label: 'Inline equation', sub: 'One of the paper’s equations, in the sentence', icon: 'variable' },
+      { kind: 'inline-eq', label: 'Inline equation', sub: 'One of the manuscript’s equations, in the sentence', icon: 'variable' },
       { kind: 'value', label: 'Value', sub: 'A value key or an inventory item', icon: 'key' },
       { kind: 'eq-ref', label: 'Equation reference', sub: 'Eq. N' },
       { kind: 'fig-ref', label: 'Figure reference', sub: 'Fig. N', icon: 'photo' },

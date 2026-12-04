@@ -95,7 +95,7 @@
         var on = linkedIds.indexOf(d.id) !== -1;
         return '<label class="rf-check"><input type="checkbox" data-draft="' + esc(d.id) + '" data-kind="' + esc(d.kind) + '" data-title="' + esc(d.title) + '"' + (on ? ' checked' : '') + '> ' +
           ICON.svg(d.kind === 'grant' ? 'bookmark-square' : 'pencil-square') + ' ' + esc(d.title) + ' <span class="rf-mini-status">' + esc(d.status || '') + '</span></label>';
-      }).join('') : '<p class="rf-empty-sm">No paper or grant drafts found.</p>';
+      }).join('') : '<p class="rf-empty-sm">No manuscript or grant drafts found.</p>';
     }
     function patentRows() {
       return links.patents.map(function (p, i) {
@@ -127,7 +127,7 @@
 
     m.body.innerHTML =
       '<section class="rf-link-sec" data-sec="combine"><h3>Combines</h3>' + crossOptions() + '</section>' +
-      '<section class="rf-link-sec" data-sec="drafts"><h3>Papers &amp; grants</h3>' + draftOptions() +
+      '<section class="rf-link-sec" data-sec="drafts"><h3>Manuscripts &amp; grants</h3>' + draftOptions() +
         '<h4>Patents</h4><div data-patents>' + patentRows() + '</div>' +
         '<div class="rf-patent-add"><input type="text" data-pt-title placeholder="Patent title"><input type="text" data-pt-number placeholder="Number"><input type="text" data-pt-status placeholder="status"><button type="button" class="rf-btn rf-btn-xs" data-pt-add>＋ Add patent</button></div>' +
       '</section>' +
@@ -211,7 +211,7 @@
     // aim writes links.aim_ids), so this works for every level in the chain.
     var key = parent ? RD.LINK_KEY[parent.level] : null;
     var m = RD.modal({ title: parent ? 'Outputs — ' + parent.title : 'Add existing outputs' });
-    m.body.innerHTML = '<p class="rf-empty-sm">Loading papers…</p>';
+    m.body.innerHTML = '<p class="rf-empty-sm">Loading manuscripts…</p>';
 
     var draftMap = new Map();
     if (window.LIBRARY_ASSOC && LIBRARY_ASSOC.loadDraftInfo) {
@@ -236,8 +236,8 @@
 
     m.body.innerHTML =
       '<p class="rf-hint">' + (parent
-        ? 'Check the papers that belong to this ' + esc(parent.level) + ' — each becomes (or already is) its own output card, no typing needed.'
-        : 'Check papers to turn each into its own output card on the research map.') + '</p>' +
+        ? 'Check the manuscripts that belong to this ' + esc(parent.level) + ' — each becomes (or already is) its own output card, no typing needed.'
+        : 'Check manuscripts to turn each into its own output card on the research map.') + '</p>' +
       (drafts.length
         ? '<div class="rf-check-list">' + drafts.map(function (d) {
             var card = cardByDraft[d.id];
@@ -247,7 +247,7 @@
               ICON.svg(d.kind === 'grant' ? 'bookmark-square' : 'pencil-square') + ' ' + esc(d.title) +
               ' <span class="rf-mini-status">' + esc(d.status || '') + (!parent && card ? ' · already a card' : '') + '</span></label>';
           }).join('') + '</div>'
-        : '<p class="rf-empty-sm">No papers found yet.</p>') +
+        : '<p class="rf-empty-sm">No manuscripts found yet.</p>') +
       (parent && authored.length
         ? '<h4 class="rf-link-h4">Other output cards (patents / planned)</h4>' +
           '<div class="rf-check-list">' + authored.map(function (o) {

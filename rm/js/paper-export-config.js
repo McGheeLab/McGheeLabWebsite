@@ -260,7 +260,7 @@
       if (!authors.length) {
         var empty = document.createElement('div');
         empty.className = 'px-authors-empty';
-        empty.textContent = 'None yet — the export falls back to the paper\'s lead author with placeholder affiliation text.';
+        empty.textContent = 'None yet — the export falls back to the manuscript\'s lead author with placeholder affiliation text.';
         containerEl.appendChild(empty);
       }
       authors.forEach(function (a, i) {

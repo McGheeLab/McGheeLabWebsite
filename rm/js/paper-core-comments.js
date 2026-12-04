@@ -475,7 +475,7 @@
       }
       var capHtml = '';
       if (commentsState.atCap) {
-        capHtml = '<div class="pe-comments-cap">This paper has more than ' + COMMENTS_OPEN_MAX + ' open comments and replies; only ' +
+        capHtml = '<div class="pe-comments-cap">This manuscript has more than ' + COMMENTS_OPEN_MAX + ' open comments and replies; only ' +
           COMMENTS_OPEN_MAX + ' are shown. Resolving the ones that are dealt with brings the rest back.</div>';
       }
       if (filter === 'view') {
@@ -629,7 +629,7 @@
           .catch(function (err) {
             resolveBtn.disabled = false;
             var why = (err && err.code === 'permission-denied')
-              ? 'only an author of the paper, the comment\'s writer or an admin can do that'
+              ? 'only an author of the manuscript, the comment\'s writer or an admin can do that'
               : ((err && err.message) || 'unknown error');
             if (host.saveStatus) host.saveStatus('Comment not ' + (c.resolved ? 'reopened' : 'resolved'), 'err', why);
             host.error('Could not ' + (c.resolved ? 'reopen' : 'resolve') + ' the comment', { detail: why });

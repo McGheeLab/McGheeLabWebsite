@@ -1495,7 +1495,7 @@
     delBtn.title = 'Delete';
     ICON.label(delBtn, 'trash');
     delBtn.addEventListener('click', function () {
-      if (!confirm('Delete this inline equation? Existing references in the paper will show "[?eq]" until updated.')) return;
+      if (!confirm('Delete this inline equation? Existing references in the manuscript will show "[?eq]" until updated.')) return;
       _deleteLibraryEntry(entry.id);
     });
     actions.appendChild(insertBtn);
@@ -1891,7 +1891,7 @@
       }
       var paperId = window.PaperEditor.getPaperId && window.PaperEditor.getPaperId();
       if (!paperId) {
-        statusEl.textContent = 'No paper id — cannot upload.';
+        statusEl.textContent = 'No manuscript id — cannot upload.';
         return;
       }
       uploadBtn.disabled = true;
@@ -2051,7 +2051,7 @@
       }
       var paperId = window.PaperEditor.getPaperId && window.PaperEditor.getPaperId();
       if (!paperId) {
-        statusEl.textContent = 'No paper id — cannot upload.';
+        statusEl.textContent = 'No manuscript id — cannot upload.';
         return;
       }
       uploadBtn.disabled = true;
@@ -2364,7 +2364,7 @@
       return Array.isArray(e.linkedDrafts) && e.linkedDrafts.indexOf(paperId) >= 0;
     });
     if (!linkedRows.length) {
-      linkedListEl.innerHTML = '<div class="pe-equations-empty">No associated-but-uncited papers. Associate papers from the reader\u2019s "Used in paper drafts" pills, the library\u2019s \u2192 badge, or the search below \u2014 they\u2019ll queue here until cited.</div>';
+      linkedListEl.innerHTML = '<div class="pe-equations-empty">No associated-but-uncited papers. Associate papers from the reader\u2019s "Used in manuscript drafts" pills, the library\u2019s \u2192 badge, or the search below \u2014 they\u2019ll queue here until cited.</div>';
     } else {
       linkedRows.forEach(function (e) {
         linkedListEl.appendChild(_buildRefRow(e, 'linked', paperId));
@@ -4741,7 +4741,7 @@
           var copyCb = document.createElement('input');
           copyCb.type = 'checkbox'; copyCb.checked = true;
           opts.appendChild(copyCb);
-          opts.appendChild(document.createTextNode(' also add to this paper’s equation library'));
+          opts.appendChild(document.createTextNode(' also add to this manuscript’s equation library'));
           row.appendChild(opts);
           var insBtn = document.createElement('button');
           insBtn.type = 'button'; insBtn.className = 'btn btn-sm btn-primary';

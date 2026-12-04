@@ -269,7 +269,7 @@
     var linked = new Set(_linkedIds(item));
     var all = Array.from(map.values()).filter(function (i) { return i.active; });
     var sections = [
-      { name: 'Paper drafts', kind: 'paper', hint: 'Papers we’re writing — from projects/papers' },
+      { name: 'Manuscript drafts', kind: 'paper', hint: 'Manuscripts we’re writing — from projects/papers' },
       { name: 'Grant drafts', kind: 'grant', hint: 'Grant proposals still in play' },
     ];
     sections.forEach(function (s) {
@@ -310,7 +310,7 @@
       '<div class="lp-oim-backdrop"></div>' +
       '<div class="lp-oim-card">' +
       '<div class="lp-oim-head">Associate with a draft</div>' +
-      '<div class="lp-oim-summary">Pick the active paper drafts and grant proposals this journal paper is relevant to. ' +
+      '<div class="lp-oim-summary">Pick the active manuscript drafts and grant proposals this journal paper is relevant to. ' +
       'Associated papers surface in the builder’s citation picker and References tab for that draft.</div>' +
       '<div class="lp-linkpick-search-wrap"><input id="la-pick-search" type="text" placeholder="Search drafts…" autocomplete="off"></div>' +
       '<div class="lp-linkpick-list">' + sections.map(renderSection).join('') + '</div>' +

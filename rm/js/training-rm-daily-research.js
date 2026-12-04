@@ -31,8 +31,8 @@
       icon: 'books',
       name: 'Library',
       role: 'Read + annotate papers',
-      what: 'Ingest PDFs (extension grab, drop, or auto-download). Highlight, comment, scope annotations to a review task. Citations here are the source for Cmd+K in the paper builder.',
-      feeds: 'Highlighted text + comments surface in the <strong>paper builder</strong> when you cite the paper, and in <strong>review-task overlays</strong> scoped to a specific lit review.',
+      what: 'Ingest PDFs (extension grab, drop, or auto-download). Highlight, comment, scope annotations to a review task. Citations here are the source for Cmd+K in the Manuscript Builder.',
+      feeds: 'Highlighted text + comments surface in the <strong>Manuscript Builder</strong> when you cite the paper, and in <strong>review-task overlays</strong> scoped to a specific lit review.',
     },
     {
       slug: 'projects',

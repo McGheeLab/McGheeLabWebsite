@@ -166,8 +166,8 @@ async function _runDashboard() {
   // 4. Papers — links to the collaborative paper builder.
   const statusCount = {};
   papers.papers.forEach(p => { statusCount[p.status] = (statusCount[p.status] || 0) + 1; });
-  const paperStr = Object.entries(statusCount).map(([s, c]) => `${c} ${s}`).join(', ') || 'No papers yet';
-  grid.appendChild(card('Papers', papers.papers.length, paperStr, '/rm/pages/paper-builder.html'));
+  const paperStr = Object.entries(statusCount).map(([s, c]) => `${c} ${s}`).join(', ') || 'No manuscripts yet';
+  grid.appendChild(card('Manuscripts', papers.papers.length, paperStr, '/rm/pages/paper-builder.html'));
 
   // 4b. Library — paper items in items.json with library entry
   try {

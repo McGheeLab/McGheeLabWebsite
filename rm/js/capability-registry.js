@@ -71,14 +71,14 @@
       // the top of its Papers section (next to coauthor roles), not in the
       // generic Capabilities cards.
       page: 'paper-builder',
-      label: 'Paper Builder',
+      label: 'Manuscript Builder',
       href: '/rm/pages/paper-builder.html',
       section: 'papers',
       capabilities: [
         {
           id: 'paper-builder:create',
-          label: 'Create papers',
-          description: 'Start new papers and grants in the Paper Builder as lead author (and open the Paper Builder page). Lab members already have this; grant it to a guest or collaborator who should write with us.',
+          label: 'Create manuscripts',
+          description: 'Start new manuscripts and grants in the Manuscript Builder as lead author (and open the Manuscript Builder page). Lab members already have this; grant it to a guest or collaborator who should write with us.',
         },
       ],
     },

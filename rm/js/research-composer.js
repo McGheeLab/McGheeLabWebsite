@@ -232,7 +232,7 @@
       }
       if (lvl !== 'output') return pick + descBox(true);
       return pick + statusSelect(OUTPUT_STATUSES, f.status || 'planning') +
-        '<p class="rf-hint">For an EXISTING paper, use “' + ICON.svg('arrow-turn-right-down') + ' Add existing paper” on the hub — each becomes its own card automatically.</p>' +
+        '<p class="rf-hint">For an EXISTING manuscript, use “' + ICON.svg('arrow-turn-right-down') + ' Add existing manuscript” on the hub — each becomes its own card automatically.</p>' +
         descBox(false);
     }
 

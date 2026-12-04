@@ -119,7 +119,7 @@
         verdict.innerHTML = '<strong>Rendered with notes:</strong><ul style="margin:6px 0 0 18px;">' +
           warnings.map(w => '<li>' + w + '</li>').join('') + '</ul>';
       } else {
-        verdict.innerHTML = '<strong>Last paragraph rendered.</strong> Storyteller voice, 3-sentence canonical pattern. Copy into your paper builder if it reads cleanly.';
+        verdict.innerHTML = '<strong>Last paragraph rendered.</strong> Storyteller voice, 3-sentence canonical pattern. Copy into the Manuscript Builder if it reads cleanly.';
       }
     }
     [hypoEl, approachEl, findingEl].forEach(el => {

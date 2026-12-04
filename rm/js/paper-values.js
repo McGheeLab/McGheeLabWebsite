@@ -169,7 +169,7 @@
           var rows = use[e.key] || [];
           html += '<tr><td colspan="6"><div class="pe-val-usage-wrap">';
           if (!rows.length) {
-            html += '<div class="pe-val-usage-empty">This key isn\'t used anywhere in the paper yet.</div>';
+            html += '<div class="pe-val-usage-empty">This key isn\'t used anywhere in the manuscript yet.</div>';
           } else {
             rows.forEach(function (u) {
               html += '<div class="pe-val-usage-row" data-act="jump" data-block="' + esc(u.blockId) + '">' +
@@ -409,7 +409,7 @@
     var msg = n
       ? 'It is used in ' + n + ' place' + (n === 1 ? '' : 's') + '. Those mentions will ' +
         'show as unresolved until you define the key again or edit the prose.'
-      : 'It is not used anywhere in the paper yet.';
+      : 'It is not used anywhere in the manuscript yet.';
     if (!EQ || !EQ.openPicker) { PE().deleteValueEntry(id); render(); return; }
     var r = anchorEl && anchorEl.getBoundingClientRect
       ? anchorEl.getBoundingClientRect() : null;
@@ -498,7 +498,7 @@
     INV.ensureList().then(function () {
       var hit = INV.findById && INV.findById(e.inv_id);
       if (!hit) {
-        say('warn', 'Inventory row ' + e.inv_id + ' no longer exists. Your paper keeps ' +
+        say('warn', 'Inventory row ' + e.inv_id + ' no longer exists. Your manuscript keeps ' +
           'printing the snapshot it saved, so nothing in the manuscript changed — use ' +
           '"+ Inventory item…" to point this key at a new row.');
         return;

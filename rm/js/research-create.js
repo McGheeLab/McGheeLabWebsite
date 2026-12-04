@@ -49,7 +49,7 @@
     var data = await api.load('projects/papers.json');
     var arr = (data && data.papers) || [];
     if (arr.some(function (p) { return p.id === fields.id; })) {
-      throw new Error('A paper with the slug "' + fields.id + '" already exists.');
+      throw new Error('A manuscript with the slug "' + fields.id + '" already exists.');
     }
     var row = {
       id: fields.id,
@@ -90,13 +90,13 @@
   /* ── ＋ New paper from this focus ───────────────────────────── */
 
   async function openPaper(f, onDone) {
-    var m = RD.modal({ title: '＋ New paper — ' + f.title });
+    var m = RD.modal({ title: '＋ New manuscript — ' + f.title });
     m.body.innerHTML = '<p class="rf-empty-sm">Loading roster…</p>';
     var roster = await loadRoster();
     var meUid = firebridge.getUser().uid;
 
     m.body.innerHTML =
-      '<div class="rf-field rf-grow"><label>Paper title</label><input type="text" data-title placeholder="Working title"></div>' +
+      '<div class="rf-field rf-grow"><label>Manuscript title</label><input type="text" data-title placeholder="Working title"></div>' +
       '<div class="rf-field-row">' +
         '<div class="rf-field rf-grow"><label>Slug (id)</label><input type="text" data-slug placeholder="auto from title"></div>' +
         '<div class="rf-field rf-grow"><label>Target journal</label><input type="text" data-journal placeholder="TBD"></div>' +
@@ -111,7 +111,7 @@
         }).join('') + '</div></div>' +
       '<div class="rf-modal-actions"><span class="rf-modal-err" hidden></span>' +
         '<button type="button" class="rf-btn" data-act="cancel">Cancel</button>' +
-        '<button type="button" class="rf-btn rf-btn-primary" data-act="create">Create paper</button>' +
+        '<button type="button" class="rf-btn rf-btn-primary" data-act="create">Create manuscript</button>' +
       '</div>';
 
     var errEl = m.body.querySelector('.rf-modal-err');
@@ -147,14 +147,14 @@
         var attach = students.slice(); if (attach.indexOf(leadUid) === -1 && leadUid !== meUid) attach.push(leadUid);
         await linkDraftToFocus(f, row, 'paper', attach);
         m.close();
-        toast('success', 'Paper created and linked.');
+        toast('success', 'Manuscript created and linked.');
         if (onDone) await onDone();
-        if (confirm('Open "' + title + '" in the paper builder?')) {
+        if (confirm('Open "' + title + '" in the Manuscript Builder?')) {
           window.location.href = '/rm/pages/paper-builder.html?paper=' + encodeURIComponent(slug);
         }
       } catch (err) {
         showErr(err && err.message || 'Create failed.');
-        act.disabled = false; act.textContent = 'Create paper';
+        act.disabled = false; act.textContent = 'Create manuscript';
       }
     });
   }
@@ -253,7 +253,7 @@
   async function promoteGrantIdea(f, onDone) {
     var gm = f.grant_meta || {};
     if (gm.promoted_draft_id) { toast('info', 'Already promoted.'); return; }
-    if (!confirm('Create a grant draft in the paper builder for "' + f.title + '"?')) return;
+    if (!confirm('Create a grant draft in the Manuscript Builder for "' + f.title + '"?')) return;
     var slug = RD.slugify(f.id + '-grant') || RD.slugify(f.title);
     try {
       var row = await appendPaperRow({

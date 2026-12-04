@@ -49,7 +49,7 @@
         { href: '/rm/pages/library.html?tab=comments', name: 'Library Comments', desc: 'All comments across all papers.' },
         { href: '/rm/pages/notebook.html', name: 'Lab Notebook', desc: 'A canvas per entry: pen, voice, and cards — notes, calculators, protocols, inventory, figures, paper quotes.' },
         { href: '/rm/pages/protocols.html', name: 'Protocols', desc: 'Live protocols with formula-block calculators.' },
-        { href: '/rm/pages/paper-builder.html', name: 'Papers', desc: 'Real-time collaborative paper editor with citation drop.' },
+        { href: '/rm/pages/paper-builder.html', name: 'Manuscripts', desc: 'Real-time collaborative manuscript editor with citation drop.' },
         { href: '/rm/pages/teaching.html', name: 'Teaching', desc: 'Courses + lab classes you\'re leading.' },
         { href: '/rm/pages/service.html', name: 'Service', desc: 'Departmental + community service activities.' },
       ],

@@ -576,7 +576,7 @@
         <button class="btn" id="perm-revert">Revert changes</button>
         <button class="btn btn-primary" id="perm-save">Save changes</button>
         <button class="btn" id="perm-recompute-collections" title="Walk every userPermissions doc and re-derive allowedCollections from allowedPageIds via page-collections.js. Use after editing the pageId→collection map.">Recompute all collaborator grants</button>
-        <button class="btn" id="perm-recompute-authors" title="Walk every paper (projects type=paper) and materialize papers/{id}.authorUids from its lead/co-first/coauthor fields, so non-admin coauthors can open & edit the paper. Run once after deploying the V3.473 rules + paper-author-sync function; the Cloud Function keeps it in sync afterward.">Recompute paper author grants</button>
+        <button class="btn" id="perm-recompute-authors" title="Walk every manuscript (projects type=paper) and materialize papers/{id}.authorUids from its lead/co-first/coauthor fields, so non-admin coauthors can open & edit the manuscript. Run once after deploying the V3.473 rules + paper-author-sync function; the Cloud Function keeps it in sync afterward.">Recompute manuscript author grants</button>
         <span id="perm-status" class="perm-status"></span>
       </div>
 

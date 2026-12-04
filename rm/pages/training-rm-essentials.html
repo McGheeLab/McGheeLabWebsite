@@ -88,7 +88,7 @@
             </p>
             <ul>
               <li><strong>Lab Research <i data-hi="microscope"></i></strong> — activity tracker, library, projects, tasks, lab notebook, protocols. Your default daily workflow. Open this in the morning.</li>
-              <li><strong>Paper Writing <i data-hi="pencil-square"></i></strong> — paper builder, library, library comments, tasks, PMR, chat, lab notebook. Switch in when you sit down to draft a section.</li>
+              <li><strong>Paper Writing <i data-hi="pencil-square"></i></strong> — Manuscript Builder, library, library comments, tasks, PMR, chat, lab notebook. Switch in when you sit down to draft a section.</li>
               <li><strong>Certification &amp; Training <i data-hi="academic-cap"></i></strong> — compliance, chemicals, career, tasks. Onboarding, recerts, training tracking.</li>
               <li><strong>Task Scheduling &amp; Activity Reports <i data-hi="chart-bar"></i></strong> — tasks, activity-overview, tracker, year, email, scheduler, sharing, PMR. Used for weekly planning + retrospectives.</li>
               <li><strong>Meetings <i data-hi="megaphone"></i></strong> — meetings, huddle, chat, tasks, calendar. During lab meeting + 1:1s — keeps notes, chat, and follow-up tasks in one strip.</li>
@@ -137,7 +137,7 @@
               iframes. Power-user use cases:
             </p>
             <ul>
-              <li>Writing a paper section (left pane) while consulting the library annotation (right pane).</li>
+              <li>Writing a manuscript section (left pane) while consulting the library annotation (right pane).</li>
               <li>Filing a PMR weekly entry (left pane) while looking at your tracker (right pane) for what to write.</li>
               <li>Editing a protocol (left pane) while reading the SOP in the lab notebook (right pane).</li>
               <li>Reviewing a task assigned in PMR (left pane) while skimming the originating PMR period (right pane).</li>
@@ -163,7 +163,7 @@
 
             <h3>The auto-flow you should know</h3>
             <ul>
-              <li><strong>Write in the paper builder →</strong> a pending tracker entry auto-creates. Confirm hours in the tracker; the entry rolls up to the PMR Activity block at week's end.</li>
+              <li><strong>Write in the Manuscript Builder →</strong> a pending tracker entry auto-creates. Confirm hours in the tracker; the entry rolls up to the PMR Activity block at week's end.</li>
               <li><strong>Save a lab notebook entry →</strong> a pending tracker entry auto-creates. Same flow.</li>
               <li><strong>Click <i data-hi="pin"></i> PMR on an image in the lab notebook →</strong> the image becomes a figure-review card in your next PMR period, with editable caption + comment thread + an auto-link back to the notebook entry.</li>
               <li><strong>Admin assigns a task to you in PMR →</strong> red badge appears on your Tasks Inbox tab. Tracker entry materializes when you next open the tasks dashboard. PMR provenance chip on the task deep-links back.</li>
@@ -176,8 +176,8 @@
               <strong>Implication for how you work:</strong> stop manually
               capturing things twice. Don't write a notebook entry then
               re-paste the image into PMR — flag it. Don't open the tracker
-              and type "wrote paper for 2 hrs" — just write in the paper
-              builder; the pending entry will be waiting for you to confirm
+              and type "wrote paper for 2 hrs" — just write in the Manuscript
+              Builder; the pending entry will be waiting for you to confirm
               hours. Most "I forgot to log that" failure modes vanish once
               you trust this layer.
             </p>
@@ -271,8 +271,8 @@
           <section class="training-section" id="sec-shortcuts">
             <h2>8. Power-user shortcuts &amp; non-obvious moves</h2>
             <ul>
-              <li><strong>Cmd+K in the paper builder</strong> opens the citation popover. Click multiple rows to multi-pick; the picker wraps them into a single <code>[@k1; @k2; @k3]</code> Pandoc citation group. Click an existing chip in the body to edit its keys.</li>
-              <li><strong>Click a citation chip</strong> in any paper-builder paragraph to open the edit popover pre-filled with that group's keys.</li>
+              <li><strong>Cmd+K in the Manuscript Builder</strong> opens the citation popover. Click multiple rows to multi-pick; the picker wraps them into a single <code>[@k1; @k2; @k3]</code> Pandoc citation group. Click an existing chip in the body to edit its keys.</li>
+              <li><strong>Click a citation chip</strong> in any Manuscript Builder paragraph to open the edit popover pre-filled with that group's keys.</li>
               <li><strong>Brand-dropdown switch</strong> (Section 3) — fastest workflow switching.</li>
               <li><strong>⊟ Split with workflow context</strong> — the split-view link in the workflow strip auto-pre-fills the right pane with the <em>next</em> workflow page. One click = two panes.</li>
               <li><strong><i data-hi="pin"></i> PMR badge</strong> on every notebook image — instant figure-review flagging, instead of pasting the image into PMR by hand.</li>
@@ -326,18 +326,18 @@
               </div>
 
               <div class="rm-quiz-item" data-correct="auto-pending">
-                <div class="question">You wrote a paper draft for 90 minutes. How does that time get into your activity log?</div>
+                <div class="question">You wrote a manuscript draft for 90 minutes. How does that time get into your activity log?</div>
                 <div class="choices">
                   <button data-choice="manual">Open the tracker, click "+ New entry", type "wrote paper for 1.5h"</button>
                   <button data-choice="pmr">Wait for the next PMR and write it into a weekly entry</button>
                   <button data-choice="auto-pending">It's already there — a pending tracker entry was auto-created; confirm hours on it</button>
                   <button data-choice="never">It doesn't — paper-writing isn't tracked</button>
                 </div>
-                <div class="explain"><strong>It's already there.</strong> The paper-builder fires V3.160 ActivitySignals that idempotently upsert a pending tracker entry. You confirm hours on it in the tracker's pending banner; never type the work twice.</div>
+                <div class="explain"><strong>It's already there.</strong> The Manuscript Builder fires V3.160 ActivitySignals that idempotently upsert a pending tracker entry. You confirm hours on it in the tracker's pending banner; never type the work twice.</div>
               </div>
 
               <div class="rm-quiz-item" data-correct="multipick">
-                <div class="question">You want to drop three citations as a single Pandoc group <code>[@k1; @k2; @k3]</code> into a paragraph in the paper builder. Fastest path?</div>
+                <div class="question">You want to drop three citations as a single Pandoc group <code>[@k1; @k2; @k3]</code> into a paragraph in the Manuscript Builder. Fastest path?</div>
                 <div class="choices">
                   <button data-choice="paste">Type the string by hand</button>
                   <button data-choice="library">Open Library, copy keys, paste</button>
@@ -402,7 +402,7 @@
               <label><input type="checkbox"> I use ⊟ Split for any task that needs two RM pages visible at once.</label>
               <label><input type="checkbox"> I drag-reorder the strip chips so my most-used pages sit on the left.</label>
               <label><input type="checkbox"> I have at least one custom workflow saved that fits my actual workday.</label>
-              <label><input type="checkbox"> I use Cmd+K multi-pick to drop citation groups in the paper builder, never typing keys by hand.</label>
+              <label><input type="checkbox"> I use Cmd+K multi-pick to drop citation groups in the Manuscript Builder, never typing keys by hand.</label>
               <label><input type="checkbox"> I click <i data-hi="pin"></i> PMR on notebook images instead of pasting into PMR weekly entries.</label>
               <label><input type="checkbox"> I file PMR weekly entries Fridays without being chased.</label>
               <label><input type="checkbox"> When something blocks me, I write it in the PMR Barriers block the same day — not "later."</label>

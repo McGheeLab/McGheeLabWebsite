@@ -321,7 +321,7 @@
         ${ann.kind === 'figure' ? `
           <div class="ann-eq-block">
             ${ann.name ? `<div class="ann-eq-name">${ICON.svg('photo')} ${_esc(ann.name)}</div>` : ''}
-            ${(ann.image && ann.image.download_url) || ann.snip_data_uri ? `<img class="ann-eq-snip" src="${_esc((ann.image && ann.image.download_url) || ann.snip_data_uri)}" alt="Figure snipped from the paper" title="Captured figure — available in the paper builder's Figure board" loading="lazy">` : ''}
+            ${(ann.image && ann.image.download_url) || ann.snip_data_uri ? `<img class="ann-eq-snip" src="${_esc((ann.image && ann.image.download_url) || ann.snip_data_uri)}" alt="Figure snipped from the paper" title="Captured figure — available in the Manuscript Builder's Figure board" loading="lazy">` : ''}
           </div>` : ''}
         ${quote ? `<blockquote class="ann-quote">${_esc(quote.slice(0, 600))}${quote.length > 600 ? '…' : ''}</blockquote>` : ''}
         ${ann.comment && section !== 'comment' ? `<div class="ann-comment">${_esc(ann.comment)}</div>` : ''}
