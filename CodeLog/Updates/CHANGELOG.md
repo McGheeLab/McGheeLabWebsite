@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.135] — 2026-12-04 — "/" in a paragraph, who last changed it, the feature's settings (phase 6, part 3)
+
+Plan: [CodeLog/ClaudesPlan/V4.135_manuscript_slash_settings.md](../ClaudesPlan/V4.135_manuscript_slash_settings.md).
+The last part of phase 6 of the paper program.
+
+### Added
+- **`paper-core-pickers.js`**: `P.inserts` (the right-click menu's inserts by name) and `P.openInsert(kind, x, y)`,
+  for a host's own menu.
+- **`manuscript.js`**: `/` at the start of a word in a paragraph (a page's or a card's) opens **Insert in the
+  paragraph** (citation, footnote, inline equation, equation, figure, table and section references) in the notebook's
+  own picker; the pick takes the `/`'s place, Escape leaves it. `loadLastBy(S)` reads the job's
+  `yjs_control/lastBy` once a session and each name once; `MS.lastBy()`, `MS.retune()`.
+- **`lab-mode.js` §20**: who last changed a paragraph, on hover, on the page (`.lab-para-by`); two settings, **The
+  page's column** (Narrow, Normal, Wide) and **Who last changed a paragraph** (On hover, Hidden), which an open page
+  follows at once; `/` in the keys list.
+- **`manuscript.css`**: the column widths.
+
+### Fixed
+- **`manuscript.js`**: the feature's settings (beside a note on the left or right; paragraphs open as) were never
+  read: the host looked for the notebook's feature switchboard on the window, where a top-level `const` is not.
+
+### Tests
+- `v4133-manuscript.run.mjs`: step Q (the fixture credits the co-author with a paragraph): 64 checks, all passing.
+
 ## [V4.134] — 2026-12-04 — A paragraph of a paper on a note's canvas (phase 6, part 2)
 
 Plan: [CodeLog/ClaudesPlan/V4.134_manuscript_paragraph_card.md](../ClaudesPlan/V4.134_manuscript_paragraph_card.md).

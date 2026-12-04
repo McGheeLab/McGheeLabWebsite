@@ -2171,7 +2171,7 @@
    "id": "scientia.manuscript",
    "name": "Manuscripts in the lab notebook (a paper you write in RM, written in Scientia too)",
    "side": "shared",
-   "summary": "Phase 6 of the paper program (V4.133): one paper, two doors. A paper you write in RM's paper builder opens in the lab notebook as a page per section (#/manuscript/<paper>/<section>), with the paper core's toolbar, pickers, comments, presence and locks, citations from the lab library; beside a note in half the window; a section card in a note (+ Insert → Manuscript section…, /manuscript); the project's Portfolio pane lists its sections from the latest version. V4.134: Break out puts a paragraph on a note as a card that is the paragraph (kind rmpara), written in either place, wired like any component, its own Outline / Prose, Put it back when it leaves the paper; Links on the page lists what each paragraph is wired to. rm/scientia/manuscript.js loads the paper core into Scientia's document on first use, on the website only; lab-mode.js section 20 registers the route, the card, the Portfolio parts and the feature.",
+   "summary": "Phase 6 of the paper program (V4.133): one paper, two doors. A paper you write in RM's paper builder opens in the lab notebook as a page per section (#/manuscript/<paper>/<section>), with the paper core's toolbar, pickers, comments, presence and locks, citations from the lab library; beside a note in half the window; a section card in a note (+ Insert → Manuscript section…, /manuscript); the project's Portfolio pane lists its sections from the latest version. V4.134: Break out puts a paragraph on a note as a card that is the paragraph (kind rmpara), written in either place, wired like any component, its own Outline / Prose, Put it back when it leaves the paper; Links on the page lists what each paragraph is wired to. V4.135: / at the start of a word in a paragraph offers the paper's inserts (citation, footnote, inline equation, references); hovering a paragraph says who last changed it (the paper job's lastBy record); settings for the page's column and that line. rm/scientia/manuscript.js loads the paper core into Scientia's document on first use, on the website only; lab-mode.js section 20 registers the route, the card, the Portfolio parts and the feature.",
    "keywords": [
     "manuscript",
     "section page",
@@ -2181,7 +2181,9 @@
     "paper core host",
     "paragraph card",
     "break out",
-    "links"
+    "links",
+    "slash insert",
+    "last changed by"
    ],
    "paths": [
     "rm/scientia/manuscript.js",

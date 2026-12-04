@@ -238,6 +238,42 @@ export default async function run(page) {
     await main(page, () => window.SIS_MS.unbeside());
     save();
 
+    /* Q. (V4.135) the page: who last changed a paragraph (the job's record), its column, "/" in a paragraph */
+    await main(page, () => { FEAT.setTune('manuscript', 'width', 'wide'); App.go('#/manuscript/p1/sec-res'); });
+    await until(page, (sel) => document.querySelectorAll(sel).length >= 2, para(''), 20000);
+    await until(page, () => !!document.querySelector('.ms-main .pe-block[data-block-id="blk-r2"] .lab-para-by'), null, 10000);
+    out.q = await main(page, () => {
+      const by = document.querySelector('.ms-main .pe-block[data-block-id="blk-r2"] .lab-para-by'), root = by && by.closest('.ms-root');
+      return { by: by ? by.textContent : '', title: by ? by.title : '', wide: !!(root && root.classList.contains('ms-w-wide')), col: root ? getComputedStyle(root).getPropertyValue('--ms-col').trim() : '' };
+    });
+    await page.locator('.ms-main .pe-block[data-block-id="blk-r2"]').hover();
+    await page.waitForTimeout(300);
+    await shot(page, 'q-by');
+    await main(page, () => FEAT.setTune('manuscript', 'width', 'normal'));
+    await page.locator('.ms-main .pe-block[data-block-id="blk-r2"] .pe-paragraph-body-wrap .pe-block-content').click();
+    await page.keyboard.press(TO_END);
+    await page.keyboard.type(' and/or', { delay: 15 });
+    await page.waitForTimeout(400);
+    out.q.andOr = await page.evaluate(() => !!document.querySelector('.ovl'));
+    const slashOpen = () => until(page, () => Array.from(document.querySelectorAll('.ovl .modal h3')).some((e) => /Insert in the paragraph/.test(e.textContent)), null, 5000);
+    await page.keyboard.type(' /', { delay: 15 });
+    out.q.slash = !!(await slashOpen());
+    await shot(page, 'q-slash');
+    await page.keyboard.press('Escape');
+    await until(page, () => !document.querySelector('.ovl'), null, 3000);
+    await page.keyboard.type('2 /', { delay: 15 });
+    out.q.slash2 = !!(await slashOpen());
+    if (out.q.slash2) {
+      await page.locator('.ovl .pk-q').fill('cit');
+      await page.locator('.ovl .opt').first().click();
+      const cp = await until(page, () => Array.from(document.querySelectorAll('.ovl .modal h3')).some((e) => /Cite a paper from the lab library/.test(e.textContent)), null, 5000);
+      out.q.cite = !!cp;
+      if (cp) { await page.locator('.ovl .pk-q').fill('Traction'); await page.locator('.ovl .opt').first().click(); }
+    }
+    await page.waitForTimeout(2500);
+    out.qPaper = await holds('p1');
+    save();
+
     /* H. leaving: nothing on screen shows the paper (the card's note is not open either) */
     out.hBefore = await holds('p1');
     await main(page, () => { window.SIS_MS.closeAfter = 1500; App.go('#/portfolio'); });

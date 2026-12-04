@@ -19,6 +19,8 @@
        sessions()                                            the open papers, for the tests
        block(el, paperId, blockId, opts) → { unmount(), where() }   V4.134: one paragraph, for a card in a note
        where(paperId, blockId), putBack(paperId, sectionId, src, at), redecorate(paperId)   V4.134
+       lastBy(paperId, blockId) → { names, at } | null       V4.135: who last changed a paragraph (the paper's last version)
+       retune()                                              V4.135: a setting of the feature changed; the pages follow
      }
 
    What the host gives the core here, in place of the RM page's: the frame's own Firebase (cloud-sync.js signs in),
@@ -30,7 +32,7 @@
 (function () {
   'use strict';
   if (window.SIS_MS) return;
-  var V = 'V4.134';
+  var V = 'V4.135';
   var CORE_JS = ['/rm/js/icons.js', '/rm/js/paper-layout-rules.js', '/rm/js/paper-schemas.js', '/rm/js/paper-review-core.js',
     '/rm/js/paper-core-tokens.js', '/rm/js/paper-tree-build.js', '/rm/js/paper-core-session.js', '/rm/js/paper-core-render.js',
     '/rm/js/paper-core-bind.js', '/rm/js/paper-core-mount.js', '/rm/js/paper-core-comments.js', '/rm/js/paper-core-pickers.js',
@@ -185,7 +187,7 @@
       userName: function () { return profile.name || user.displayName || user.email || 'unknown'; },
     } });
     var st = S.st = session.state;
-    st.meta = meta; st.editable = !S.why; st.viewFilter = (window.FEAT && FEAT.tune && FEAT.tune('manuscript', 'view')) || 'mixed';
+    st.meta = meta; st.editable = !S.why; st.viewFilter = tune('view', 'mixed');
     var icon = function (el, name, text) { return window.ICON ? ICON.label(el, name, text) : (el.textContent = (text || '').trim()); };
     var iconSvg = function (name) { return window.ICON ? ICON.svg(name) : ''; };
     S.R = window.PaperCoreRender.create(session, {
@@ -336,6 +338,9 @@
         h('button.btn.xs', { type: 'button', title: 'Every tool, the figures, export and compile', on: { click: function () { openRM(BUILDER(X.paperId, X.sectionId)); } } }, 'Open in the paper builder')));
     el.replaceChildren(head, why, h('div.ms-tools', bar, viewSeg), h('div.ms-body', rail, h('div.ms-colwrap', col, foot), side));
     if (st.editable) { var unbar = S.P.mountToolbar(bar); X.offs.push(function () { try { unbar && unbar(); } catch (e) {} }); }   // a reader has no tools to use
+    applyWidth(el);                                     // V4.135 — Settings → Features → Manuscripts from RM: the page's column
+    slashOn(el, S);                                     // V4.135 — "/" in a paragraph
+    if (tune('by', 'on') !== 'off') loadLastBy(S);      // V4.135 — who last changed each paragraph, on hover
 
     function cur() { return sectionsOf(S).filter(function (s) { return s.id === X.sectionId; })[0] || null; }
     X.head = function () {
@@ -436,6 +441,7 @@
       X.one = S.Mo.mountBlock(blockId, { mode: opts.mode, onModeChange: opts.onModeChange,
         onGone: function () { if (opts.onGone) opts.onGone(); }, onPlace: function (f) { if (opts.onPlace) opts.onPlace(placeOf(S, f)); } });
       el.replaceChildren(X.one.el);
+      slashOn(el, S);   // V4.135
       if (X.one.gone() && opts.onGone) opts.onGone();
       if (opts.onReady) opts.onReady(S);
     }, function (err) { X.failed = true; if (!X.gone && opts.onFail) opts.onFail(err); });
@@ -477,11 +483,83 @@
   };
   MS.block = block; MS.placeOf = placeOf;
 
+  /* ── V4.135: "/" in a paragraph, who last changed one, the feature's settings ── */
+  /* FEAT is the notebook's top-level const: a name in the page's scope, not a property of the window (V4.133 looked
+   * for it on the window, so the side and view settings were never read) */
+  function tune(key, def) { try { return (typeof FEAT !== 'undefined' && FEAT.tune && FEAT.tune('manuscript', key)) || def; } catch (e) { return def; } }
+  function applyWidth(el) { var w = tune('width', 'normal'); el.classList.toggle('ms-w-narrow', w === 'narrow'); el.classList.toggle('ms-w-wide', w === 'wide'); }
+  /** A setting of the feature changed: the open pages follow at once. */
+  MS.retune = function () {
+    MS.surfaces.forEach(function (x) { if (x.card || !x.S) return; applyWidth(x.el); if (tune('by', 'on') !== 'off') loadLastBy(x.S); });
+    Object.keys(MS.papers).forEach(function (id) { MS.redecorate(id); });
+  };
+  /* "/" at the start of a word in a paragraph (the page's or a card's) offers the paper's inserts in the notebook's own
+   * picker: a citation, a footnote, an inline equation, a reference. The "/" is taken out when one is picked; closing
+   * the picker leaves it, as typed ("and/or" never opens it). */
+  function slashOn(root, S) {
+    root._msS = S;
+    if (root._msSlash) return;
+    root._msSlash = true;
+    root.addEventListener('input', function (e) {
+      var S = root._msS;
+      if (!S || !S.st.editable || !S.P || !S.P.inserts || e.inputType !== 'insertText' || e.data !== '/') return;
+      var ce = e.target && e.target.closest && e.target.closest('.pe-paragraph-body-wrap .pe-block-content');
+      if (!ce || !ce.isContentEditable) return;
+      var at = null; try { at = S.B.readRangeCharOffsets(ce); } catch (x) {}
+      if (!at || at.start !== at.end) return;
+      var src = S.B.serializeChipDom(ce), i = at.end;
+      if (src.charAt(i - 1) !== '/' || (i > 1 && !/\s/.test(src.charAt(i - 2)))) return;
+      var r = null; try { r = getSelection().getRangeAt(0).getBoundingClientRect(); } catch (x) {}
+      var hasR = !!(r && (r.left || r.top));
+      slashMenu(S, ce, i, hasR ? r.left : innerWidth / 2 - 160, hasR ? r.bottom + 4 : innerHeight / 3);
+    });
+  }
+  function slashMenu(S, ce, at, x, y) {
+    var picked = false;
+    var items = S.P.inserts.filter(function (k) { return k.kind !== 'value'; });   // values are placed in the paper builder (V4.133)
+    var m = modal({ title: 'Insert in the paragraph', actions: [{ label: 'Cancel' }],
+      onClose: function () { if (picked || !ce.isConnected) return; try { ce.focus(); S.B.setRangeCharOffsets(ce, at, at); } catch (e) {} },
+      body: optionPicker({ placeholder: 'Citation, footnote, equation, figure, table, section…',
+        items: function (q) { q = String(q || '').toLowerCase(); return items.filter(function (k) { return !q || (k.label + ' ' + k.sub + ' ' + k.kind).toLowerCase().indexOf(q) >= 0; }); },
+        render: function (k) { return h('div', h('b', k.label), h('span.s', ' ' + k.sub)); },
+        onPick: function (k) {
+          picked = true; m.close();
+          if (!ce.isConnected) return;
+          try { S.B.replaceParagraphRange(ce, at - 1, at, ''); } catch (e) { warn('slash', e); }
+          S.P.saveCaret();
+          if (k.kind === 'cite') cite(S, {}); else S.P.openInsert(k.kind, x, y);
+        } }) });
+    return m;
+  }
+  /* Who last changed each paragraph: the record the paper's job keeps with its versions
+   * (papers/{id}/yjs_control/lastBy), read once a session when a page first shows the paper, and each name once. */
+  function loadLastBy(S) {
+    if (S.lastByP) return S.lastByP;
+    S.names = S.names || {};
+    S.lastByP = S.db.doc('papers/' + S.paperId + '/yjs_control/lastBy').get().then(function (d) {
+      S.lastBy = (d.exists && (d.data() || {}).blocks) || {};
+      var uids = [];
+      Object.keys(S.lastBy).forEach(function (b) {
+        ((S.lastBy[b] && S.lastBy[b].by) || []).forEach(function (u) { if (u !== S.user.uid && !(u in S.names) && uids.indexOf(u) < 0) uids.push(u); });
+      });
+      return Promise.all(uids.slice(0, 12).map(function (u) {
+        return S.db.doc('users/' + u).get().then(function (x) { S.names[u] = (x.exists && (x.data() || {}).name) || ''; }, function () { S.names[u] = ''; });
+      }));
+    }).then(function () { MS.redecorate(S.paperId); }, function (e) { S.lastBy = {}; warn('lastBy', e); });
+    return S.lastByP;
+  }
+  MS.lastBy = function (paperId, blockId) {
+    var E = MS.papers[paperId], S = E && E.S, r = S && S.lastBy && S.lastBy[blockId];
+    if (!r || !r.by || !r.by.length) return null;
+    var at = r.at && r.at.toDate ? r.at.toDate() : (r.at ? new Date(r.at) : null);
+    return { names: r.by.map(function (u) { return u === S.user.uid ? 'You' : (S.names[u] || 'a co-author'); }), at: at };
+  };
+
   /* ── beside a note: the window in two, the note live in the other half (Freewrite's arrangement, the lab's classes) ── */
   var BES = null;
   MS.beside = function (paperId, sectionId, o) {
     MS.unbeside(true);
-    var side = (window.FEAT && FEAT.tune && FEAT.tune('manuscript', 'side')) === 'left' ? 'left' : 'right';
+    var side = tune('side', 'right') === 'left' ? 'left' : 'right';
     var box = h('div.ms-beside', { role: 'complementary', 'aria-label': 'Manuscript' });
     document.body.append(box); document.body.classList.add('ms-besides', 'ms-' + side);
     var hd = document.getElementById('hd'); box.style.top = Math.round(hd ? hd.getBoundingClientRect().bottom : 0) + 'px';

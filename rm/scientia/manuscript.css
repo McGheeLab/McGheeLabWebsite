@@ -42,6 +42,8 @@ svg.hi.hi-solid { fill: currentColor; stroke: none; }
 
 /* ── the page ── */
 .ms-root { --ms-col: 760px; display: flex; flex-direction: column; min-height: 100%; color: var(--ink); }
+.ms-root.ms-w-narrow { --ms-col: 640px; }   /* V4.135 — Settings → Features → Manuscripts from RM: the column */
+.ms-root.ms-w-wide { --ms-col: 960px; }
 .ms-wait, .ms-fail { padding: 32px 24px; color: var(--ink-3); font: 14px/1.5 var(--f-d); }
 .ms-fail { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
 .ms-fail b { color: var(--ink); font-size: 15px; }

@@ -13,6 +13,8 @@
  *   P.insertInlineEquation(id), P.insertFigureReference(fig), P.openCitations()
  *   P.autoAssignFloatLabel(blockId, 'fig:' | 'tab:'), P.sectionIdForInsert()
  *   P.hideContextMenu(), P.caret ({ savedEl, savedCaret, savedRange }), P.destroy()
+ *   P.inserts, P.openInsert(kind, x, y)   V4.135: the right-click menu's inserts by name (cite, footnote, inline-eq,
+ *                                    value, eq-ref, fig-ref, tab-ref, sec-ref), for a host's own menu
  *
  * host (all optional):
  *   notice(message)                  tell the writer why nothing happened (the RM page: a toast, not the browser's alert)
@@ -1474,8 +1476,34 @@
       _state.savedEl = null; _state.savedRange = null;
     }
 
+    /* V4.135 — the inserts the right-click menu offers, by name, for a host's own menu (the lab notebook's `/` at the
+     * start of a word in a paragraph). Save the caret first (saveCaret); the picker opens at (x, y) and inserts there. */
+    var INSERTS = [
+      { kind: 'cite', label: 'Citation', sub: 'A paper of the lab library', icon: 'books' },
+      { kind: 'footnote', label: 'Footnote', sub: 'A numbered note at the foot of the page' },
+      { kind: 'inline-eq', label: 'Inline equation', sub: 'One of the paper’s equations, in the sentence', icon: 'variable' },
+      { kind: 'value', label: 'Value', sub: 'A value key or an inventory item', icon: 'key' },
+      { kind: 'eq-ref', label: 'Equation reference', sub: 'Eq. N' },
+      { kind: 'fig-ref', label: 'Figure reference', sub: 'Fig. N', icon: 'photo' },
+      { kind: 'tab-ref', label: 'Table reference', sub: 'Table N', icon: 'table-cells' },
+      { kind: 'sec-ref', label: 'Section reference', sub: 'Section N' },
+    ];
+    function openInsert(kind, x, y) {
+      if (kind === 'cite') { _openCitationPopoverFallback(); return true; }
+      if (kind === 'footnote') { _toolbarInsertFootnote({ getBoundingClientRect: function () { return { left: x, bottom: y }; } }); return true; }
+      if (kind === 'inline-eq') { _openInlinePicker(x, y); return true; }
+      if (kind === 'value') { if (!host.openValuePicker) return false; host.openValuePicker(null, { x: x, y: y }); return true; }
+      if (kind === 'eq-ref') { _openRefPicker(x, y); return true; }
+      if (kind === 'fig-ref') { _openFigRefPicker(x, y); return true; }
+      if (kind === 'tab-ref') { _openTabRefPicker(x, y); return true; }
+      if (kind === 'sec-ref') { _openSectionRefPicker(x, y); return true; }
+      return false;
+    }
+
     return {
       caret: _state,
+      inserts: INSERTS,           // V4.135
+      openInsert: openInsert,     // V4.135
       mountToolbar: mountToolbar,
       bindContextMenu: bindContextMenu,
       openPicker: _openPicker,

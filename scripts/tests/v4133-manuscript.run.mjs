@@ -30,6 +30,8 @@
  *      beside it; twenty redraws of the note keep the caret; leaving writes the plain copy back; a wire to it is listed
  *      in Links; the paragraph removed greys the card, and Put it back restores it; the card keeps its own view; a note
  *      with a card opens on the card's copy without connecting.
+ *   Q (V4.135). Who last changed a paragraph, on hover, from the job's record; the column setting followed at once;
+ *      "/" at the start of a word opens the paper's inserts ("and/or" does not), Escape leaves it, a pick replaces it.
  *
  * Run (needs network for the Firebase SDK and KaTeX from their CDNs):
  *   cd scripts/tests
@@ -184,6 +186,8 @@ await raw(async (d) => {
   await setDoc(doc(d, 'projects/p1'), { id: 'p1', type: 'paper', title: 'Gel stiffness paper', status: 'drafting', lead_author: lead.name, lead_author_uid: lead.uid, lead_author_email: lead.email,
     coauthor_uids: [coau.uid], coauthor_emails: [coau.email], template_id: 'mebp-journal', paper_type: 'journal', target_journal: 'Soft Matter', updatedAt: Timestamp.now() });
   await setDoc(doc(d, 'papers/p1'), { authorUids: [lead.uid, coau.uid], mentorUids: [mentor.uid], title: 'Gel stiffness paper', status: 'drafting', is_library_entry: false, checkedOutByUid: null });
+  /* V4.135 — the job's record of who last changed each paragraph */
+  await setDoc(doc(d, 'papers/p1/yjs_control/lastBy'), { blocks: { 'blk-r2': { by: [coau.uid], at: Timestamp.fromMillis(Date.now() - 2 * 3600000), n: 1 } }, n: 1 });
   await setDoc(doc(d, 'papers/p1/yjs_snapshot/state'), { stateBase64: paperState(), seq: pad(Date.now() - 3600000) + '-cc-compac', savedAt: Timestamp.fromMillis(Date.now() - 3600000), savedBy: 'job' });
   await setDoc(doc(d, 'papers/p1/versions/000001'), { n: 1, kind: 'auto', atMs: Date.now() - 3600000, title: 'Gel stiffness over time', words: 15, label: '', note: '',
     sections: [{ id: 'sec-intro', label: 'Introduction', kind: 'introduction', status: 'draft', words: 7, hash: 'a', blocks: [] }, { id: 'sec-res', label: 'Results', kind: 'results', status: 'complete', words: 11, hash: 'b', blocks: [] }], libs: {}, v: 1 });
@@ -293,6 +297,14 @@ if (R) {
 
   section('P. the card\'s own view');
   eq('Outline, chosen on the card, is the card\'s', R.p, 'skeleton');
+
+  section('Q. (V4.135) the page: who last changed a paragraph, its column, "/" in a paragraph');
+  truthy('hovering a paragraph says who last changed it (the job\'s record; the name read once)', R.q && /Co Author/.test(R.q.by) && /^Last changed by Co Author/.test(R.q.title), JSON.stringify(R.q));
+  truthy('Settings → the page\'s column, Wide: the column is wider', R.q && R.q.wide && R.q.col === '960px', JSON.stringify(R.q));
+  truthy('"and/or" opens nothing', R.q && R.q.andOr === false, JSON.stringify(R.q));
+  truthy('"/" at the start of a word opens the paper\'s inserts', R.q && R.q.slash, JSON.stringify(R.q));
+  truthy('…Escape leaves the "/" as typed, and the next key follows it', R.qPaper && /and\/or \/2/.test(R.qPaper.text), R.qPaper && JSON.stringify(R.qPaper.text.slice(0, 400)));
+  truthy('…Citation opens the cite picker, and the pick takes the "/"\'s place', R.q && R.q.cite && R.qPaper && /and\/or \/2 \[@lee2023\]/.test(R.qPaper.text), R.qPaper && JSON.stringify(R.qPaper.text.slice(0, 400)));
 
   section('H. leaving');
   truthy('while open, the paper showed its writer present', R.hBefore && R.hBefore.presence.indexOf(lead.uid) >= 0, R.hBefore && JSON.stringify(R.hBefore.presence));

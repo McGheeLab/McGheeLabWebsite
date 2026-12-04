@@ -2849,7 +2849,7 @@
      use, on the website only; the installed app links to the lab site. Feature `manuscript` (Settings → Features).
      Not in the simple notebook. */
   try { if (!LAB.simple) (function () {
-    var DESK = !!window.SIS_DESKTOP, MS_V = '4.134';
+    var DESK = !!window.SIS_DESKTOP, MS_V = '4.135';
     var MSF = { v: {}, at: {}, ttl: 60 * 1000, last: null, page: null, p: null };
     LAB.manuscripts = MSF;
     function msOn() { try { return !FEAT || !FEAT.on || FEAT.on('manuscript'); } catch (e) { return true; } }
@@ -3033,7 +3033,11 @@
       var old = bar.querySelector('.lab-para-deco'); if (old) old.remove();
       if (ctx && ctx.solo) return;   // drawn in its card: the card is its place on the note
       var id = blockMap.get('id'), cards = cardsFor(S.paperId, id);
+      /* V4.135 — who last changed it, on hover (as of the paper's last version; Settings can hide it) */
+      var MSx = window.SIS_MS, lb = MSx && MSx.lastBy && FEAT.tune('manuscript', 'by') !== 'off' ? MSx.lastBy(S.paperId, id) : null;
+      var byWho = lb ? lb.names.slice(0, 2).join(', ') + (lb.names.length > 2 ? ' +' + (lb.names.length - 2) : '') : '';
       bar.appendChild(h('span.lab-para-deco',
+        lb ? h('span.lab-para-by', { title: 'Last changed by ' + lb.names.join(', ') + (lb.at ? ', ' + fmtWhen(lb.at) : '') + ' (as the paper’s last saved version has it)' }, byWho + (lb.at ? ' · ' + fmtWhen(lb.at) : '')) : null,
         cards.slice(0, 2).map(function (c) { var d = M.doc(c.docId); return h('a.lab-para-on', { href: '#/doc/' + encodeURIComponent(c.docId), title: 'This paragraph is on this note, as a card' }, 'On ' + ((d && d.title) || 'a note')); }),
         cards.length > 2 ? h('span.lab-para-more', '+' + (cards.length - 2)) : null,
         S.st.editable ? h('button.btn.xs.lab-para-out', { type: 'button', title: 'Put this paragraph on the note you had open, as a card to write in and wire', on: { click: function (e) { e.preventDefault(); e.stopPropagation(); breakOut(S, id); } } }, 'Break out') : null));
@@ -3168,10 +3172,13 @@
     PILL_ICONS.newspaper = "<path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5M6 7.5h3v3H6v-3Z\"/>";
     INS_PICS.manuscript = 'newspaper';
 
+    function retuneMs() { if (window.SIS_MS && SIS_MS.retune) SIS_MS.retune(); }   // V4.135 — open pages follow a setting
     if (FEAT && FEAT.def) FEAT.def({ id: 'manuscript', group: 'structures', label: 'Manuscripts from RM', isNew: true, presets: { simple: false, standard: true },
-      desc: 'A paper you write in RM’s paper builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the paper’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. Break out, on a paragraph, puts it on a note as a card that is the paragraph: write in it there, wire it like any component; Links, on the page, lists what is wired. A section card (+ Insert → Manuscript section…, or /manuscript) keeps a section in a note. It is the same paper as RM’s: what you write here is there at once. On the website; the installed app shows a card’s text.',
+      desc: 'A paper you write in RM’s paper builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the paper’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. Break out, on a paragraph, puts it on a note as a card that is the paragraph: write in it there, wire it like any component; Links, on the page, lists what is wired. Typing / at the start of a word in a paragraph offers citations, footnotes, equations and references; hovering a paragraph says who last changed it. A section card (+ Insert → Manuscript section…, or /manuscript) keeps a section in a note. It is the same paper as RM’s: what you write here is there at once. On the website; the installed app shows a card’s text.',
       tune: [{ key: 'side', label: 'Beside a note, on the', type: 'seg', def: 'right', opts: [['right', 'Right'], ['left', 'Left']] },
-        { key: 'view', label: 'Paragraphs open as', type: 'seg', def: 'mixed', opts: [['mixed', 'As last shown'], ['body', 'Prose'], ['skeleton', 'Outline']] }],
+        { key: 'view', label: 'Paragraphs open as', type: 'seg', def: 'mixed', opts: [['mixed', 'As last shown'], ['body', 'Prose'], ['skeleton', 'Outline']] },
+        { key: 'width', label: 'The page’s column', type: 'seg', def: 'normal', opts: [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']], changed: retuneMs },
+        { key: 'by', label: 'Who last changed a paragraph', type: 'seg', def: 'on', opts: [['on', 'On hover'], ['off', 'Hidden']], changed: retuneMs }],
       preview: function () {
         return [h('div.lab-ms', h('div.lab-ms-k', 'Manuscript section'), h('div.lab-ms-t', 'Results'), h('div.lab-ms-p', 'Granular hydrogels for printed tissue'),
           h('div.lab-ms-l', 'Gels reached 30 kPa after 10 min of exposure (Fig. 2a) [Smith 2024].'), h('div.lab-ms-m', 'draft · 412 words')),
@@ -3184,7 +3191,7 @@
       var oShort = SHORT.items;
       SHORT.items = function () {
         var out = oShort.apply(SHORT, arguments);
-        [['Ctrl+K', 'Cite a paper from the lab library (elsewhere, Ctrl+K is Search)'], ['Ctrl+B', 'Bold'], ['Ctrl+I', 'Italic'], ['Ctrl+E', 'Code']].forEach(function (k) {
+        [['Ctrl+K', 'Cite a paper from the lab library (elsewhere, Ctrl+K is Search)'], ['/', 'At the start of a word: a citation, footnote, inline equation or reference'], ['Ctrl+B', 'Bold'], ['Ctrl+I', 'Italic'], ['Ctrl+E', 'Code']].forEach(function (k) {
           out.push({ g: 'ms', keys: [k[0]], d: k[1], feat: 'manuscript', tags: 'paper manuscript writing' });
         });
         return out;
@@ -3197,6 +3204,7 @@
       '.lab-para-live .pe-block{border:0;background:transparent;padding:0;margin:0;box-shadow:none}.lab-para-acts{gap:6px;flex-wrap:wrap;align-items:center}.lab-para-why{font:12px var(--f-d);color:var(--warn)}' +
       '.lab-para-deco{display:inline-flex;gap:4px;align-items:center;margin-left:6px}.lab-para-on{font:11px var(--f-m);color:var(--teal);background:var(--teal-soft);border-radius:4px;padding:1px 6px;text-decoration:none;white-space:nowrap}' +
       '.lab-para-more{font:11px var(--f-m);color:var(--ink-3)}' +
+      '.lab-para-by{font:11px var(--f-m);color:var(--ink-3);white-space:nowrap;opacity:0;transition:opacity .15s}.pe-block:hover .lab-para-by,.pe-block:focus-within .lab-para-by{opacity:1}' +
       '.lab-ms{display:flex;flex-direction:column;gap:4px;padding:6px 12px 10px}.fpv .lab-ms,.lab-ms.pv{padding:2px 0}.lab-ms-k{font:600 10px var(--f-m);letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}' +
       '.lab-ms-t{font:600 15px/1.25 var(--f-d);color:var(--ink)}.lab-ms-p{font:12px/1.35 var(--f-d);color:var(--ink-3)}' +
       '.lab-ms-l{font:13px/1.45 var(--f-b);color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.lab-ms-m{font:11px var(--f-m);color:var(--ink-3)}.lab-ms .row{gap:6px;margin-top:4px}' +
