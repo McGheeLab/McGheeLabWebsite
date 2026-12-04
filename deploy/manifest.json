@@ -2954,8 +2954,8 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-04T03:07:48-07:00",
-   "sha256": "5e121438130da14de400a034b91c98a82895cd989bdc407aa50dd754d0008f55",
+   "deployedAt": "2026-12-04T08:42:43-07:00",
+   "sha256": "2f37e44d3c21ff9e665b4754c4aa9a67ca656955d5202733d943c35f3b111010",
    "size": 83,
    "via": "verify"
   },
@@ -4394,9 +4394,9 @@
    "via": "verify"
   },
   "rm/js/paper-core-mount.js": {
-   "deployedAt": "2026-12-04T02:47:50-07:00",
-   "sha256": "6f0d569678273cb77ee80bbb04693505df20622a2a76623c80d7887c5151529b",
-   "size": 45149,
+   "deployedAt": "2026-12-04T08:42:43-07:00",
+   "sha256": "f7145d9c206c6a4981c2d792711ec44c50e56f71871c23e6277bfe0a1d72dbfc",
+   "size": 45103,
    "via": "verify"
   },
   "rm/js/paper-core-pickers.js": {
@@ -4412,9 +4412,9 @@
    "via": "verify"
   },
   "rm/js/paper-core-session.js": {
-   "deployedAt": "2026-12-04T01:10:54-07:00",
-   "sha256": "dfdaef18221a88380430762767b09075882efae88e054511ff25b3b65ab4082e",
-   "size": 72637,
+   "deployedAt": "2026-12-04T08:42:43-07:00",
+   "sha256": "bee631e7338885db94deda159f7bf1e10a8343ba1d16da691b96c65b469194fb",
+   "size": 70756,
    "via": "verify"
   },
   "rm/js/paper-core-tokens.js": {
@@ -4430,9 +4430,9 @@
    "via": "verify"
   },
   "rm/js/paper-editor.js": {
-   "deployedAt": "2026-12-04T01:26:39-07:00",
-   "sha256": "5a6a573b24ecd2b18a9620c8ef1d3f3e6ac9cf2a726bcb094d247e601d9019d8",
-   "size": 192359,
+   "deployedAt": "2026-12-04T08:42:43-07:00",
+   "sha256": "7e0c2a9f32b80fd205c7659d768f181f80a7b57c8f25ff3d113f6b833d07f045",
+   "size": 178913,
    "via": "verify"
   },
   "rm/js/paper-equations.js": {
@@ -4466,9 +4466,9 @@
    "via": "baseline"
   },
   "rm/js/paper-export-tex.js": {
-   "deployedAt": "2026-10-26T11:38:39-07:00",
-   "sha256": "969521ad0e2cae27142d905063a6d94e518bb7cb5e1f8b95a3bcacd88b890772",
-   "size": 139008,
+   "deployedAt": "2026-12-04T08:42:43-07:00",
+   "sha256": "228094e9080c10252aa33d208283ec3f8ade3225623ebc4aa2b51c5e36a2622c",
+   "size": 138161,
    "via": "verify"
   },
   "rm/js/paper-export.js": {
@@ -6764,8 +6764,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-04T03:07:48-07:00",
-   "sha256": "a74baf00d892392b96b1d7921111409d036bec24e9b1414f3f9614fffc25d31a",
+   "deployedAt": "2026-12-04T08:42:43-07:00",
+   "sha256": "5f7d0abb54a40e0790f90fb6f46bcb091aa92daf285aa819eb8f909a2c13cd1f",
    "size": 10270,
    "via": "verify"
   },
