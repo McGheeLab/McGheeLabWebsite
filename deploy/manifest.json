@@ -2954,8 +2954,8 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-04T00:30:12-07:00",
-   "sha256": "3a01b53529fe70ada40a4e46f3f1150615756314c5b403bb6fce6bde5aeb62f0",
+   "deployedAt": "2026-12-04T00:40:12-07:00",
+   "sha256": "d527f8a66f690e5c43f5cc7a49b6587dffc8d20a228badf00fe0613ecae7157a",
    "size": 83,
    "via": "verify"
   },
@@ -4375,6 +4375,18 @@
    "size": 11601,
    "via": "baseline"
   },
+  "rm/js/paper-core-bind.js": {
+   "deployedAt": "2026-12-04T00:40:12-07:00",
+   "sha256": "6dcb5483b0a4701c8e8a2689ce286991a337f8195498e2b64273f4125048ab6d",
+   "size": 53353,
+   "via": "verify"
+  },
+  "rm/js/paper-core-render.js": {
+   "deployedAt": "2026-12-04T00:40:12-07:00",
+   "sha256": "5b4479048a07eb57ed95052b31605b0291a6117c8e2168f28b24fcb31e4675f1",
+   "size": 34597,
+   "via": "verify"
+  },
   "rm/js/paper-core-session.js": {
    "deployedAt": "2026-12-04T00:30:12-07:00",
    "sha256": "f124dfbd627cfbe0c20de3acc4714354028c81dd499abc975e5b5edce86e1a1c",
@@ -4394,9 +4406,9 @@
    "via": "verify"
   },
   "rm/js/paper-editor.js": {
-   "deployedAt": "2026-12-04T00:30:12-07:00",
-   "sha256": "b68150dabe339168d09c24666d535fe0be808a26e3587c9abfc1b76a701d4863",
-   "size": 335617,
+   "deployedAt": "2026-12-04T00:40:12-07:00",
+   "sha256": "ec75073f0e2b634f8dc6a95dc79e6197cb5c47859f08b94c53cdff45e6f2a4f2",
+   "size": 264371,
    "via": "verify"
   },
   "rm/js/paper-equations.js": {
@@ -5666,9 +5678,9 @@
    "via": "baseline"
   },
   "rm/pages/paper-builder.html": {
-   "deployedAt": "2026-12-04T00:22:56-07:00",
-   "sha256": "33b6b381d6574be312c248e203dde1c09001241fc8ee4afa01dd152908617e9e",
-   "size": 24954,
+   "deployedAt": "2026-12-04T00:40:12-07:00",
+   "sha256": "49dfa8f4a51eaa7823ee31b756aacd9d61706bca99bbb531c6a437f05cf6f22f",
+   "size": 25110,
    "via": "verify"
   },
   "rm/pages/paper-editor.html": {
@@ -6716,8 +6728,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-04T00:30:12-07:00",
-   "sha256": "071b0d47e4c23be8b42b5a53cad7fccfbd528b87b103e8fde863a98e37b1ecd0",
+   "deployedAt": "2026-12-04T00:40:12-07:00",
+   "sha256": "119b44625f8df75c3bf6547d6d3af02783164f958e8bdbc41285514a76f2ba03",
    "size": 10270,
    "via": "verify"
   },
