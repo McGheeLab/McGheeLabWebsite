@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.126] — 2026-12-04 — Paper core, slice 3: a paper's session holds its state, its lookups and its changes
+
+Plan: [CodeLog/ClaudesPlan/V4.126_paper_core_session.md](../ClaudesPlan/V4.126_paper_core_session.md). Phase 5 of
+the paper program, slice 3 of 9. RM page files only; nothing a person sees changes.
+
+### Changed
+- **`rm/js/paper-core-session.js`** (new): `PaperCoreSession.create({ paperId, host })`. The open paper's `state`
+  and 78 functions moved from `paper-editor.js` without rewriting: the lookups (sections, blocks, unplaced figures
+  and tables, values, section references, numbering of equations, figures and tables, cited keys) and every change
+  to sections and blocks (add, delete, move, place, unplace, status, values). What came from outside now comes
+  through the host: `notice`, `confirm`, `userName`, `emit`.
+- One tree builder: the editor's copies of `appendSectionFromTree`, `appendBlockFromTree` and `_writeAttrValue`
+  (identical to `paper-tree-build.js` line for line) are gone; the session calls `PaperTreeBuild`.
+- `paper-editor.js` (8,883 → 7,327 lines) creates the session at boot; `state` is the session's, and each moved
+  name points at the session's function. `paper-builder.html` loads the tree builder and the session first.
+
+### Tests
+- `scripts/tests/paper-core-session.test.mjs` (42, Node, real Yjs): every move keeps a table's cells, a figure's
+  panels and a paragraph's text; delete asks the host; a co-author in a paragraph stops its deletion; two sessions
+  share nothing.
+
 ## [V4.125] — 2026-12-04 — Paper core, slice 2: the paragraph token grammar, read in one place
 
 Plan: [CodeLog/ClaudesPlan/V4.125_paper_core_tokens.md](../ClaudesPlan/V4.125_paper_core_tokens.md). Phase 5 of the

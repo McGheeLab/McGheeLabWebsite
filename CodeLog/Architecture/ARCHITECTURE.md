@@ -1,6 +1,8 @@
 # Architecture
 
-**Version:** V4.125 (Paper core, slice 2 of 9: `rm/js/paper-core-tokens.js` `PaperCoreTokens.render(text, 'prose' | 'chips', R)` reads the paragraph token grammar in one place (the scanner decides what a token is and where it ends; the renderers `R` draw it); the editor's `renderParagraphHtml` and `renderChipsOnlyHtml` are that scanner with its chip renderers; held to a golden corpus of 673 paragraphs recorded before the move — see the paper builder section)
+**Version:** V4.126 (Paper core, slice 3 of 9: `rm/js/paper-core-session.js` `PaperCoreSession.create({ paperId, host })` holds an open paper's `state`, its lookups and every change to its sections and blocks (78 functions moved from `paper-editor.js` unchanged); what came from outside comes through `host` (`notice`, `confirm`, `userName`, `emit`); the editor's copy of the tree builder is gone, `paper-tree-build.js` is the one — see the paper builder section)
+
+**Prior:** V4.125 (Paper core, slice 2 of 9: `rm/js/paper-core-tokens.js` `PaperCoreTokens.render(text, 'prose' | 'chips', R)` reads the paragraph token grammar in one place (the scanner decides what a token is and where it ends; the renderers `R` draw it); the editor's `renderParagraphHtml` and `renderChipsOnlyHtml` are that scanner with its chip renderers; held to a golden corpus of 673 paragraphs recorded before the move — see the paper builder section)
 
 **Prior:** V4.124 (Paper core, slice 1 of 9: `scripts/paper_core_gate.mjs` fails when a core file (`rm/js/paper-core-*.js`) opens a browser dialog, sets the address or title, looks up an element by id, sends or hears a window-wide `paper-*` event or reads a page global, or a core stylesheet styles outside `.pe-`; the files the core is cut from are a ratchet in `scripts/paper_core_gate.json`; `scripts/tests/lib/fake-firestore.js` a test stand-in that bills reads, writes and listeners as Firestore does and is checked against the emulator — see the paper builder section)
 
@@ -367,6 +369,7 @@ lowers them; `--where <file> [check]` lists each finding). Tests that mount the 
 
 | Core file | Since | What it is |
 |---|---|---|
+| `paper-core-session.js` | V4.126 | An open paper: `PaperCoreSession.create({ paperId, host })` → `s.state` (connection, Yjs types, who may edit, presence, filters), the lookups (sections, blocks, unplaced figures and tables, values, section references, numbering, cited keys) and the changes (add, delete, move, place and unplace blocks and sections; status; values), each one Yjs transaction. `host`: `notice(msg)`, `confirm(msg)`, `userName()`, `emit(name)`. The RM editor creates one at boot and its `state` is `s.state`. Blocks are built by `paper-tree-build.js`, the one tree builder. |
 | `paper-core-tokens.js` | V4.125 | The paragraph token grammar: `render(text, 'prose' \| 'chips', R)`, `bracketAt`, `findFootnoteEnd`, `escape`. The editor's two paragraph renderers are it with the editor's chip renderers. `paragraphTextToTex` (export) and the Document view still read tokens their own way. A change to what counts as a token must pass `scripts/tests/paper-tokens-golden.html` against the recorded corpus, or be recorded again on purpose (`paper-tokens-golden.run.mjs --record`) with the reason in the changelog. |
 
 ### Yjs is one file in the repo (V4.120)

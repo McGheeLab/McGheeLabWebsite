@@ -5,7 +5,7 @@
    "dialog": 24,
    "navigate": 7,
    "byId": 27,
-   "paperEvent": 20,
+   "paperEvent": 18,
    "hostGlobal": 248
   },
   "rm/js/paper-blocks.js": {

@@ -307,6 +307,10 @@
       ];
       var editorScripts = [
         '/rm/js/paper-yjs.js',
+        // V4.126 — the one tree builder, and the paper's session (its
+        // state, lookups and changes); paper-editor.js creates it at boot.
+        '/rm/js/paper-tree-build.js',
+        '/rm/js/paper-core-session.js',
         // E1 — shared lazy loader for the vendored MathLive visual
         // equation editor (also used by the library reader).
         '/rm/js/mathlive-loader.js',

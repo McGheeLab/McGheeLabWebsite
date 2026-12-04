@@ -1,17 +1,11 @@
 /* paper-tree-build.js — self-contained bundle-tree → Yjs builder.
  *
- * The paper EDITOR owns the canonical builders (appendSectionFromTree /
- * appendBlockFromTree / _writeAttrValue in paper-editor.js). But the V3.490
- * import engine runs on the LIST page, off a headless PaperYjs connection,
- * where paper-editor.js is not loaded. Rather than refactor that large,
- * much-debugged file, this module re-implements the SAME builder contract as a
- * standalone, dependency-light unit (only window.PaperSchemas.shortId), so the
- * import engine can materialize a paper into a fresh Y.Doc without the editor.
- *
- * The two builders MUST stay behaviorally identical; `test-tree-build.js`
- * round-trips a bundle (PaperExportBundle.serialize shape → buildInto →
- * re-read) and asserts ids + deep `{__ytype}` attrs survive, matching
- * appendBlockFromTree's contract (paper-editor.js:476-522, :1738-1790).
+ * The one builder of sections and blocks from a tree. It was written (V3.490) as a copy of the editor's
+ * appendSectionFromTree / appendBlockFromTree / _writeAttrValue so the import engine could build a paper on the list
+ * page without the editor; since V4.126 the editor's session (rm/js/paper-core-session.js) calls this file and the
+ * copies are gone (they had stayed identical line for line). Depends only on window.PaperSchemas.shortId.
+ * `paper-bundle-roundtrip.test.mjs` round-trips every fixture through it, and `paper-core-session.test.mjs` runs
+ * the editor's moves on it.
  *
  * Public API (window.PaperTreeBuild):
  *   writeAttrValue(parent, key, snap, Y)
@@ -41,7 +35,6 @@
     return prefix + Math.random().toString(36).slice(2, 10);
   }
 
-  /* Mirrors paper-editor.js `_writeAttrValue` (:1738-1790) exactly. */
   function writeAttrValue(parent, key, snap, Y) {
     if (snap == null) { parent.set(key, snap); return; }
     if (typeof snap === 'string' || typeof snap === 'number' || typeof snap === 'boolean') { parent.set(key, snap); return; }
@@ -75,7 +68,6 @@
     parent.set(key, snap);   // plain object/array — store as-is
   }
 
-  /* Mirrors paper-editor.js `appendBlockFromTree` (:476-522). */
   function appendBlock(childrenArr, blk, Y) {
     var m = new Y.Map();
     childrenArr.push([m]);
@@ -139,7 +131,6 @@
     });
   }
 
-  /* Mirrors paper-editor.js `appendSectionFromTree` (:444-474). */
   function appendSection(sectionsArr, sec, Y) {
     var m = new Y.Map();
     sectionsArr.push([m]);

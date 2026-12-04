@@ -151,7 +151,10 @@ record $rc "paper-review-core"
 # queries against the emulator. V4.125: the paragraph token grammar
 # (rm/js/paper-core-tokens.js) read by name, and every chip covering exactly
 # its source; layer 6 checks the editor draws the recorded corpus as before.
-for t in paper-core-gate fake-firestore paper-core-tokens; do
+# V4.126: a paper's session (rm/js/paper-core-session.js) on real Yjs: every
+# move keeps a block's content, refusals go to the host, two sessions share
+# nothing.
+for t in paper-core-gate fake-firestore paper-core-tokens paper-core-session; do
   out=$(node scripts/tests/$t.test.mjs 2>&1); rc=$?
   printf '   %-44s %s\n' "$t.test.mjs" "$(echo "$out" | grep -E 'passed,' | tail -1)"
   echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
