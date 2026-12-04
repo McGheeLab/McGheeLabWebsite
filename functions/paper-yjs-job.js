@@ -9,6 +9,10 @@
                      open   an open that read 150 or more edits
                      leave  a tab that wrote was hidden or closed
                      now    an author or an admin asks; skips the wait
+                   V4.121: with version: { label, note } (or { kind:
+                   'compiled' }) an author asks for a version of the paper
+                   as it is now; { attach: n, compile: id } names the
+                   compile a 'compiled' version was taken for.
                    Answers an author, a mentor or an admin of that paper.
                    GET is a health probe.
 
@@ -43,6 +47,7 @@ const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const Y = require('yjs');
 const core = require('./paper-yjs-job-core');
+const versions = require('./paper-version-write');   // V4.121 — a run that changed the content writes a version
 
 function env() {
   return {
@@ -51,6 +56,7 @@ function env() {
     FieldValue: FieldValue,
     now: Date.now,
     log: console,
+    versions: versions,
     verifyIdToken: (token) => getAuth().verifyIdToken(token),
   };
 }

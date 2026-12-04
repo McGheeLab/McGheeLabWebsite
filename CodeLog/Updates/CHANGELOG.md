@@ -4,6 +4,87 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.121] — 2026-12-04 — Paper builder: versions kept automatically, with who changed which paragraph; a Versions panel that compares any two word by word
+
+Plan: [CodeLog/ClaudesPlan/V4.121_paper_versions.md](../ClaudesPlan/V4.121_paper_versions.md). Phase 2 of the paper
+program, the improvement Alex named first ("the paper versioning and how we track changes"). RM and Cloud Functions.
+
+**Deploys still needed, by hand.** Until they are, the panel opens, shows the draft and the earlier snapshots, and
+Save version saves a snapshot the old way and says so.
+1. `firebase deploy --only firestore:rules`
+2. `firebase deploy --only functions:paperYjsJob,functions:paperYjsSweep`
+
+### What was missing
+- A version existed only if someone made one, through three browser prompts; each was a whole copy of the editor's
+  state; there was no list with authors, no preview, no comparison (audit B1, B3).
+- Nothing recorded who changed what (B2). The training page said the builder "tracks revisions" (B5).
+
+### Added
+- **The job writes versions** (`functions/paper-version-write.js`, called from `paper-yjs-job-core.js` after the saved
+  state is written): `papers/{id}/versions/{000012}` holds an index of the paper (per section a hash and, in order,
+  each block's id and hash), what changed since the version before, the uids whose edits did it and their names;
+  `papers/{id}/versionBlobs/{hash}` holds one section's content as canonical JSON, named by its SHA-256 and written
+  once; `papers/{id}/yjs_control/lastBy` says who last changed each paragraph. Kinds: `auto` (a fold changed the
+  content), `named` (an author asked), `compiled` (a compile started on content no version held yet; a compile of
+  unchanged content is noted on the version that holds it, `compiles`). A version much smaller than the one before
+  and sharing none of its sections is flagged.
+- **Who changed what**: while the job replays the edits it has not folded, in commit order, `watch()` notes where each
+  author's changes landed, which blocks are new in a list that changed (content that arrives whole, as with a new
+  section or an import, is otherwise nobody's) and which are gone from it; the new index is then compared with the
+  last version's. The comparison is by content, so a moved paragraph (a delete and a re-insert in Yjs) is recorded
+  as moved and nobody is credited with rewriting it.
+- **A version cannot cost a fold**: the watcher swallows its own errors; the write is its own step after the saved
+  state, anything it throws goes on the job's record (`versionError`), and it is given 60 seconds. A fold whose
+  version was not written hands its credits to the next (`carry`); one cut short before that is marked
+  (`changes.gap`).
+- `rm/js/paper-version-core.js`: canonical JSON, the index, `changeList` (from two indexes alone), a tokenizer in which
+  a citation, reference, value, footnote or `$…$` is one token, a Myers diff, and `compare` (changed, added, removed,
+  moved, split and joined paragraphs; a table's cells and a figure's caption; the libraries; the title). Shared with
+  the Cloud Functions as byte-equal copies in `functions/shared/` (`load.js`, `scripts/sync_functions_shared.mjs`).
+- `rm/js/paper-versions.js` + `rm/css/paper-versions.css`: the Versions panel. The list (the draft, versions newest
+  first, earlier snapshots on request); Changes or Text; "Compared with" the version before, the current draft, the
+  last named version, when I last looked, or any other; Save version (a label and a note, in the panel); Rename.
+  Classes are `.pver-` (`.pv-` is the PDF viewer's in `style.css`).
+- `PaperEditor.session()`: what a panel needs of the editor page, so the same panel can be opened elsewhere later.
+- `scripts/tests/paper-version-core.test.mjs` (49 checks); sections 23 and 24 of `paper-yjs-job.test.mjs` (and every
+  other section now runs with the version writer, as the deployed job does); sections I and J of the browser suite;
+  20 rule cases.
+
+### Changed
+- `functions/paper-yjs-job-core.js`: the folded document lives to the end of the run; `handleRequest` takes
+  `version: { label, note }`, `{ kind: 'compiled' }` and `{ attach: n, compile: id }` from an author or an admin.
+- `rm/js/paper-yjs.js`: `conn.requestJob(reason, extra)` writes what the page has typed first, then asks.
+- `rm/js/paper-editor.js`: the prompt-based versions dialog is gone; the Versions button shows for everyone who can
+  open the paper (a mentor reads versions); the old save and restore remain as two functions the panel calls (the
+  restore, admin only, behind a confirmation in the page).
+- `rm/js/paper-export.js`: a compile asks for a `compiled` version beside itself, never in its own way.
+- `rm/pages/paper-builder.html` (three scripts, one stylesheet); `rm/pages/training-paper-writing.html` (what the
+  builder actually keeps).
+- `firestore.rules`: `versions` (read: author, mentor, admin; an author may change `label` and `note` and must sign
+  the change with their uid and the server's time; nothing else from a browser) and `versionBlobs` (read only).
+
+### Reviewed before it was committed
+The same independent reviewer as for V4.120. The fold was found unaffected by versions. Eight things were found and
+fixed, the two that mattered being about names: paragraphs that arrive together with their section (an import, a
+new section) were credited to nobody, and after a fold whose version was not written the next version named only
+the later author. The plan lists each with its fix and test.
+- `scripts/tests/run-all.sh`, `sw.js` (CACHE_VERSION 1094), `CodeLog/Architecture/ARCHITECTURE.md`.
+
+### Firebase cost
+A version: one read (the last version), one per person credited, and one write per section that changed plus two;
+only when a fold changed the content or an author asked. The panel: one query of 30 when opened, then two reads per
+section that differs in a comparison. Nothing when closed or idle. The budget block is in the plan.
+
+### Verified
+| What | Result |
+|---|---|
+| Comparison code (pure) | 49 of 49; 400 random text pairs reconstruct both sides and never cut a token |
+| The job with versions on the emulator, read back by the page's comparison code | 241 of 241, on these rules and on the rules deployed today |
+| Rules | `paper-sync-rules` 64 of 64 (20 new); `paper-checkout-rules` 25, `paper-create-rules` 19 unchanged |
+| The real page in a browser: the panel, Save version, compare after more typing, rename, the snapshot fallback | 52 of 52; 49 of 49 on the rules deployed today, where the panel says versions will appear later |
+| The page's sync suite | 40 of 40 on these rules, on the deployed rules, and on the vendored Yjs |
+| Editor self-tests, bundle round trip, fixed structs | 51, 18, 85, 191; 19 of 19; 24 of 24 |
+
 ## [V4.120] — 2026-12-03 — Paper builder: one server job folds a paper's edits when the paper has changed (replaces the six-hourly compactor); the author sync copies only on change; Yjs is one file in the repo
 
 Plan: [CodeLog/ClaudesPlan/V4.120_paper_yjs_job.md](../ClaudesPlan/V4.120_paper_yjs_job.md). Phase 1 of the paper

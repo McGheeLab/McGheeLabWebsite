@@ -123,6 +123,37 @@ await mustDeny ('an author writes a held edit',                  () => setDoc(he
 await mustDeny ('an admin reads a held edit from a browser',     () => getDoc(heldDoc(admin, 'e1')));
 await mustDeny ('an author deletes a held edit',                 () => deleteDoc(heldDoc(lead, 'e1')));
 
+/* V4.121 — versions are the server job's. Everyone who reads the paper reads them; an author may rename one. */
+console.log('\n── versions ──');
+const { getDocs, collection, query, orderBy, limit } = await import('firebase/firestore');
+const ver = (db, n) => doc(db, `papers/${PAPER}/versions/${n}`);
+const blob = (db, h) => doc(db, `papers/${PAPER}/versionBlobs/${h}`);
+await raw(async (d) => {
+  await setDoc(ver(d, '000001'), { n: 1, kind: 'auto', label: '', note: '', title: 'Granule coating', words: 10, sections: [], libs: {}, changes: { first: true }, contentHash: 'abc' });
+  await setDoc(blob(d, 'abc'), { kind: 'section', json: '{}', chars: 2 });
+});
+const listOf = (db) => getDocs(query(collection(db, `papers/${PAPER}/versions`), orderBy('n', 'desc'), limit(30)));
+await mustAllow('an author lists the versions',                   () => listOf(lead));
+await mustAllow('a mentor lists them',                            () => listOf(mentor));
+await mustDeny ('a lab member not on the paper lists them',       () => listOf(other));
+await mustAllow('an author reads a section\'s content',           () => getDoc(blob(coau, 'abc')));
+await mustAllow('a mentor reads it',                              () => getDoc(blob(mentor, 'abc')));
+await mustDeny ('a lab member not on the paper reads it',         () => getDoc(blob(other, 'abc')));
+await mustDeny ('an author writes a version',                     () => setDoc(ver(lead, '000002'), { n: 2, kind: 'named', label: 'mine' }));
+await mustDeny ('an author writes a section\'s content',          () => setDoc(blob(lead, 'def'), { kind: 'section', json: '{}' }));
+await mustDeny ('an author overwrites stored content',            () => updateDoc(blob(lead, 'abc'), { json: '{"x":1}' }));
+await mustAllow('an author names a version, and signs it',        () => updateDoc(ver(coau, '000001'), { label: 'Sent to Maria', note: 'Before the rewrite.', labelBy: 'coau', labelAt: serverTimestamp() }));
+await mustDeny ('…in someone else\'s name',                       () => updateDoc(ver(coau, '000001'), { label: 'x', note: '', labelBy: 'lead', labelAt: serverTimestamp() }));
+await mustDeny ('…with a time of their own choosing',             () => updateDoc(ver(coau, '000001'), { label: 'x', note: '', labelBy: 'coau', labelAt: Timestamp.fromMillis(1000000000000) }));
+await mustDeny ('…or with something that is not a time at all',   () => updateDoc(ver(coau, '000001'), { label: 'x', note: '', labelBy: 'coau', labelAt: 'x'.repeat(5000) }));
+await mustDeny ('…or with no time',                               () => updateDoc(ver(lead, '000001'), { label: 'y', note: '', labelBy: 'lead' }));
+await mustDeny ('an author changes what a version says changed',  () => updateDoc(ver(coau, '000001'), { label: 'x', note: '', labelBy: 'coau', labelAt: serverTimestamp(), changes: { first: false } }));
+await mustDeny ('an author changes its content hash or its kind', () => updateDoc(ver(coau, '000001'), { label: 'x', note: '', labelBy: 'coau', labelAt: serverTimestamp(), contentHash: 'zzz', kind: 'named' }));
+await mustDeny ('a label longer than 120 characters',             () => updateDoc(ver(coau, '000001'), { label: 'x'.repeat(121), note: '', labelBy: 'coau', labelAt: serverTimestamp() }));
+await mustDeny ('a mentor names a version',                       () => updateDoc(ver(mentor, '000001'), { label: 'x', note: '', labelBy: 'mentor', labelAt: serverTimestamp() }));
+await mustDeny ('an author deletes a version',                    () => deleteDoc(ver(lead, '000001')));
+await mustDeny ('an admin writes one from a browser',             () => setDoc(ver(admin, '000003'), { n: 3 }));
+
 console.log(`\n${ok} ok, ${holes} holes, ${breaks} breaks`);
 await env.cleanup();
 process.exit(holes || breaks ? 1 : 0);

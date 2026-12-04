@@ -2865,6 +2865,32 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isAdmin();
     }
+    // V4.121 — versions of a paper: what it said, written by the server job
+    // each time folding its edits changed the content, or when an author
+    // asks (functions/paper-version-write.js, Admin SDK). `versions/{n}` is
+    // the index (per section: a hash, and each block's id and hash), what
+    // changed since the version before and whose edits did it;
+    // `versionBlobs/{hash}` is one section's content, named by its hash.
+    // Everyone who can read the paper reads them. Nobody writes them from a
+    // browser, with one exception: an author may change a version's label
+    // and note, and must sign the change.
+    match /papers/{paperId}/versions/{versionId} {
+      allow read:   if isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId);
+      allow update: if (isAdmin() || isPaperAuthor(paperId))
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['label', 'note', 'labelBy', 'labelAt'])
+                    && request.resource.data.labelBy == request.auth.uid
+                    && request.resource.data.labelAt == request.time
+                    && request.resource.data.label is string
+                    && request.resource.data.label.size() <= 120
+                    && request.resource.data.note is string
+                    && request.resource.data.note.size() <= 1000;
+      allow create, delete: if false;
+    }
+    match /papers/{paperId}/versionBlobs/{blobId} {
+      allow read:  if isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId);
+      allow write: if false;
+    }
     // Per-paragraph comments (Phase D) — keyed by block id at the
     // paper level (not under blocks/ since we read across blocks for the
     // unified review panel).

@@ -65,6 +65,7 @@ adminSdk.initializeApp({ projectId: PID });
 const jobCore = require(ROOT + 'functions/paper-yjs-job-core.js');
 const JOB_ASKS = [];
 const jobEnv = {
+  versions: require(ROOT + 'functions/paper-version-write.js'),     // V4.121: as deployed, the job keeps versions
   db: adminSdk.firestore(), Y: require(ROOT + 'functions/node_modules/yjs'), FieldValue: adminSdk.firestore.FieldValue, now: Date.now,
   log: { log() {}, warn() {}, error() {} },
   // The Auth emulator's tokens are unsigned: read the account out of the payload.
@@ -120,7 +121,9 @@ function serve(port, old) {
       let body = ''; req.on('data', (c) => { body += c; });
       req.on('end', () => {
         let json = null; try { json = body ? JSON.parse(body) : null; } catch (e) {}
-        jobCore.handleRequest(jobEnv, { method: req.method, authorization: req.headers.authorization || '', body: json }).then((r) => {
+        // p-real stands for a paper served by a function from before V4.121: it folds, and keeps no versions
+        const envFor = (json && json.paperId === 'p-real') ? Object.assign({}, jobEnv, { versions: null }) : jobEnv;
+        jobCore.handleRequest(envFor, { method: req.method, authorization: req.headers.authorization || '', body: json }).then((r) => {
           JOB_ASKS.push({ paperId: json && json.paperId, reason: json && json.reason, status: r.status, result: r.json, token: /^Bearer \S+\.\S+\./.test(req.headers.authorization || '') });
           res.writeHead(r.status, { 'content-type': 'application/json' }); res.end(r.json == null ? '' : JSON.stringify(r.json));
         }, (e) => { res.writeHead(500); res.end(String(e)); });
@@ -144,6 +147,7 @@ function serve(port, old) {
 /* PAPER_RULES=/path/to/firestore.rules: run against another copy of the rules (the ones live before V4.119's are deployed). */
 const RULES = fs.readFileSync(process.env.PAPER_RULES || (ROOT + 'firestore.rules'), 'utf8');
 const UNRULED = !/yjs_control/.test(RULES);
+const UNVERSIONED = !/versionBlobs/.test(RULES);       // rules from before V4.121: the page may not read versions yet
 if (UNRULED) console.log('(rules WITHOUT the seed claim: ' + process.env.PAPER_RULES + ')');
 const env = await initializeTestEnvironment({ projectId: PID, firestore: { rules: RULES, host: '127.0.0.1', port: 8199 } });
 async function account(email, name) {
@@ -182,7 +186,7 @@ await raw(async (d) => {
 });
 /* What the paper holds now: the saved state and every edit in the log, as any complete loader would see it. */
 async function read(id) {
-  const out = { log: 0, sections: [], text: '', title: '', seed: null, state: null };
+  const out = { log: 0, sections: [], text: '', title: '', seed: null, state: null, versions: [], snapshots: [] };
   await raw(async (d) => {
     const y = new Y.Doc();
     const s = await getDoc(doc(d, `papers/${id}/yjs_snapshot/state`));
@@ -196,6 +200,8 @@ async function read(id) {
       if (ch) ch.toArray().forEach((b) => { out.text += String(b.get('body') || '') + ' '; const sk = b.get('skeleton_items'); if (sk) sk.toArray().forEach((it) => { out.text += String(it.get('text') || '') + ' '; }); }); });
     const meta = pm.get('meta'); out.title = meta && meta.get('title') ? String(meta.get('title')) : '';
     const c = await getDoc(doc(d, `papers/${id}/yjs_control/seed`)); out.seed = c.exists() ? { by: c.data().by, done: c.data().done === true, kind: c.data().kind } : null;
+    out.versions = (await getDocs(collection(d, `papers/${id}/versions`))).docs.map((v) => ({ n: v.data().n, kind: v.data().kind, label: v.data().label || '', labelBy: v.data().labelBy || '' })).sort((a, b) => a.n - b.n);
+    out.snapshots = (await getDocs(collection(d, `papers/${id}/snapshots`))).docs.map((v) => v.data().name || '');
   });
   return out;
 }
@@ -206,7 +212,7 @@ const servers = [await serve(PORT, false), await serve(PORT_OLD, true)];
 if (!fs.existsSync(BROWSER_MJS)) { console.log('\nNO BROWSER DRIVER at ' + BROWSER_MJS + ' — set BROWSER_MJS. Nothing was checked.'); process.exit(2); }
 const OUT = path.join(os.tmpdir(), 'v4119-editor-boot-' + process.pid + '.json');
 console.log('\ndriving the browser (about two minutes: two of the cases wait for Firestore to give up on a dead connection)…');
-const run = spawn('node', [BROWSER_MJS, `http://127.0.0.1:${PORT}/__blank`, '--script', HERE + 'v4119-editor-boot.browser.mjs', '--timeout', '60000'],
+const run = spawn('node', [BROWSER_MJS, `http://127.0.0.1:${PORT}/__blank`, '--script', process.env.V4119_SCRIPT || (HERE + 'v4119-editor-boot.browser.mjs'), '--timeout', '60000'],
   { env: Object.assign({}, process.env, { V4119_OUT: OUT, V4119_BASE: `http://localhost:${PORT}`, V4119_OLD: `http://localhost:${PORT_OLD}` }), stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; run.stdout.on('data', (b) => { log += b; }); run.stderr.on('data', (b) => { log += b; });
 await new Promise((r) => run.on('close', r));
@@ -268,12 +274,39 @@ if (R) {
   truthy('with the person\'s sign-in token', asks.length >= 1 && asks.every((a) => a.token), JSON.stringify(asks.map((a) => a.token)));
   truthy('the job folded what the page had written', asks.length >= 1 && asks[0].status === 200 && asks[0].result.folded >= 1, asks[0] && JSON.stringify(asks[0]).slice(0, 300));
   eq('the paper\'s saved state is the job\'s', pNew.state, { savedBy: 'paper-yjs-job', seq: '0' });
-  truthy('a second ask inside the wait is answered without a run', asks.length < 2 || asks.slice(1).every((a) => a.status === 200 && (a.result.skipped === 'waiting' || a.result.skipped === 'locked')), JSON.stringify(asks.slice(1)).slice(0, 300));
-  eq('nothing was asked for a paper nobody wrote in', JOB_ASKS.filter((a) => a.paperId !== 'p-new').length, 0);
+  const unforced = asks.filter((a) => a.reason !== 'now');     // (Save version, further down, asks with "now" and is meant to run)
+  truthy('a second ask inside the wait is answered without a run', unforced.length < 2 || unforced.slice(1).every((a) => a.status === 200 && (a.result.skipped === 'waiting' || a.result.skipped === 'locked')), JSON.stringify(unforced.slice(1)).slice(0, 300));
+  eq('nothing was asked for a paper nobody wrote in', JOB_ASKS.filter((a) => a.paperId !== 'p-new' && a.reason !== 'now').length, 0);
   eq('a device that opens it afterwards shows the six sections', R.h && R.h.sections, six);
   truthy('…and everything typed, before the fold and after', R.h && /Hello from the browser\./.test(R.h.content) && /Typed while refused\./.test(R.h.content), R.h && JSON.stringify((R.h.content || '').slice(0, 200)));
   truthy('…with no warning', R.h && !R.h.banner && !R.h.notSaved, R.h && JSON.stringify({ banner: R.h.banner, notSaved: R.h.notSaved }));
   eq('the paper still holds six sections, once', pNew.sections, six);
+
+  section('I. V4.121: the Versions panel, on a paper the job keeps versions of');
+  const pv = await read('p-new');
+  const I1 = R.i1 || { rows: [], notes: [] }, I2 = R.i2 || { rows: [] }, I3 = R.i3 || { ins: [], rows: [] }, I4 = R.i4 || {}, I5 = R.i5 || { rows: [] };
+  truthy('the job has been keeping versions of it', pv.versions.length >= 2 && pv.versions[0].kind === 'auto', JSON.stringify(pv.versions));
+  truthy('the panel opens on the current draft', I1.rows.length >= 1 && /current draft/i.test(I1.rows[0]) && /current draft/i.test(I1.dname || ''), JSON.stringify(I1).slice(0, 300));
+  if (UNVERSIONED) {
+    truthy('with the rules from before V4.121 it says versions will appear, and shows none', I1.rows.length === 1 && I1.notes.some((n) => /will appear here once/.test(n)), JSON.stringify(I1).slice(0, 300));
+    truthy('Save version is kept by the job, and the panel says it will be listed later', /Saved as version \d+\. It will be listed/.test(I2.notice || '') && pv.versions.some((v) => v.kind === 'named' && v.label === 'Draft one'), JSON.stringify({ notice: I2.notice, versions: pv.versions }));
+    truthy('the draft still opens as text', (I3.err || []).length === 0);
+  } else {
+    truthy('it lists the automatic versions, with who wrote', I1.rows.some((r) => /Automatic/.test(r) && /Lead Student/.test(r)), JSON.stringify(I1.rows));
+    truthy('Save version: the panel reports the number and shows the named version', /^Saved as version \d+\.$/.test(I2.notice || '') && I2.rows.some((r) => /Draft one/.test(r)) && /Draft one/.test(I2.dname || ''), JSON.stringify({ notice: I2.notice, dname: I2.dname, rows: I2.rows }).slice(0, 400));
+    truthy('…and the job wrote it, named, by the lead', pv.versions.some((v) => v.kind === 'named' && /^Draft one/.test(v.label)), JSON.stringify(pv.versions));
+    truthy('after more typing, the draft compared with the newest version marks exactly the new words', I3.ins.join(' ').indexOf('Added after the version.') >= 0 && (I3.del || []).length === 0 && /1 paragraph changed/.test(I3.sum || ''), JSON.stringify({ ins: I3.ins, del: I3.del, sum: I3.sum, lead: I3.lead }));
+    truthy('the named version says who saved it', /saved by Lead Student/.test(I4.dmeta || ''), I4.dmeta);
+    truthy('an author renames it, in the panel and in the lab cloud', I5.rows.some((r) => /Draft one, renamed/.test(r)) && pv.versions.some((v) => v.label === 'Draft one, renamed' && v.labelBy === lead.uid), JSON.stringify({ rows: I5.rows, versions: pv.versions }).slice(0, 400));
+  }
+  eq('nothing in the panel reported an error', [(I1.err || []).length, (I2.err || []).length, (I3.err || []).length], [0, 0, 0]);
+
+  section('J. V4.121: Save version where the job keeps no versions yet (a function not yet updated)');
+  const pr = await read('p-real');
+  const J2 = R.j2 || {}, J3 = R.j3 || { rows: [] }, J4 = R.j4 || {};
+  truthy('the panel saves a snapshot the old way and says so', /Saved as a snapshot/.test(J2.notice || '') && pr.snapshots.indexOf('Old way') >= 0 && pr.versions.length === 0, JSON.stringify({ notice: J2.notice, snapshots: pr.snapshots, versions: pr.versions, errors: J2.pageErrors, err: J2.err, asks: JOB_ASKS.filter((a) => a.paperId === 'p-real') }).slice(0, 900));
+  truthy('Earlier snapshots lists it', J3.rows.some((r) => /Old way/.test(r)), JSON.stringify(J3.rows));
+  truthy('…and it opens in the same view: compared with the draft, nothing changed', /Nothing changed/.test(J4.sum || '') && (J4.err || []).length === 0, JSON.stringify(J4).slice(0, 300));
 
   section('E. the same steps on the code from before V4.119 (reported)');
   const realOld = await read('p-real-old');

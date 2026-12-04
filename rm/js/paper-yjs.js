@@ -300,9 +300,11 @@
    *                    seed a brand-new paper. seedDone() closes the claim.
    *                    (If the claim's rule is not deployed it resolves true
    *                    without a claim; seedClaimMissing() then says so.)
-   *   requestJob(reason): V4.120 — ask the server job to run ('open',
+   *   requestJob(reason, extra?): V4.120 — ask the server job to run ('open',
    *                    'leave', or 'now' for an author who wants it at once).
    *                    Promise of { ok, status, json } or null when not sent.
+   *                    V4.121 — extra { version: { label, note } } asks it
+   *                    for a named version; json.version is { n, kind }.
    *   disconnect():    Promise — closes listeners, removes presence, resolves
    *                    when the last edit is written
    * }.
@@ -764,7 +766,7 @@
       if (tokenCache.exp) return tokenCache.exp - now > 60000 ? tokenCache.t : '';
       return now - tokenCache.at < T.jobTokenFresh ? tokenCache.t : '';
     }
-    function sendJob(token, reason, leaving) {
+    function sendJob(token, reason, leaving, extra) {
       var f = (window.fetch && window.fetch.bind) ? window.fetch.bind(window) : (typeof fetch === 'function' ? fetch : null);
       if (!f || !token || !jobUrl) return Promise.resolve(null);
       var p;
@@ -773,7 +775,7 @@
           method: 'POST',
           keepalive: !!leaving,     // lets the request outlive a page that is closing
           headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ paperId: paperId, reason: reason }),
+          body: JSON.stringify(Object.assign({ paperId: paperId, reason: reason }, extra || {})),
         });
       } catch (e) {
         jobTurnOff(T.jobOffAfterFail);
@@ -793,13 +795,13 @@
         return null;
       });
     }
-    function requestJob(reason, leaving) {
+    function requestJob(reason, leaving, extra) {
       if (!jobUrl || jobIsOff()) return Promise.resolve(null);
       lastAsk = Date.now();
       if (reason === 'leave') wroteSinceAsk = false;
       var inHand = leaving ? tokenInHand() : '';
-      if (inHand) return sendJob(inHand, reason, true);   // no await: the page may be gone in a moment
-      return freshToken().then(function (t) { return sendJob(t, reason, leaving); });
+      if (inHand) return sendJob(inHand, reason, true, extra);   // no await: the page may be gone in a moment
+      return freshToken().then(function (t) { return sendJob(t, reason, leaving, extra); });
     }
     function askOnLeave() {
       if (!wroteSinceAsk) return;
@@ -1165,7 +1167,13 @@
       claimSeed: claimSeed,
       seedDone: seedDone,
       seedClaimMissing: function () { return seedUnruled; },   // true when the claim's rule is not deployed
-      requestJob: function (reason) { return requestJob(reason || 'now', false); },
+      /* V4.121 — `extra` rides in the request: { version: { label, note } } asks for a named version of the
+       * paper as it is now (what this page has typed is written first). */
+      requestJob: function (reason, extra) {
+        if (!extra) return requestJob(reason || 'now', false);
+        flushPending();
+        return whenIdle(T.disconnectWait).then(function () { return requestJob(reason || 'now', false, extra); });
+      },
       logRead: logDocs.length,                                  // edits read from the log at open
       logNew: logNew,                                           // …of which not yet in the saved state
       disconnect: disconnect,

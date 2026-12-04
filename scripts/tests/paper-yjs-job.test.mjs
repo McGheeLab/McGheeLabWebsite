@@ -35,7 +35,10 @@
  *       before V4.119 can still rebuild a paper from the log alone;
  *   20. a reset, a deletion, a lost lock, a failing transaction mid-run;
  *   21. the page's second read when the mark changed under it;
- *   22. the sign-in token a leaving page sends.
+ *   22. the sign-in token a leaving page sends;
+ *   23. V4.121: a fold that changes the paper writes a version; who changed which paragraph (a move is not an
+ *       edit); a named version; a compile's; a paper that shrank; read back by the page's comparison code;
+ *   24. the version step failing, or the run being capped, never costs the fold.
  *
  * Run (same harness as paper-sync-e2e.test.mjs):
  *   cd scripts/tests
@@ -55,6 +58,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import http from 'node:http';
+import vm from 'node:vm';
 import { setLogLevel } from 'firebase/firestore';
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/firestore';
@@ -70,6 +74,15 @@ const adb = adminSdk.firestore();
 const { FieldValue, Timestamp } = adminSdk.firestore;
 const core = require(ROOT + 'functions/paper-yjs-job-core.js');
 const authorSync = require(ROOT + 'functions/paper-author-sync.js');
+/* V4.121 — versions: the writer the job is given, the page's own comparison code (the copy the functions run), and the
+ * repo's tree builder to make papers with sections and paragraphs. */
+const versionsMod = require(ROOT + 'functions/paper-version-write.js');
+const { Core } = require(ROOT + 'functions/shared/load.js');
+const bctx = { window: {}, console, document: {} };
+bctx.window.PaperSchemas = { shortId: (p) => p + Math.random().toString(36).slice(2, 10), newValueEntry: (v) => Object.assign({ id: '', key: '', kind: 'text', note: '', value: '', num: null, unit: '', sigfigs: null, inv_id: '', inv_kind: 'item', snapshot: { name: '', vendor: '', catalogue_number: '' }, format: '', refreshed_at: null }, v || {}) };
+vm.createContext(bctx);
+vm.runInContext(readFileSync(ROOT + 'rm/js/paper-tree-build.js', 'utf8'), bctx);
+const Build = bctx.window.PaperTreeBuild;
 
 const SOURCE = readFileSync(ROOT + 'rm/js/paper-yjs.js', 'utf8');
 const gitShow = (rev) => { try { return execSync('git show ' + rev + ':rm/js/paper-yjs.js', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) { return ''; } };
@@ -105,7 +118,10 @@ const now = () => Date.now() + skew;
 const MIN = 60000;
 const quiet = { log() {}, warn() {}, error() {} };
 /* trimAt: 0 here (no threshold), so that the sections about deleting need only a handful of edits; section 19 pins the real one. */
-const jobEnv = (cfg, hooks) => ({ db: adb, Y, FieldValue, now, log: quiet, cfg: Object.assign({ trimAt: 0 }, cfg || {}), hooks: hooks || null });
+/* The job as deployed: it is always given the version writer (V4.121), so every section below runs with it. */
+const jobEnv = (cfg, hooks) => ({ db: adb, Y, FieldValue, now, log: quiet, cfg: Object.assign({ trimAt: 0 }, cfg || {}), hooks: hooks || null, versions: versionsMod });
+const noVersions = (cfg, hooks) => { const e = jobEnv(cfg, hooks); e.versions = null; return e; };   // a function from before V4.121
+const vEnv = jobEnv;
 const run = (P, reason, cfg, hooks, opts) => core.runJob(jobEnv(cfg, hooks), P, Object.assign({ reason: reason || 'sweep' }, opts || {}));
 
 /* ── what the server holds ── */
@@ -1014,6 +1030,211 @@ if (want(22)) {
   await leave(dc, cc, 'd ');
   eq('a 401 does not turn asking off: the next leave asks again', c.sent.length, 2);
   truthy('and requestJob still goes out', (await cc.requestJob('now')) !== null);
+}
+
+/* ════════ 23. versions ════════ */
+section('23. a version is written when a fold changes the paper, and says who changed what');
+if (want(23)) {
+  const P = 'v-paper'; await seedPaper(P);
+  await adb.doc('users/lead').set({ role: 'editor', name: 'Lena Lead' });
+  await adb.doc('users/coau').set({ role: 'editor', name: 'Cole Coauthor' });
+  await adb.doc('users/third').set({ role: 'editor', displayName: 'Theo Third' });
+  const truth = new Y.Doc();
+  const pm0 = truth.getMap('paper');
+  const edit = (fn) => { let u = null; const h = (x) => { u = u ? Y.mergeUpdates([u, x]) : x; }; truth.on('update', h); truth.transact(() => fn(truth.getMap('paper'))); truth.off('update', h); return u; };
+  const secOf = (pm, id) => pm.get('sections').toArray().find((s) => s.get('id') === id);
+  const kids = (pm, id) => secOf(pm, id).get('children');
+  const at = (pm, sid, bid) => kids(pm, sid).toArray().findIndex((b) => b.get('id') === bid);
+  const para = (id, body) => ({ id, kind: 'paragraph', body });
+  const e0 = edit((pm) => Build.buildInto(pm, { tree: { meta: { title: 'Gels' }, sections: [
+    { id: 's-intro', kind: 'introduction', label: 'Introduction', children: [para('p1', 'Alpha beta gamma.'), para('p2', 'Second paragraph here.')] },
+    { id: 's-meth', kind: 'methods', label: 'Methods', children: [para('p3', 'Methods text to remove.')] }] } }, Y));
+  await putEdit(P, e0, { uid: 'lead' });
+  const r1 = await core.runJob(vEnv(), P, { reason: 'sweep' });
+  const vdoc = async (n) => { const d = await adb.doc(`papers/${P}/versions/${String(n).padStart(6, '0')}`).get(); return d.exists ? d.data() : null; };
+  const blobCount = async () => (await adb.collection(`papers/${P}/versionBlobs`).get()).size;
+  const v1 = await vdoc(1);
+  eq('the first fold writes version 1', [r1.folded, r1.version && r1.version.n, v1 && v1.kind, v1 && v1.title, v1 && v1.sections.map((s) => s.label)], [1, 1, 'auto', 'Gels', ['Introduction', 'Methods']]);
+  eq('…its words counted, its blocks indexed in order', [v1.words, v1.sections[0].blocks.map((b) => b.i)], [10, ['p1', 'p2']]);
+  eq('…its content stored once: two sections, and one blob for the four libraries, which are all empty and so the same', await blobCount(), 3);
+  eq('the job\'s record names it', (await jobOf(P)).lastVersion, 1);
+  eq('the first version names whose edits it holds', [v1.changes.first, v1.changes.by, v1.names], [true, ['lead'], { lead: 'Lena Lead' }]);
+
+  // three people, three kinds of change
+  const eCoau = edit((pm) => { const b = kids(pm, 's-intro').get(at(pm, 's-intro', 'p1')).get('body'); b.insert(b.length, ' Delta added.'); });
+  const eThird = edit((pm) => { kids(pm, 's-intro').delete(at(pm, 's-intro', 'p2'), 1); Build.appendBlock(kids(pm, 's-meth'), para('p2', 'Second paragraph here.'), Y); });   // a move: delete and re-insert
+  const eLead = edit((pm) => {
+    Build.appendBlock(kids(pm, 's-meth'), para('p4', 'A new paragraph.'), Y);
+    kids(pm, 's-meth').delete(at(pm, 's-meth', 'p3'), 1);
+    const lab = secOf(pm, 's-intro').get('label');
+    if (typeof lab === 'string') secOf(pm, 's-intro').set('label', 'Background'); else { lab.delete(0, lab.length); lab.insert(0, 'Background'); }
+    const eqn = new Y.Map(); pm.get('equation_library').push([eqn]); eqn.set('id', 'eq1'); eqn.set('name', 'Hooke'); eqn.set('latex', 'F=kx'); eqn.set('type', 'display');
+  });
+  await putEdit(P, eCoau, { uid: 'coau' }); await putEdit(P, eThird, { uid: 'third' }); await putEdit(P, eLead, { uid: 'lead' });
+  skew += 16 * MIN;
+  const r2 = await core.runJob(vEnv(), P, { reason: 'sweep' });
+  const v2 = await vdoc(2);
+  const of = (id) => (v2.changes.list.find((e) => e.b === id) || {});
+  eq('the next fold writes version 2', [r2.version && r2.version.n, v2.prev, v2.kind], [2, 1, 'auto']);
+  eq('the paragraph a co-author typed in: changed, by that co-author alone', [of('p1').t, of('p1').by], ['changed', ['coau']]);
+  eq('the paragraph that was MOVED is recorded as moved, not as changed, and credited to the one who moved it', [of('p2').t, of('p2').from, of('p2').by], ['moved', 's-intro', ['third']]);
+  eq('the new paragraph: added, by the lead alone (though someone else also changed that section\'s list)', [of('p4').t, of('p4').by], ['added', ['lead']]);
+  eq('the deleted paragraph: removed, by the one who took it out', [of('p3').t, of('p3').by], ['removed', ['lead']]);
+  eq('the counts', [v2.changes.changed, v2.changes.added, v2.changes.removed, v2.changes.moved], [1, 1, 1, 1]);
+  eq('the section renamed, by the lead', v2.changes.secs.filter((e) => e.t === 'renamed').map((e) => [e.s, e.was, e.label, e.by]), [['s-intro', 'Introduction', 'Background', ['lead']]]);
+  eq('the equation library changed, by the lead', v2.changes.libs, [{ k: 'equation_library', by: ['lead'] }]);
+  eq('everyone credited is named', v2.names, { coau: 'Cole Coauthor', third: 'Theo Third', lead: 'Lena Lead' });
+  eq('only what changed is stored again: two sections and one library', await blobCount(), 6);
+  const lb = (await adb.doc(`papers/${P}/yjs_control/lastBy`).get()).data();
+  truthy('who last changed each paragraph is one small record', lb && lb.blocks.p1.by[0] === 'coau' && lb.blocks.p1.n === 2 && lb.blocks.p4 && lb.blocks.p3 === undefined, JSON.stringify(lb));
+
+  // read back as the page will: the two versions, only the blobs that differ, and the page's comparison
+  const blobsFor = async (v, other) => { const out = {}; const want2 = v.sections.filter((s) => !other.sections.some((o) => o.hash === s.hash)).map((s) => s.hash).concat(Core.LIBS.map((k) => v.libs[k]).filter((h, i) => other.libs[Core.LIBS[i]] !== h));
+    for (const h of want2) out[h] = JSON.parse((await adb.doc(`papers/${P}/versionBlobs/${h}`).get()).data().json); return out; };
+  const cmp = Core.compare(Core.fromVersion(v1, await blobsFor(v1, v2)), Core.fromVersion(v2, await blobsFor(v2, v1)));
+  const blockOf = (id) => { for (const s of cmp.sections) for (const b of s.blocks) if (b.id === id && b.state !== 'moved-away') return b; return null; };
+  eq('compared in the page\'s code: the inserted words are marked', JSON.parse(JSON.stringify(blockOf('p1').parts[0].runs)).filter((x) => x.t !== 'eq'), [{ t: 'ins', s: ' Delta added.' }]);
+  eq('…the move, the addition, the removal, the renamed section, the new equation', [blockOf('p2').state, blockOf('p2').note, blockOf('p4').state, blockOf('p3').state, cmp.sections[0].notes, cmp.libs.map((l) => l.label + ':' + l.entries[0].state)],
+    ['moved', 'Moved from Background', 'added', 'removed', ['Renamed from “Introduction”'], ['Equations:added']]);
+
+  // a fold that leaves the content as it was
+  const eNoop = edit((pm) => { const b = kids(pm, 's-intro').get(at(pm, 's-intro', 'p1')).get('body'); b.insert(0, 'x'); b.delete(0, 1); });
+  await putEdit(P, eNoop, { uid: 'coau' });
+  skew += 16 * MIN;
+  const r3 = await core.runJob(vEnv(), P, { reason: 'sweep' });
+  eq('a fold that changes no content writes no version', [r3.folded, r3.version && r3.version.skipped, await vdoc(3)], [1, 'unchanged', null]);
+
+  // an author names the present state
+  const verifyIdToken = async (t) => { const m = /^tok-(.+)$/.exec(t); if (!m) throw new Error('bad'); return { uid: m[1] }; };
+  const call = (uid, body, withVersions) => core.handleRequest(Object.assign(withVersions === false ? noVersions() : vEnv(), { verifyIdToken }), { method: 'POST', authorization: 'Bearer tok-' + uid, body });
+  const named = await call('coau', { paperId: P, reason: 'now', version: { label: '  Sent to Maria  ', note: 'Before the methods rewrite.' } });
+  const v3 = await vdoc(3);
+  eq('Save version: a named version, though nothing changed since the last', [named.status, named.json.ok, named.json.version.n, v3.kind, v3.label, v3.note, v3.askedBy, v3.names.coau, v3.changes.changed + v3.changes.added + v3.changes.removed], [200, true, 3, 'named', 'Sent to Maria', 'Before the methods rewrite.', 'coau', 'Cole Coauthor', 0]);
+  eq('…and no content is stored again', await blobCount(), 6);
+  eq('a mentor may not save a version', (await call('mentor', { paperId: P, reason: 'now', version: { label: 'x' } })).status, 403);
+  eq('a function that has not been updated says it keeps no versions', (await call('coau', { paperId: P, reason: 'now', version: { label: 'x' } }, false)).json.versions, false);
+  // a named version of edits not yet folded folds them first
+  const eMore = edit((pm) => { const b = kids(pm, 's-meth').get(at(pm, 's-meth', 'p4')).get('body'); b.insert(b.length, ' With more.'); });
+  await putEdit(P, eMore, { uid: 'third' });
+  const named2 = await call('lead', { paperId: P, reason: 'now', version: { label: 'After Theo' } });
+  const v4 = await vdoc(4);
+  eq('Save version with edits waiting: they are folded, and the version holds them', [named2.json.folded, v4.label, v4.changes.list.map((e) => e.b + ':' + e.t + ':' + e.by.join('+'))], [1, 'After Theo', ['p4:changed:third']]);
+  // a compile: of a paper that has not changed since the last version, it is noted ON that version; of one that has, a version is written
+  const comp = await call('lead', { paperId: P, reason: 'now', version: { kind: 'compiled' } });
+  eq('a compile of unchanged content writes no version: it names the one that holds this content', [comp.json.ok, comp.json.version.n, comp.json.version.skipped, await vdoc(5)], [true, 4, 'unchanged', null]);
+  const att = await call('lead', { paperId: P, reason: 'now', version: { attach: comp.json.version.n, compile: 'abc123' } });
+  const att2 = await call('lead', { paperId: P, reason: 'now', version: { attach: comp.json.version.n, compile: 'abc123' } });
+  eq('…and the compile is noted on it, once', [att.json.attached, att2.json.unchanged, (await vdoc(4)).compiles], [true, true, ['abc123']]);
+  const eC = edit((pm) => { const b = kids(pm, 's-meth').get(at(pm, 's-meth', 'p4')).get('body'); b.insert(b.length, ' Compiled.'); });
+  await putEdit(P, eC, { uid: 'lead' });
+  const comp2 = await call('lead', { paperId: P, reason: 'now', version: { kind: 'compiled' } });
+  await call('lead', { paperId: P, reason: 'now', version: { attach: comp2.json.version.n, compile: 'def456' } });
+  eq('a compile of changed content: a version of kind "compiled", with the compile noted', [comp2.json.version.n, (await vdoc(5)).kind, (await vdoc(5)).compiles], [5, 'compiled', ['def456']]);
+  eq('attaching to a version that is not there', (await call('lead', { paperId: P, reason: 'now', version: { attach: 99, compile: 'x' } })).status, 404);
+
+  // the paper replaced by something much smaller (what old code can still do)
+  const eLong = edit((pm) => Build.appendBlock(kids(pm, 's-meth'), para('p5', new Array(61).join('word ').trim()), Y));
+  await putEdit(P, eLong, { uid: 'lead' });
+  skew += 16 * MIN;
+  eq('(the paper grows to a size worth guarding)', (await core.runJob(vEnv(), P, { reason: 'sweep' })).version.n, 6);
+  const eWipe = edit((pm) => { const s = pm.get('sections'); s.delete(0, s.length); Build.appendSection ? Build.appendSection(s, { id: 's-new', kind: 'abstract', label: 'Abstract', children: [para('pz', 'Tiny.')] }, Y) : null; });
+  await putEdit(P, eWipe, { uid: 'other' });
+  skew += 16 * MIN;
+  const r6 = await core.runJob(vEnv(), P, { reason: 'sweep' });
+  eq('a version that shares nothing with the one before and is a fifth its size is flagged', [r6.version && r6.version.flag, (await vdoc(7)).flag], ['shrunk', 'shrunk']);
+}
+
+/* ════════ 23b. content that arrives whole ════════ */
+section('23. (continued) content that arrives with its section, or through an import');
+if (want(23)) {
+  const P = 'v-arrive'; await seedPaper(P);
+  for (const u of ['lead', 'coau', 'third']) await adb.doc('users/' + u).set({ role: 'editor', name: u });
+  const truth = new Y.Doc();
+  const edit = (fn) => { let u = null; const h = (x) => { u = u ? Y.mergeUpdates([u, x]) : x; }; truth.on('update', h); truth.transact(() => fn(truth.getMap('paper'))); truth.off('update', h); return u; };
+  const para = (id, body) => ({ id, kind: 'paragraph', body });
+  const tree = (p1) => ({ tree: { meta: { title: 'Arrive' }, sections: [{ id: 's1', kind: 'introduction', label: 'Introduction', children: [para('p1', p1), para('p2', 'Stays as it is.')] }] } });
+  await putEdit(P, edit((pm) => Build.buildInto(pm, tree('First wording.'), Y)), { uid: 'lead' });
+  await core.runJob(jobEnv(), P, { reason: 'sweep' });
+  const vdoc = async (n) => (await adb.doc(`papers/${P}/versions/${String(n).padStart(6, '0')}`).get()).data();
+  // a co-author adds a whole section, paragraphs and all, in one edit
+  await putEdit(P, edit((pm) => Build.appendSection(pm.get('sections'), { id: 's2', kind: 'methods', label: 'Methods', children: [para('q1', 'New one.'), para('q2', 'New two.')] }, Y)), { uid: 'coau' });
+  skew += 16 * MIN; await core.runJob(jobEnv(), P, { reason: 'sweep' });
+  const v2 = await vdoc(2);
+  eq('a section added with its paragraphs: each paragraph is credited to the one who added it', v2.changes.list.map((e) => e.b + ':' + e.t + ':' + e.by.join('+')).sort(), ['q1:added:coau', 'q2:added:coau']);
+  eq('…and so is the section', v2.changes.secs.map((e) => e.s + ':' + e.t + ':' + e.by.join('+')), ['s2:added:coau']);
+  eq('…and "who last changed it" has them', [(await adb.doc(`papers/${P}/yjs_control/lastBy`).get()).data().blocks.q1.by], [['coau']]);
+  // someone imports the paper in place (every section rebuilt), with one paragraph reworded
+  const t2 = tree('Second wording.'); t2.tree.sections.push({ id: 's2', kind: 'methods', label: 'Methods', children: [para('q1', 'New one.'), para('q2', 'New two.')] });
+  await putEdit(P, edit((pm) => Build.buildInto(pm, t2, Y, { replace: true })), { uid: 'third' });
+  skew += 16 * MIN; await core.runJob(jobEnv(), P, { reason: 'sweep' });
+  const v3 = await vdoc(3);
+  eq('an import in place: only the paragraph whose words changed is listed, credited to the one who imported', v3.changes.list.map((e) => e.b + ':' + e.t + ':' + e.by.join('+')), ['p1:changed:third']);
+  // a section removed takes its paragraphs with it
+  await putEdit(P, edit((pm) => { const s = pm.get('sections'); s.delete(s.toArray().findIndex((x) => x.get('id') === 's2'), 1); }), { uid: 'lead' });
+  skew += 16 * MIN; await core.runJob(jobEnv(), P, { reason: 'sweep' });
+  const v4 = await vdoc(4);
+  eq('a section removed: its paragraphs are removed, by the one who removed it', [v4.changes.list.map((e) => e.b + ':' + e.t + ':' + e.by.join('+')).sort(), v4.changes.secs.map((e) => e.s + ':' + e.t + ':' + e.by.join('+'))], [['q1:removed:lead', 'q2:removed:lead'], ['s2:removed:lead']]);
+}
+
+/* ════════ 24. a version can never fail a fold ════════ */
+section('24. the version step fails, or the run is capped');
+if (want(24)) {
+  const P = 'v-fail'; await seedPaper(P);
+  const w = writer(); await putEdit(P, w.type('kept '));
+  const broken = Object.assign({}, versionsMod, { write: async () => { throw new Error('quota'); } });
+  const r = await core.runJob(Object.assign(jobEnv(), { versions: broken }), P, { reason: 'sweep' });
+  const j = await jobOf(P);
+  eq('the fold stands, the lock is released, the error is on the job\'s record', [r.folded, r.error, r.versionError, textOf(await stateOf(P)), j.lockAt, j.fails, j.versionError], [1, undefined, 'quota', 'kept ', 0, 0, 'quota']);
+  await putEdit(P, w.type('more '));
+  skew += 16 * MIN;
+  const r2 = await core.runJob(vEnv(), P, { reason: 'sweep' });
+  eq('the next run writes the version, and clears the error', [r2.version && r2.version.n, (await jobOf(P)).versionError], [1, undefined]);
+
+  // the version step never answers
+  const P4 = 'v-stall'; await seedPaper(P4);
+  await putEdit(P4, writer().type('held '));
+  const stalled = Object.assign({}, versionsMod, { write: () => new Promise(() => {}) });
+  const rs = await core.runJob(Object.assign(jobEnv({ versionDeadlineMs: 150 }), { versions: stalled }), P4, { reason: 'sweep' });
+  const js = await jobOf(P4);
+  truthy('a version step that never answers is given up on: the fold stands, the lock is released, nothing counts as a failure', rs.folded === 1 && /did not finish/.test(rs.versionError || '') && js.lockAt === 0 && js.fails === 0 && textOf(await stateOf(P4)) === 'held ', JSON.stringify({ rs, lockAt: js.lockAt, fails: js.fails }));
+
+  // the names survive a fold whose version was not written
+  const P5 = 'v-carry'; await seedPaper(P5);
+  const t5 = new Y.Doc();
+  const edit5 = (fn) => { let u = null; const h = (x) => { u = u ? Y.mergeUpdates([u, x]) : x; }; t5.on('update', h); t5.transact(() => fn(t5.getMap('paper'))); t5.off('update', h); return u; };
+  const body5 = (pm) => pm.get('sections').get(0).get('children').get(0).get('body');
+  await putEdit(P5, edit5((pm) => Build.buildInto(pm, { tree: { meta: { title: 'Carry' }, sections: [{ id: 's1', kind: 'introduction', label: 'Introduction', children: [{ id: 'p9', kind: 'paragraph', body: 'Original.' }] }] } }, Y)), { uid: 'lead' });
+  await core.runJob(jobEnv(), P5, { reason: 'sweep' });
+  await putEdit(P5, edit5((pm) => { const b = body5(pm); b.delete(0, b.length); b.insert(0, 'Rewritten by one person.'); }), { uid: 'coau' });
+  skew += 16 * MIN;
+  const rf = await core.runJob(Object.assign(jobEnv(), { versions: broken }), P5, { reason: 'sweep' });
+  await putEdit(P5, edit5((pm) => { const b = body5(pm); b.insert(b.length, '!'); }), { uid: 'third' });
+  skew += 16 * MIN;
+  await core.runJob(jobEnv(), P5, { reason: 'sweep' });
+  const v5 = (await adb.doc(`papers/${P5}/versions/000002`).get()).data();
+  eq('a fold whose version failed hands its credits on: the next version names both who rewrote and who added', [rf.versionError, v5.changes.list.map((e) => e.b + ':' + e.t + ':' + e.by.slice().sort().join('+')), v5.changes.gap, (await jobOf(P5)).carry], ['quota', ['p9:changed:coau+third'], undefined, undefined]);
+  // …and a fold cut short before it could leave them is owned up to
+  await putEdit(P5, edit5((pm) => { const b = body5(pm); b.insert(b.length, ' More.'); }), { uid: 'lead' });
+  const j5 = await jobOf(P5);
+  await adb.doc(`papers/${P5}/yjs_control/job`).update({ foldSeq: (j5.foldSeq || 0) + 1 });        // as a run killed between the saved state and the version leaves it
+  skew += 16 * MIN;
+  await core.runJob(jobEnv(), P5, { reason: 'sweep' });
+  eq('a fold that was cut short left no names: the next version says so', (await adb.doc(`papers/${P5}/versions/000003`).get()).data().changes.gap, true);
+
+  const P2 = 'v-capped'; await seedPaper(P2);
+  const w2 = writer();
+  for (let i = 0; i < 7; i++) await putEdit(P2, w2.type(i + ' '));
+  const c1 = await core.runJob(vEnv({ capEdits: 3 }), P2, { reason: 'sweep' });
+  eq('a run that hit the cap writes no version: the paper is not whole yet', [c1.folded, c1.more, c1.version], [3, true, undefined]);
+  const c2 = await core.runJob(vEnv({ capEdits: 3 }), P2, { reason: 'now' });
+  const c3 = await core.runJob(vEnv({ capEdits: 3 }), P2, { reason: 'now' });
+  eq('the run that finishes it does', [c2.version, c3.folded, c3.more, c3.version && c3.version.n], [undefined, 1, false, 1]);
+  const verifyIdToken = async (t) => ({ uid: t.replace('tok-', '') });
+  const P3 = 'v-capped-ask'; await seedPaper(P3);
+  const w3 = writer();
+  for (let i = 0; i < 7; i++) await putEdit(P3, w3.type(i + ' '));
+  const asked = await core.handleRequest(Object.assign(vEnv({ capEdits: 3 }), { verifyIdToken }), { method: 'POST', authorization: 'Bearer tok-lead', body: { paperId: P3, reason: 'now', version: { label: 'All of it' } } });
+  eq('Save version on a paper with more edits than one run takes: it goes on until the version is of everything', [asked.json.ok, asked.json.version && asked.json.version.kind, textOf(await stateOf(P3))], [true, 'named', w3.text()]);
 }
 
 /* ── done ── */

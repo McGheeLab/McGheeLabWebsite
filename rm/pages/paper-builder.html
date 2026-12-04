@@ -11,6 +11,7 @@
   <!-- V3.645 — inventory picker popover, reused by the Values page. -->
   <link rel="stylesheet" href="/rm/css/inventory-picker.css">
   <link rel="stylesheet" href="/rm/css/paper-editor.css">
+  <link rel="stylesheet" href="/rm/css/paper-versions.css">
   <link rel="stylesheet" href="/rm/css/paper-doc-view.css">
   <!-- V3.609 — 🧭 Figure board planning canvas (editor-mode pill page). -->
   <link rel="stylesheet" href="/rm/css/paper-figure-board.css">
@@ -355,6 +356,13 @@
         // body's contextmenu handler can wire up.
         '/rm/js/paper-equations.js',
         '/rm/js/paper-blocks.js',
+        // V4.121 — versions: what a version is and how two are compared
+        // (shared with the Cloud Functions), the serializer both sides read
+        // a paper with, and the panel. Before paper-editor, which puts the
+        // Versions button in the top bar only when the panel is there.
+        '/rm/js/paper-version-core.js',
+        '/rm/js/paper-export-bundle.js',
+        '/rm/js/paper-versions.js',
         // V3.395 — layout intent → LaTeX float rules (PaperLayout).
         // Before paper-export-tex (figureToTex/tableToTex resolve
         // anchored floats through it) and paper-doc-view (the preview

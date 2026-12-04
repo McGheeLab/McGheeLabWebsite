@@ -1325,6 +1325,19 @@
       var abort = (typeof AbortController === 'function') ? new AbortController() : null;
       var abortTimer = abort ? setTimeout(function () { abort.abort(); }, COMPILE_TIMEOUT_MS) : null;
 
+      /* V4.121 — a version of the paper as it is when this compile starts,
+       * so "what changed since that PDF" has something to compare with. Asked
+       * of the server job beside the compile, never in its way: whatever it
+       * answers (or does not), the compile goes on. The compile's id is
+       * attached to the version once the compile returns. */
+      var versionAsk = null;
+      try {
+        if (state.yConn && typeof state.yConn.requestJob === 'function') {
+          versionAsk = Promise.resolve(state.yConn.requestJob('now', { version: { kind: 'compiled', label: state.config.templateId || '' } }))
+            .then(function (r) { return (r && r.json && r.json.version && r.json.version.n) || 0; }, function () { return 0; });
+        }
+      } catch (e) { versionAsk = null; }
+
       var user = firebridge.getUser();
       var idToken = user ? await user.getIdToken() : null;
       var resp;
@@ -1370,6 +1383,11 @@
       }
       var result = await resp.json();
       state.lastCompile = result;
+      if (versionAsk && result && result.compileId) {
+        versionAsk.then(function (n) {
+          if (n) state.yConn.requestJob('now', { version: { attach: n, compile: String(result.compileId) } });
+        }).catch(function () {});
+      }
       /* V3.347 — surface figure-fetch warnings above the log. */
       var warnHead = (result.warnings && result.warnings.length)
         ? 'Warning: ' + result.warnings.join('\nWarning: ') + '\n\n'

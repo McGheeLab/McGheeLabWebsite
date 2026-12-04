@@ -109,6 +109,16 @@ printf '   %-44s %s\n' "paper-structure.test.mjs" "$(echo "$out" | grep -E 'pass
 echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
 record $rc "paper-structure"
 
+# V4.121 — what a version of a paper is and how two are compared
+# (rm/js/paper-version-core.js): the word diff never cuts a citation or a
+# formula and always reconstructs both texts, a move is not a change, a split
+# and a join are recognised, and the copies the Cloud Functions run
+# (functions/shared/) are byte for byte the page's files.
+out=$(node scripts/tests/paper-version-core.test.mjs 2>&1); rc=$?
+printf '   %-44s %s\n' "paper-version-core.test.mjs" "$(echo "$out" | grep -E 'passed,' | tail -1)"
+echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+record $rc "paper-version-core"
+
 # V3.717 — the focus pickers over that graph: Team Focus's grants-only semester
 # dropdown and My Week's grant → aim/output cascade. Caught the analysis rows
 # being built without their card's `links`, which dropped every analysis out of
@@ -218,8 +228,10 @@ if [ "${JV:-0}" -ge 21 ] 2>/dev/null; then
   # V4.119 and as it was before (the phone app's copy): nothing is deleted
   # before it has been in the saved state for the wait, the lock, the cap, the
   # size guard, the backoff, who may ask, the sweep, onPaperAuthorSync's guard,
-  # and the page asking for the job. This file sets FIRESTORE_EMULATOR_HOST
-  # itself: the Admin SDK must never reach the real project from a test.
+  # and the page asking for the job. V4.121: the versions it writes, who is
+  # credited with which paragraph, and that a version can never fail a fold.
+  # This file sets FIRESTORE_EMULATOR_HOST itself: the Admin SDK must never
+  # reach the real project from a test.
   out=$(cd scripts/tests && firebase emulators:exec --only firestore \
         --project demo-mcgheelab-paper "node paper-yjs-job.test.mjs" 2>&1); rc=$?
   note "paper-yjs-job: $(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
@@ -308,6 +320,8 @@ if [ -f "$BROWSER" ]; then
   # write, and the first open of a paper with the lab cloud unreachable — on
   # this code and on the code before V4.119. V4.120: the page's request for
   # the server job is caught in the browser and run here on the emulator.
+  # V4.121: the Versions panel (list, Save version, compare, rename, and the
+  # snapshot it falls back to where the job keeps no versions).
   # About three minutes; needs a JDK 21+ like layer 4 and the network for the
   # Firebase SDK.
   out=$(cd scripts/tests && BROWSER_MJS="$BROWSER" firebase emulators:exec --only firestore,auth \

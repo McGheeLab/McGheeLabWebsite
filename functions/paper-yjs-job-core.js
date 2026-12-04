@@ -118,6 +118,7 @@ const DEFAULTS = {
   commitChars: 2 * 1024 * 1024,     // base64 characters of edits copied in one commit (a request may carry 10 MiB)
   sweepLimit: 25,
   sweepBudgetMs: 7 * 60 * 1000,
+  versionDeadlineMs: 60 * 1000,     // V4.121 — the version step may take this long; then the run ends without it
 };
 
 function millis(v) {
@@ -136,6 +137,12 @@ function newId() { return Date.now().toString(36) + '-' + Math.random().toString
 /* NOT_FOUND 5, ALREADY_EXISTS 6, FAILED_PRECONDITION 9: someone else wrote (or removed) the saved state first. */
 function isLostRace(err) { return !!err && (err.code === 5 || err.code === 6 || err.code === 9); }
 function isNotFound(err) { return !!err && err.code === 5; }
+/* A promise that is given up on after `ms` (the work itself is not stopped; the run just stops waiting for it). */
+function withDeadline(promise, ms, what) {
+  let timer = null;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(what + ' did not finish in ' + Math.round(ms / 1000) + ' s')), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
 function cleanFolds(v) { return Array.isArray(v) ? v.filter((f) => f && Array.isArray(f.ids)) : []; }
 function countIds(folds) { return folds.reduce((n, f) => n + f.ids.length, 0); }
 
@@ -198,8 +205,10 @@ async function moveAside(db, heldRef, held, extra, cfg) {
 }
 
 /** One run for one paper.
- *  env:  { db, Y, FieldValue, now?, log?, cfg?, hooks? }   (hooks: awaited at two points, for the tests)
- *  opts: { reason: 'sweep' | 'open' | 'leave' | 'now', dirty?: boolean }
+ *  env:  { db, Y, FieldValue, now?, log?, cfg?, hooks?, versions? }   (hooks: awaited at two points, for the tests;
+ *         versions: paper-version-write.js — with it, a run that changed the content writes a version)
+ *  opts: { reason: 'sweep' | 'open' | 'leave' | 'now', dirty?: boolean, version?: { kind, label, note, by, byName } }
+ *        `version`: an author asks for one (V4.121); it is written even if nothing changed.
  *        `now` is a person asking: it skips the wait and a stuck mark, never the lock.
  *        `dirty: false` says the caller has just read papers/{id} and the flag is already clear.
  *  Resolves to a summary; never rejects (a failure is recorded where it can be and returned as `error`). */
@@ -369,38 +378,50 @@ async function runJob(env, paperId, opts) {
 
     if (env.hooks && env.hooks.afterRead) await env.hooks.afterRead();   // a seam for the tests
 
-    /* 6. Fold: the saved state, then the edits in order. */
+    /* 6. Fold: the saved state, then the edits in order. The document is
+     * kept until the end of the run: a version (V4.121) is read from it. */
     let newB64 = '';
     const applied = [];
-    if (fresh.length) {
-      const doc = new Y.Doc();
-      try {
-        if (oldB64) Y.applyUpdate(doc, b64ToBytes(oldB64), 'job');      // unreadable: the run fails, nothing is touched
-        for (let i = 0; i < fresh.length; i++) {
-          try {
-            Y.applyUpdate(doc, b64ToBytes(fresh[i].b64), 'job');
-            applied.push(fresh[i]);
-          } catch (err) {
-            out.bad++;                                                    // left in the log, where every loader also skips it
-            log.warn('[paper-yjs-job]', paperId, 'edit', fresh[i].id, 'could not be applied:', err.message);
-          }
+    const versions = env.versions || null;                       // paper-version-write.js; absent = no versions
+    const asked = (versions && opts.version) ? opts.version : null;   // an author asked for a version
+    let doc = null;
+    let watching = null;
+    let touches = null;                                          // where each author's edits landed, this run
+    let credits = null;                                          // …together with what earlier folds left (`carry`)
+    /* V4.121 — every fold counts up `foldSeq`; a version, or the credits a fold left behind (`carry`), accounts for
+     * the folds up to a count. A fold that neither accounts for was cut short (the run was killed between the saved
+     * state and the version): its authors are not on record, and the next version says so. */
+    const foldSeq = job.foldSeq || 0;
+    const gap = foldSeq > Math.max(job.versionedSeq || 0, job.carrySeq || 0);
+    try {
+    if (fresh.length || asked) {
+      doc = new Y.Doc();
+      if (oldB64) Y.applyUpdate(doc, b64ToBytes(oldB64), 'job');      // unreadable: the run fails, nothing is touched
+      if (versions) watching = versions.watch(Y, doc);                // notes where each author's edits land
+      for (let i = 0; i < fresh.length; i++) {
+        try {
+          if (watching) watching.author(fresh[i].data.authorUid);
+          Y.applyUpdate(doc, b64ToBytes(fresh[i].b64), 'job');
+          applied.push(fresh[i]);
+        } catch (err) {
+          out.bad++;                                                    // left in the log, where every loader also skips it
+          log.warn('[paper-yjs-job]', paperId, 'edit', fresh[i].id, 'could not be applied:', err.message);
         }
-        if (applied.length) {
-          const bytes = Y.encodeStateAsUpdate(doc);
-          newB64 = bytesToB64(bytes);
-          out.stateChars = newB64.length;
-          /* 7. Check before writing. */
-          if (newB64.length > cfg.maxStateChars) {
-            log.error('[paper-yjs-job]', paperId, 'saved state would be', newB64.length,
-              'characters (limit ' + cfg.maxStateChars + '): not written, automatic runs stop');
-            await finish({ stuck: 'too-big', stuckAt: now(), fails: 0, lastError: 'saved state too large: ' + newB64.length + ' characters' });
-            await paperRef.update({ yjsDirty: false, yjsStuck: 'too-big' }).catch(() => {});
-            return Object.assign(out, { stuck: 'too-big' });
-          }
-          selfCheck(Y, bytes, oldB64, applied);
+      }
+      if (watching) { touches = watching.done(); watching = null; }
+      if (applied.length) {
+        const bytes = Y.encodeStateAsUpdate(doc);
+        newB64 = bytesToB64(bytes);
+        out.stateChars = newB64.length;
+        /* 7. Check before writing. */
+        if (newB64.length > cfg.maxStateChars) {
+          log.error('[paper-yjs-job]', paperId, 'saved state would be', newB64.length,
+            'characters (limit ' + cfg.maxStateChars + '): not written, automatic runs stop');
+          await finish({ stuck: 'too-big', stuckAt: now(), fails: 0, lastError: 'saved state too large: ' + newB64.length + ' characters' });
+          await paperRef.update({ yjsDirty: false, yjsStuck: 'too-big' }).catch(() => {});
+          return Object.assign(out, { stuck: 'too-big' });
         }
-      } finally {
-        doc.destroy();
+        selfCheck(Y, bytes, oldB64, applied);
       }
     }
 
@@ -449,7 +470,7 @@ async function runJob(env, paperId, opts) {
           }
           const cur = cleanFolds((got[0].data() || {}).folds);
           cur.push({ at: now(), chain: chain, ids: ids });
-          tx.set(jobRef, { folds: cur, lastFoldAt: now() }, { merge: true });
+          tx.set(jobRef, { folds: cur, lastFoldAt: now(), foldSeq: foldSeq + 1 }, { merge: true });
           return 'ok';
         });
       } catch (err) {
@@ -471,6 +492,28 @@ async function runJob(env, paperId, opts) {
       }
     }
 
+    /* 9b. V4.121 — a version of what the paper now says. Only from a complete
+     * run (no cap hit, the saved state written or nothing to write), and it
+     * can never fail the fold: whatever goes wrong here is noted and the run
+     * ends as it would have. The next version then covers the gap. */
+    credits = (versions && job.carry) ? versions.merge(versions.unpack(job.carry), touches) : touches;
+    if (versions && doc && !more && !out.lostRace && (out.folded > 0 || asked)) {
+      try {
+        out.version = await withDeadline(versions.write({
+          db: db, FieldValue: FV, now: now, paperRef: paperRef, Y: Y, doc: doc,
+          touches: credits, request: asked, gap: gap,
+        }), cfg.versionDeadlineMs, 'the version');
+      } catch (err) {
+        out.versionError = String((err && err.message) || err).slice(0, 300);
+        log.error('[paper-yjs-job]', paperId, 'the version was not written:', out.versionError);
+      }
+    }
+    } finally {
+      if (watching) { try { watching.done(); } catch (e) { /* the document is going */ } }
+      if (doc) doc.destroy();
+    }
+
+
     /* 10. The wait, the flag, the lock. */
     const t1 = now();
     const waiting = countIds(folds);
@@ -485,6 +528,13 @@ async function runJob(env, paperId, opts) {
      * further touch); or folded edits are waiting for their delete. */
     const owes = more || out.folded > 0 || waiting > cfg.trimAt;
     const patch = { notBefore: t1 + wait, fails: 0, stuck: FV.delete(), stuckAt: FV.delete(), lastError: FV.delete() };
+    if (out.version && out.version.n && !out.version.skipped) { patch.lastVersion = out.version.n; patch.versionError = FV.delete(); }
+    if (out.versionError) patch.versionError = out.versionError;
+    if (versions) {
+      const seqNow = foldSeq + (out.folded > 0 ? 1 : 0);
+      if (out.version) { patch.versionedSeq = seqNow; patch.carry = FV.delete(); patch.carrySeq = FV.delete(); }   // the paper as it stands is accounted for
+      else if (out.folded > 0 && credits) { patch.carry = versions.pack(credits); patch.carrySeq = seqNow; }      // no version this time: keep the credits for the next
+    }
     if (!(await finish(patch))) return Object.assign(out, { skipped: 'lock-lost' });
     if (owes && (flagCleared || opts.dirty === false)) {
       await paperRef.update({ yjsDirty: true }).catch(() => {});
@@ -570,6 +620,30 @@ async function handleRequest(env, req) {
     allowed = u.exists && (u.data() || {}).role === 'admin';
   }
   if (!allowed) return { status: 403, json: { error: 'not an author of this paper' } };
+
+  /* V4.121 — an author asks for a version (named, or the one taken as a compile starts), or attaches the finished
+   * compile to it. Not for a mentor: a version is a statement about the paper by someone who writes it. */
+  const ask = (body.version && typeof body.version === 'object') ? body.version : null;
+  if (ask) {
+    let writer = isAuthor;
+    if (!writer) {
+      const u2 = await db.collection('users').doc(uid).get();
+      writer = u2.exists && (u2.data() || {}).role === 'admin';
+    }
+    if (!writer) return { status: 403, json: { error: 'only an author may save a version' } };
+    if (!env.versions) return { status: 200, json: { ok: true, paperId: paperId, versions: false } };
+    if (typeof ask.attach === 'number') {
+      const r = await env.versions.attachCompile({ paperRef: db.collection('papers').doc(paperId), n: ask.attach, compile: String(ask.compile || ''), FieldValue: env.FieldValue });
+      return { status: r.error ? 404 : 200, json: Object.assign({ ok: !r.error, paperId: paperId }, r) };
+    }
+    const request = { kind: ask.kind === 'compiled' ? 'compiled' : 'named', label: String(ask.label || ''), note: String(ask.note || ''), by: uid };
+    let res = await runJob(env, paperId, { reason: 'now', dirty: p.yjsDirty === true, version: request });
+    // more edits than one run takes: go on until the paper is whole, then the version is of all of it
+    for (let i = 0; i < 4 && res.more && !res.version && !res.error && !res.skipped; i++) {
+      res = await runJob(env, paperId, { reason: 'now', dirty: false, version: request });
+    }
+    return { status: 200, json: Object.assign({ ok: !res.error && !!res.version }, res) };
+  }
 
   const result = await runJob(env, paperId, { reason: reason, dirty: p.yjsDirty === true });
   return { status: 200, json: Object.assign({ ok: !result.error }, result) };

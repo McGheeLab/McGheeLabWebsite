@@ -3014,15 +3014,17 @@
       exportBtnEl.addEventListener('click', openExportWorkspace);
       topbarEl.insertBefore(exportBtnEl, saveStateEl);
     }
-    /* Versions — Phase D named snapshots (Save / Restore). Visible to
-     * anyone who can edit; Restore is destructive and confirms first. */
-    if (state.editable && !versionsBtnEl) {
+    /* Versions — V4.121: the panel (rm/js/paper-versions.js). Shown to
+     * everyone who can open the paper: a mentor reads versions and what
+     * changed between them; only an author can name one. */
+    if (!versionsBtnEl && window.PaperVersions) {
       versionsBtnEl = document.createElement('button');
       versionsBtnEl.type = 'button';
       versionsBtnEl.className = 'btn pe-invite-btn';
+      versionsBtnEl.id = 'pe-versions-btn';
       versionsBtnEl.textContent = 'Versions';
-      versionsBtnEl.title = 'Save / restore named snapshots of this paper';
-      versionsBtnEl.addEventListener('click', openVersionsDialog);
+      versionsBtnEl.title = 'Versions of this paper: what changed, who changed it, and a name for the present state';
+      versionsBtnEl.addEventListener('click', openVersionsPanel);
       topbarEl.insertBefore(versionsBtnEl, saveStateEl);
     }
     /* V3.483 — Import references: parse a BibTeX / DOI list into library
@@ -4415,90 +4417,58 @@
 
   /* ── Phase D: Named snapshots ── */
 
-  async function openVersionsDialog() {
-    var paperRef = firebridge.db().collection('papers').doc(state.paperId);
-    var snaps;
-    try {
-      snaps = await paperRef.collection('snapshots').orderBy('takenAt', 'desc').get();
-    } catch (err) {
-      alert('Failed to list snapshots: ' + err.message);
-      return;
-    }
-    var rows = snaps.docs.map(function (d) {
-      var data = d.data();
-      var when = '';
-      if (data.takenAt && data.takenAt.toDate) {
-        when = data.takenAt.toDate().toISOString().slice(0, 16).replace('T', ' ');
-      }
-      return '  ' + (data.name || '(unnamed)') + '  [' + d.id.slice(0, 6) + ']  ' + when +
-             (data.message ? '  — ' + data.message : '');
-    });
-    var msg =
-      'Versions of "' + state.meta.title + '"\n\n' +
-      (rows.length ? rows.join('\n') : '  (none yet)') + '\n\n' +
-      'Choose:\n' +
-      '  1. Save current version\n' +
-      '  2. Restore a version (replaces current state — destructive)\n' +
-      '  Cancel to dismiss\n\n' +
-      'Type 1 or 2:';
-    var pick = window.prompt(msg, '1');
-    if (pick === '1') return promptSaveSnapshot();
-    if (pick === '2') return promptRestoreSnapshot(snaps.docs);
+  /* V4.121 — what a panel needs to know about the paper open on this page,
+   * and nothing else of this file: who is signed in, what they may do, the
+   * connection. The Versions panel takes it; the lab notebook will hand the
+   * same panel its own. */
+  function session() {
+    if (!state.conn) return null;
+    var user = firebridge.getUser();
+    return {
+      paperId: state.paperId,
+      title: (state.meta && state.meta.title) || '',
+      conn: state.conn,
+      db: firebridge.db(),
+      serverTimestamp: function () { return firebase.firestore.FieldValue.serverTimestamp(); },
+      uid: user ? user.uid : '',
+      canEdit: !!state.editable,
+      isAdmin: !!(firebridge.isAdmin && firebridge.isAdmin()),
+      legacy: { save: _legacySaveSnapshot, restore: _legacyRestoreSnapshot },
+    };
   }
 
-  async function promptSaveSnapshot() {
-    var name = window.prompt('Version name (e.g. "v1 submitted"):', '');
-    if (!name) return;
-    var message = window.prompt('Optional note (or leave blank):', '');
-    try {
-      setSaveStatus('Saving snapshot…', 'saving');
-      var Y = state.Y;
-      var bytes = Y.encodeStateAsUpdate(state.conn.yDoc);
-      var b64 = window.PaperYjs.bytesToB64(bytes);
-      await firebridge.db().collection('papers').doc(state.paperId)
-        .collection('snapshots').add({
-          name: name,
-          message: message || '',
-          stateBase64: b64,
-          takenBy: firebridge.getUser().uid,
-          takenAt: firebase.firestore.FieldValue.serverTimestamp(),
-          bytes: bytes.length,
-        });
-      setSaveStatus('Snapshot saved', 'saved');
-    } catch (err) {
-      setSaveStatus('Snapshot failed', 'err');
-      alert('Save failed: ' + err.message);
-    }
+  function openVersionsPanel() {
+    var s = session();
+    if (!s || !window.PaperVersions) return;
+    window.PaperVersions.open(s);
   }
 
-  async function promptRestoreSnapshot(docs) {
-    if (!docs.length) { alert('No snapshots to restore.'); return; }
-    var lines = docs.map(function (d, i) {
-      var data = d.data();
-      return (i + 1) + '. ' + (data.name || '(unnamed)') + '  [' + d.id.slice(0, 6) + ']' +
-             (data.message ? '  — ' + data.message : '');
-    });
-    var pick = window.prompt(
-      'Restore which version?\n\n' + lines.join('\n') +
-      '\n\nType the number (1, 2, …) or Cancel:',
-      '1'
-    );
-    if (!pick) return;
-    var idx = parseInt(pick, 10) - 1;
-    if (isNaN(idx) || idx < 0 || idx >= docs.length) {
-      alert('Invalid selection.');
-      return;
-    }
-    var chosen = docs[idx];
-    if (!window.confirm(
-      'REPLACE current state with snapshot "' + (chosen.data().name || chosen.id) + '"?\n\n' +
-      'This deletes every yjs_update doc and resets the rolling snapshot. ' +
-      'Cannot be undone (but you CAN save another snapshot of current state ' +
-      'first if you cancel here and do that).'
-    )) return;
+  /* The snapshot of before V4.121: a whole copy of the editor's state in
+   * papers/{id}/snapshots. The panel falls back to it when the server job is
+   * not keeping versions for this paper yet. */
+  function _legacySaveSnapshot(name, message) {
+    setSaveStatus('Saving snapshot…', 'saving');
+    var Y = state.Y;
+    var bytes = Y.encodeStateAsUpdate(state.conn.yDoc);
+    return firebridge.db().collection('papers').doc(state.paperId)
+      .collection('snapshots').add({
+        name: name,
+        message: message || '',
+        stateBase64: window.PaperYjs.bytesToB64(bytes),
+        takenBy: firebridge.getUser().uid,
+        takenAt: firebase.firestore.FieldValue.serverTimestamp(),
+        bytes: bytes.length,
+      }).then(function () { setSaveStatus('Snapshot saved', 'saved'); },
+        function (err) { setSaveStatus('Snapshot failed', 'err'); throw err; });
+  }
+
+  /* The restore of before V4.121, kept for an admin until the safe one
+   * (phase 3) replaces it: it deletes the whole edit log and overwrites the
+   * saved state, so everyone with the paper open must reload. The panel
+   * asks first, in the page; the rules allow only an admin. */
+  async function _legacyRestoreSnapshot(data, id) {
+    setSaveStatus('Restoring…', 'saving');
     try {
-      setSaveStatus('Restoring…', 'saving');
-      var data = chosen.data();
       var paperRef = firebridge.db().collection('papers').doc(state.paperId);
       var updatesSnap = await paperRef.collection('yjs_updates').get();
       var pending = updatesSnap.docs.slice();
@@ -4508,18 +4478,20 @@
         chunk.forEach(function (d) { batch.delete(d.ref); });
         await batch.commit();
       }
+      // A plain set(): it must NOT keep the `chain` field the server job writes (V4.120). Without it the job
+      // knows this saved state is not one it folded into, and forgets the edits it was waiting to delete.
       await paperRef.collection('yjs_snapshot').doc('state').set({
         stateBase64: data.stateBase64,
         seq: '',
         savedAt: firebase.firestore.FieldValue.serverTimestamp(),
         savedBy: firebridge.getUser().uid,
-        fromSnapshot: chosen.id,
+        fromSnapshot: id,
       });
       try { state.conn.disconnect(); } catch (e) {}
       window.location.reload();
     } catch (err) {
       setSaveStatus('Restore failed', 'err');
-      alert('Restore failed: ' + err.message);
+      throw err;
     }
   }
 
@@ -8669,6 +8641,7 @@
   }
 
   window.PaperEditor = {
+    session: session,                                   // V4.121 — what a panel needs of this page
     bindYTextToContentEditable: bindYTextToContentEditable,
     bindYTextToInput: bindYTextToInput,
     textDiff: textDiff,

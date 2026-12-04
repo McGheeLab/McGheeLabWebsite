@@ -126,6 +126,86 @@ export default async function run(page) {
     await d3.ctx.close();
     save();
 
+    /* I. V4.121 — the Versions panel, as the lead, on the paper the job has been keeping versions of. */
+    const panel = (pg) => pg.evaluate(() => {
+      const p = document.querySelector('.pver-panel'); if (!p) return null;
+      const all = (sel) => Array.from(p.querySelectorAll(sel)).map((e) => (e.innerText || e.textContent || '').replace(/\n+/g, ' | ').trim());
+      const one = (sel) => ((p.querySelector(sel) || {}).textContent || '').trim();
+      return { rows: all('.pver-list .pver-row'), notes: all('.pver-listnote'), notice: one('.pver-notice'), dname: one('.pver-dname'), dmeta: one('.pver-dmeta'),
+        lead: one('.pver-lead'), sum: one('.pver-sumline'), ins: all('.pver-out .pver-ins'), del: all('.pver-out .pver-del'), who: all('.pver-out .pver-who'), err: all('.pver-err') };
+    });
+    const settle = (pg) => pg.waitForFunction(() => { const o = document.querySelector('.pver-out'); return o && !o.querySelector('.pver-wait'); }, null, { timeout: 20000 }).catch(() => {});
+    const d4 = await device();
+    const P4 = d4.page;
+    await P4.goto(BASE + paper('p-new', 'lead@test.lab'));
+    await sections(P4, 6);
+    await P4.waitForTimeout(1200);
+    await P4.click('#pe-versions-btn');
+    await P4.waitForSelector('.pver-panel', { timeout: 10000 });
+    await P4.waitForFunction(() => document.querySelectorAll('.pver-list .pver-row').length > 1 || /will appear here once|No versions yet/.test((document.querySelector('.pver-list') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+    await settle(P4);
+    out.i1 = await panel(P4);
+    await P4.click('.pver-save');
+    await P4.fill('.pver-formhost input.pver-input', 'Draft one');
+    await P4.fill('.pver-formhost textarea.pver-input', 'Named from the browser test.');
+    await P4.click('.pver-formhost button[type=submit]');
+    await P4.waitForFunction(() => /Saved as|could not|busy|Only an author/.test((document.querySelector('.pver-notice') || {}).textContent || ''), null, { timeout: 30000 }).catch(() => {});
+    await settle(P4);
+    out.i2 = await panel(P4);
+    if (process.env.V4119_SHOTS) await P4.screenshot({ path: process.env.V4119_SHOTS + '/versions-saved.png' }).catch(() => {});
+    await P4.click('.pver-close');
+    const w4 = P4.locator('.pe-section .pe-mode-toggle button', { hasText: 'Write' }).first();
+    if (await w4.count()) await w4.click();
+    const b4 = P4.locator('.pe-section .pe-paragraph-body-wrap .pe-block-content').first();
+    await b4.click();
+    await P4.keyboard.press('End');
+    await P4.keyboard.type('Added after the version.', { delay: 20 });
+    await P4.waitForTimeout(2500);
+    await P4.click('#pe-versions-btn');
+    await P4.waitForSelector('.pver-panel', { timeout: 10000 });
+    await P4.waitForFunction(() => document.querySelectorAll('.pver-list .pver-row').length > 1 || /will appear here once/.test((document.querySelector('.pver-list') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+    await P4.waitForTimeout(700);
+    await settle(P4);
+    out.i3 = await panel(P4);
+    if (process.env.V4119_SHOTS) await P4.screenshot({ path: process.env.V4119_SHOTS + '/versions-changes.png' }).catch(() => {});
+    const named = P4.locator('.pver-row-named').first();
+    if (await named.count()) {
+      await named.click();
+      await settle(P4);
+      out.i4 = await panel(P4);
+      await P4.click('.pver-rename');
+      await P4.fill('.pver-form-inline input.pver-input', 'Draft one, renamed');
+      await P4.click('.pver-form-inline button[type=submit]');
+      await P4.waitForFunction(() => /Draft one, renamed/.test((document.querySelector('.pver-list') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+      out.i5 = await panel(P4);
+    }
+    await d4.ctx.close();
+    save();
+
+    /* J. the same panel where the job keeps no versions (the runner answers for p-real as a function from before V4.121). */
+    const d5 = await device();
+    const P5 = d5.page;
+    await P5.goto(BASE + paper('p-real', 'lead@test.lab'));
+    await sections(P5, 1);
+    await P5.waitForTimeout(1200);
+    await P5.click('#pe-versions-btn');
+    await P5.waitForSelector('.pver-panel', { timeout: 10000 });
+    await settle(P5);
+    await P5.click('.pver-save');
+    await P5.fill('.pver-formhost input.pver-input', 'Old way');
+    await P5.click('.pver-formhost button[type=submit]');
+    const errs5 = []; P5.on('pageerror', (e) => errs5.push(String(e).slice(0, 300))); P5.on('console', (m) => { if (m.type() === 'error') errs5.push(m.text().slice(0, 300)); });
+    await P5.waitForFunction(() => /Saved as|could not/.test((document.querySelector('.pver-notice') || {}).textContent || ''), null, { timeout: 30000 }).catch(() => {});
+    out.j2 = await panel(P5);
+    out.j2.pageErrors = errs5;
+    await P5.locator('.pver-older', { hasText: 'Show earlier snapshots' }).click();
+    await P5.waitForSelector('.pver-row-snap', { timeout: 15000 }).catch(() => {});
+    out.j3 = await panel(P5);
+    const snapRow = P5.locator('.pver-row-snap').first();
+    if (await snapRow.count()) { await snapRow.click(); await settle(P5); out.j4 = await panel(P5); }
+    await d5.ctx.close();
+    save();
+
     /* D and E. A device that has seen the papers LIST (so the rows and the profile are cached) and has never opened
      * this paper; then the lab cloud drops out and the paper is opened. D on this code, E on the code before V4.119. */
     const firstOpenCut = async (origin, id) => {
