@@ -1,0 +1,109 @@
+<!-- paper-tokens-golden.html — V4.125: the paragraph token grammar, captured before it moved into one scanner.
+
+     Phase 5 of the paper program, slice 2 (CodeLog/ClaudesPlan/V4.125_paper_core_tokens.md). The editor drew a
+     paragraph through two hand-written scanners (renderParagraphHtml for prose, renderChipsOnlyHtml for the
+     paragraph being written); slice 2 replaces both with rm/js/paper-core-tokens.js. This page runs the four
+     renderers the editor exposes over a fixed corpus (hand-written cases and 600 random strings built from token
+     fragments) and either records what they return or compares it with what was recorded.
+
+       python3 -m http.server 8777
+       node <browser-automation>/browser.mjs "http://localhost:8777/scripts/tests/paper-tokens-golden.html?mode=check" \
+         --wait "#r[data-done='1']" --eval "document.getElementById('r').dataset.pass + ' / ' + document.getElementById('r').dataset.fail"
+       (mode=record prints the JSON to write to scripts/tests/fixtures/paper-tokens-golden.json:
+        scripts/tests/paper-tokens-golden.run.mjs does that) -->
+<!doctype html><html><head><meta charset="utf-8"><title>Paper tokens golden</title>
+<script>if (!/[?&]paper=/.test(location.search)) location.replace(location.pathname + (location.search ? location.search + '&' : '?') + 'paper=selftest');</script>
+</head><body>
+<pre id="r" data-pass="0" data-fail="0" data-detail="">running…</pre>
+<div class="pe-topbar" hidden><input type="text" id="pe-title"><select id="pe-status"></select><div id="pe-savestate"></div></div>
+<div id="pe-readonly-banner" hidden></div><ul id="pe-outline"></ul>
+<button id="pe-add-section-btn"></button><button id="pe-appendix-btn"></button>
+<div id="pe-paragraph-skel"></div><select id="pe-view-filter"></select><select id="pe-status-filter"></select>
+<div id="pe-content" hidden></div>
+<div id="pe-global-toolbar"></div>
+<script>
+  window.__errs = [];
+  addEventListener('error', function (e) { window.__errs.push(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno); });
+  window.alert = function () {}; window.confirm = function () { return false; }; window.prompt = function () { return null; };
+</script>
+<script src="/rm/js/icons.js"></script>
+<script src="/rm/js/paper-layout-rules.js"></script>
+<script src="/rm/js/paper-schemas.js"></script>
+<script src="/rm/js/paper-prose-tex.js"></script>
+<script src="/rm/js/paper-core-tokens.js"></script>
+<script src="/rm/js/paper-editor.js"></script>
+<script src="/rm/js/paper-cite-style.js"></script>
+<script>
+(function () {
+  /* ── the corpus ── */
+  var CASES = [
+    '', 'plain words', 'a < b & c > d "quoted" \'single\'', 'line one\nline two', 'tab\there',
+    '$x^2$', 'cost $5 and $6', '\\$5 is escaped', '$$', '$a\\$b$', '\\(x+y\\)', '\\( unclosed',
+    '[!eqi:hookes-law]', '[!eqi:]', '[!eqi:bad id]', '[!eqr:eq1]', '[!eqr:eq 1]', '[!tab:t1]', '[!fig:f1]',
+    '[!fig:f1:a]', '[!fig:f1:a-c]', '[!fig:f1:a-]', '[!sec:methods]', '[!val:Tg]', '[!val:-x]', '[@item:24WP]',
+    '[@item:]', '[@smith2024]', '[@smith2024; @jones2020]', '[@*smith2024]', '[@ smith]', '[@a:b.c-d+e/f]',
+    '[^a footnote]', '[^nested [brackets] inside]', '[^unclosed', '[^]', '`code`', '``', '`a\nb`',
+    '**bold**', '** not bold**', '**bold [@k] and $x$**', '*italic*', '* not*', '*a*b*', '~sub~', 'H~2~O',
+    '5~mm', 'n~=~3', '~ not ~', '^sup^', 'x^2^', '^ no ^', '\\si{\\micro\\metre}', '\\cref{fig:x}', '\\ref{tab:y}',
+    '\\%', '\\textsubscript{2}', '\\unknowncommand{z}', '\\', 'trailing \\', '[!unknown:x]', '[!', '[@', '[',
+    'Gels reached 30 kPa after 10 min of exposure (Fig. 2a) [@smith2024].',
+    'Mix $\\alpha$ and **bold *nested italic* text** with [!fig:f2:b] and [^see [@k1]].',
+    '- item one\n- item two [@k]\n  - nested $x$', '1. first\n2. second', 'text\n- a list after prose',
+    '<script>alert(1)<\/script>', '&amp; already escaped', 'emoji 🧪 and ünïcödé',
+  ];
+  var FRAG = ['$', '$x$', '\\(', '\\)', '[!eqi:e1]', '[!eqr:q', ']', '[!fig:f:a]', '[!tab:t]', '[!sec:s]', '[!val:V]',
+    '[@item:I]', '[@k]', '[@a; @b]', '[@*n]', '[^', '[^fn]', '`', '`c`', '**', '*', '~', '^', '\\si{\\metre}',
+    '\\cref{fig:x}', '\\%', '\\q', ' ', ' ', 'word', 'x', '\n', '<', '&', '-', '- ', '1. ', '[', '@', '!'];
+  var seed = 20261204;
+  function rnd(n) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; }
+  for (var c = 0; c < 600; c++) {
+    var s = '', len = 1 + rnd(12);
+    for (var k = 0; k < len; k++) s += FRAG[rnd(FRAG.length)];
+    CASES.push(s);
+  }
+
+  var PE = window.PaperEditor;
+  var FNS = ['renderParagraphHtml', 'renderChipsOnlyHtml', 'renderParagraphBodyHtml', 'renderChipsOnlyBodyHtml'];
+  function capture() {
+    return CASES.map(function (t) {
+      var row = { t: t };
+      FNS.forEach(function (f) {
+        try { row[f] = PE[f](t); } catch (e) { row[f] = 'THREW: ' + (e && e.message); }
+      });
+      return row;
+    });
+  }
+
+  var r = document.getElementById('r');
+  function done(pass, fail, detail) {
+    r.dataset.pass = String(pass); r.dataset.fail = String(fail);
+    r.dataset.detail = detail.concat(window.__errs.map(function (e) { return 'UNCAUGHT: ' + e; })).join(' | ');
+    r.textContent = pass + ' pass, ' + fail + ' fail\n' + r.dataset.detail;
+    r.setAttribute('data-done', '1');
+  }
+  var mode = new URLSearchParams(location.search).get('mode') || 'check';
+  var rows = capture();
+  if (mode === 'record') {
+    /* in the DOM: the driver's evaluate runs in an isolated world and cannot see the page's globals */
+    var out = document.createElement('textarea');
+    out.id = 'golden'; out.hidden = true;
+    out.value = JSON.stringify({ cases: rows.length, rows: rows });
+    document.body.appendChild(out);
+    done(rows.length, 0, []);
+    return;
+  }
+  fetch('/scripts/tests/fixtures/paper-tokens-golden.json', { cache: 'no-store' }).then(function (res) { return res.json(); }).then(function (g) {
+    var pass = 0, fail = 0, detail = [];
+    if (g.rows.length !== rows.length) { fail++; detail.push('corpus size ' + rows.length + ' vs recorded ' + g.rows.length); }
+    for (var i = 0; i < Math.min(g.rows.length, rows.length); i++) {
+      FNS.forEach(function (f) {
+        if (g.rows[i].t !== rows[i].t) return;
+        if (g.rows[i][f] === rows[i][f]) pass++;
+        else { fail++; if (detail.length < 12) detail.push(f + '(' + JSON.stringify(rows[i].t) + '): ' + JSON.stringify(rows[i][f]).slice(0, 200) + ' — was ' + JSON.stringify(g.rows[i][f]).slice(0, 200)); }
+      });
+    }
+    done(pass, fail, detail);
+  }, function (e) { done(0, 1, ['no golden file: ' + e]); });
+})();
+</script>
+</body></html>

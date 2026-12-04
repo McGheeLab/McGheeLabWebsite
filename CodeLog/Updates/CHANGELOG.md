@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.125] — 2026-12-04 — Paper core, slice 2: the paragraph token grammar, read in one place
+
+Plan: [CodeLog/ClaudesPlan/V4.125_paper_core_tokens.md](../ClaudesPlan/V4.125_paper_core_tokens.md). Phase 5 of the
+paper program, slice 2 of 9. RM page files only; nothing a person sees changes.
+
+### Changed
+- **`rm/js/paper-core-tokens.js`** (new): `PaperCoreTokens.render(text, 'prose' | 'chips', R)`, one scanner for the
+  paragraph token grammar, with `bracketAt`, `findFootnoteEnd`, `escapeChar`, `escape`. The scanner decides what a
+  token is and where it ends; the renderers `R` draw it.
+- `rm/js/paper-editor.js`: `renderParagraphHtml` and `renderChipsOnlyHtml` (two hand-written scanners, about 400
+  lines) are now that scanner with the editor's own chip renderers; `findFootnoteEnd` delegates to it.
+  `paper-builder.html` loads the core before the editor.
+
+### Tests
+- `scripts/tests/paper-tokens-golden.html` + `fixtures/paper-tokens-golden.json`: 673 paragraphs through the four
+  renderers, recorded before the move, compared after it: 2,692 of 2,692. It caught a tie (`5~mm`) drawn as a plain
+  space instead of a no-break space before commit.
+- `scripts/tests/paper-core-tokens.test.mjs` (30): the grammar by name, and 2,000 random paragraphs in chips mode
+  giving back their source.
+- `scripts/tests/paper-core-pages.run.mjs`: the golden check and the editor self-test pages in one command.
+
 ## [V4.124] — 2026-12-04 — Paper core, slice 1: a gate for what the core may not do, and a stand-in database for its tests
 
 Plan: [CodeLog/ClaudesPlan/V4.124_paper_core_gate.md](../ClaudesPlan/V4.124_paper_core_gate.md). Phase 5 of the

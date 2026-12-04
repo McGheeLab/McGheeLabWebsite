@@ -766,7 +766,9 @@
     "suggestion",
     "track changes",
     "review",
-    "comment"
+    "comment",
+    "paper core",
+    "token grammar"
    ],
    "paths": [
     "rm/js/paper-*.js",

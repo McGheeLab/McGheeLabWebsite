@@ -148,8 +148,10 @@ record $rc "paper-review-core"
 # from have no more than scripts/paper_core_gate.json records. And the test
 # stand-in for Firestore (scripts/tests/lib/fake-firestore.js) on its own:
 # queries, writes, listeners, and what each would cost; layer 4 runs the same
-# queries against the emulator.
-for t in paper-core-gate fake-firestore; do
+# queries against the emulator. V4.125: the paragraph token grammar
+# (rm/js/paper-core-tokens.js) read by name, and every chip covering exactly
+# its source; layer 6 checks the editor draws the recorded corpus as before.
+for t in paper-core-gate fake-firestore paper-core-tokens; do
   out=$(node scripts/tests/$t.test.mjs 2>&1); rc=$?
   printf '   %-44s %s\n' "$t.test.mjs" "$(echo "$out" | grep -E 'passed,' | tail -1)"
   echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
@@ -361,7 +363,10 @@ if [ -f "$BROWSER" ]; then
   # v3743-meetings-selftest drives the real Lab Meetings modules against an
   # in-page Firestore stub: derived agenda times, debounced minutes writes,
   # action item → My Week task hand-off, chore fill, swap accept, seed math.
-  for page in v3646-selftest v3646-ui-journey v3647-selftest v3647-caret v3649-selftest v3650-selftest v3724-selftest v3743-meetings-selftest v3813-procurement-selftest v3939-alias-signin-selftest; do
+  # V4.125 — paper-tokens-golden: the editor's four paragraph renderers on
+  # 673 paragraphs, compared with what they drew before the token scanner
+  # moved to rm/js/paper-core-tokens.js (scripts/tests/fixtures/).
+  for page in v3646-selftest v3646-ui-journey v3647-selftest v3647-caret v3649-selftest v3650-selftest paper-tokens-golden v3724-selftest v3743-meetings-selftest v3813-procurement-selftest v3939-alias-signin-selftest; do
     res=$(node "$BROWSER" "http://localhost:8777/scripts/tests/$page.html" \
           --wait "#r[data-done='1']" \
           --eval "(()=>{const e=document.getElementById('r');return e.dataset.pass+' passed, '+e.dataset.fail+' failed'+(e.dataset.detail?' | '+e.dataset.detail:'');})()" 2>&1)

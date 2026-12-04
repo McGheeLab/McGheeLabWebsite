@@ -6613,288 +6613,30 @@
     };
   }
 
+  /* V4.125 — the grammar is read by rm/js/paper-core-tokens.js (one scanner for this, for the paragraph being
+   * written, and for whatever reads a paragraph next); these are the editor's renderers for what it finds. */
+  var _TOKENS_PROSE = {
+    text: escapeHtmlChar,
+    math: function (src, raw) { return _katex ? renderOneMath(src, false, raw) : escapeHtmlForCE(raw); },
+    tex: function (cmd) { return window.PaperProseTex.toHtml(cmd, _proseTexCtx()); },
+    eqi: function (id) { return renderInlineEqLibraryChip(id); },
+    eqr: function (label) { return renderEqRefChip(label); },
+    tab: function (label) { return renderTabRefChip(label); },
+    fig: function (label, panel) { return renderFigRefChip(label, panel || ''); },
+    sec: function (label) { return renderSecRefChip(label); },
+    val: function (key) { return renderValChip(key); },
+    item: function (key) { return renderItemChip(key); },
+    cite: function (inner, s0, e0) { return renderCitationChip(inner, s0, e0); },
+    footnote: function (inner, s0, e0) { return renderFootnoteChip(inner, s0, e0); },
+    code: function (inner) { return '<code>' + escapeHtmlForCE(inner) + '</code>'; },
+    bold: function (html) { return '<strong>' + html + '</strong>'; },
+    italic: function (html) { return '<em>' + html + '</em>'; },
+    sub: function (html) { return '<sub>' + html + '</sub>'; },
+    sup: function (html) { return '<sup>' + html + '</sup>'; },
+    tie: function () { return '\u00a0'; },   // a LaTeX tie (5~mm) is a no-break space
+  };
   function renderParagraphHtml(text) {
-    if (!text) return '';
-    var out = '';
-    var i = 0;
-    var n = text.length;
-    while (i < n) {
-      var ch = text[i];
-
-      // $...$  (KaTeX needed; if not yet loaded, fall back to literal)
-      if (ch === '$' && (i === 0 || text[i - 1] !== '\\')) {
-        var j = i + 1;
-        while (j < n) {
-          if (text[j] === '$' && text[j - 1] !== '\\') break;
-          j++;
-        }
-        if (j < n && j > i + 1) {
-          var src = text.slice(i + 1, j);
-          out += _katex
-            ? renderOneMath(src, false, '$' + src + '$')
-            : escapeHtmlForCE('$' + src + '$');
-          i = j + 1;
-          continue;
-        }
-      }
-
-      // \(...\)
-      if (ch === '\\' && text[i + 1] === '(') {
-        var k1 = text.indexOf('\\)', i + 2);
-        if (k1 > i) {
-          var src2 = text.slice(i + 2, k1);
-          out += _katex
-            ? renderOneMath(src2, false, '\\(' + src2 + '\\)')
-            : escapeHtmlForCE('\\(' + src2 + '\\)');
-          i = k1 + 2;
-          continue;
-        }
-      }
-
-      /* V3.915 — LaTeX written in prose (a paper imported from .tex keeps
-       * its \si{\micro\metre}, \cref{fig:x}, \%, \textsubscript{2}): set
-       * the way the PDF sets it (paper-prose-tex.js reads it for both). An
-       * unknown command prints as its source, as it does in the PDF. */
-      if (ch === '\\' && window.PaperProseTex) {
-        var texCmd = window.PaperProseTex.readCommand(text, i);
-        if (texCmd && texCmd.name !== '(' && texCmd.name !== ')') {
-          var texHtml = window.PaperProseTex.toHtml(texCmd, _proseTexCtx());
-          if (texHtml != null) {
-            out += texHtml;
-            i = texCmd.resume != null ? texCmd.resume : texCmd.end;
-            continue;
-          }
-        }
-      }
-
-      // V3.109 — [!eqi:<id>] inline equation from the paper's equation
-      // library. Renders inline KaTeX of the entry's latex source. If
-      // KaTeX hasn't loaded yet, falls back to a placeholder chip with
-      // the entry's name. Unknown ids render as a faded `[?eq]` chip so
-      // the writer notices broken references.
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'eqi:') {
-        var endEqi = text.indexOf(']', i + 6);
-        if (endEqi > i + 6) {
-          var eqiId = text.slice(i + 6, endEqi).trim();
-          if (/^[\w:.\-]+$/.test(eqiId)) {
-            out += renderInlineEqLibraryChip(eqiId);
-            i = endEqi + 1;
-            continue;
-          }
-        }
-      }
-      // V3.109 — [!eqr:<label>] reference to a numbered equation block.
-      // Renders as `Eq. <n>` chip where n is the document-order number.
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'eqr:') {
-        var endEqr = text.indexOf(']', i + 6);
-        if (endEqr > i + 6) {
-          var eqrLabel = text.slice(i + 6, endEqr).trim();
-          if (/^[\w:.\-]+$/.test(eqrLabel)) {
-            out += renderEqRefChip(eqrLabel);
-            i = endEqr + 1;
-            continue;
-          }
-        }
-      }
-
-      // V3.120 — [!tab:<label>] reference to a numbered table block.
-      // Renders as `Tab. <n>` chip. Same accept rule as eqr/figref.
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'tab:') {
-        var endTab = text.indexOf(']', i + 6);
-        if (endTab > i + 6) {
-          var tabLabel = text.slice(i + 6, endTab).trim();
-          if (/^[\w:.\-]+$/.test(tabLabel)) {
-            out += renderTabRefChip(tabLabel);
-            i = endTab + 1;
-            continue;
-          }
-        }
-      }
-
-      // V3.115 — [!fig:<label>], [!fig:<label>:<panel>], or
-      // [!fig:<label>:<a>-<b>] reference to a numbered figure block.
-      // Renders as `Fig. <n>`, `Fig. <n> (A)`, or `Fig. <n> (A-B)` chip.
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'fig:') {
-        var endFig = text.indexOf(']', i + 6);
-        if (endFig > i + 6) {
-          var figInner = text.slice(i + 6, endFig).trim();
-          // Allow letters/digits/colon/dash/underscore in the label,
-          // optional colon-separated panel which can be a single token
-          // or `a-b` range.
-          var figMatch = /^([\w:.\-]+?)(?::([\w]+(?:-[\w]+)?))?$/.exec(figInner);
-          if (figMatch) {
-            var figLabel = figMatch[1];
-            var figPanel = figMatch[2] || '';
-            out += renderFigRefChip(figLabel, figPanel);
-            i = endFig + 1;
-            continue;
-          }
-        }
-      }
-
-      // [!sec:<label>] reference to a section / subheading. Renders as
-      // the target's TITLE in the editor; the document viewer upgrades it
-      // to the computed number ("Section 3.2"); export emits \ref/\cref.
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'sec:') {
-        var endSec = text.indexOf(']', i + 6);
-        if (endSec > i + 6) {
-          var secLabel = text.slice(i + 6, endSec).trim();
-          if (/^[\w:.\-]+$/.test(secLabel)) {
-            out += renderSecRefChip(secLabel);
-            i = endSec + 1;
-            continue;
-          }
-        }
-      }
-
-      /* V3.645 — [!val:KEY] paper-local value. */
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'val:') {
-        var endVal = text.indexOf(']', i + 6);
-        if (endVal > i + 6) {
-          var valKey = text.slice(i + 6, endVal).trim();
-          if (/^[A-Za-z0-9][\w-]*$/.test(valKey)) {
-            out += renderValChip(valKey);
-            i = endVal + 1;
-            continue;
-          }
-        }
-      }
-
-      /* V3.645 — [@item:KEY] lab inventory item. MUST be tested BEFORE
-       * the [@key] citation branch below: the citation validator allows
-       * colons, so `[@item:24WP]` would otherwise parse as a citation
-       * with key "item:24WP" and compile to an undefined \cite{}. */
-      if (ch === '[' && text[i + 1] === '@' && text.slice(i + 2, i + 7) === 'item:') {
-        var endItem = text.indexOf(']', i + 7);
-        if (endItem > i + 7) {
-          var itemKey = text.slice(i + 7, endItem).trim();
-          if (/^[A-Za-z0-9][\w-]*$/.test(itemKey)) {
-            out += renderItemChip(itemKey);
-            i = endItem + 1;
-            continue;
-          }
-        }
-      }
-
-      // [@key] / [@k1; @k2]  (Pandoc citations)
-      if (ch === '[' && text[i + 1] === '@') {
-        var endBracket = text.indexOf(']', i + 2);
-        if (endBracket > i) {
-          var inner = text.slice(i + 2, endBracket);
-          // Validate: each token starts with @ (after the first) and contains
-          // only citation-key-friendly chars + a separator.
-          if (/^\*?[\w:.\-+/]+(\s*;\s*@[\w:.\-+/]+)*$/.test(inner)) {  // V3.344 - optional leading * = narrative
-            /* V3.157 — pass the source-text range so the rendered
-             * .pe-cite-group can be clicked + edited later. The
-             * paragraph's source text is the same string we're
-             * scanning, so [i, endBracket+1) is the byte range in
-             * yText that produced this group. */
-            out += renderCitationChip(inner, i, endBracket + 1);
-            i = endBracket + 1;
-            continue;
-          }
-        }
-      }
-
-      // V3.345 — [^text] footnote. Renders as a superscript dagger chip
-      // whose tooltip shows the note text; exports as \footnote{}.
-      if (ch === '[' && text[i + 1] === '^') {
-        var endFn = findFootnoteEnd(text, i + 2);
-        if (endFn > i + 2) {
-          var fnInner = text.slice(i + 2, endFn);
-          out += renderFootnoteChip(fnInner, i, endFn + 1);
-          i = endFn + 1;
-          continue;
-        }
-      }
-
-      // V3.107 — `code` (single backticks). Plain text inside (no recursion);
-      // code spans deliberately render their content verbatim.
-      if (ch === '`') {
-        var endTick = text.indexOf('`', i + 1);
-        if (endTick > i + 1) {
-          var codeInner = text.slice(i + 1, endTick);
-          if (codeInner.indexOf('\n') === -1 && codeInner.length > 0) {
-            out += '<code>' + escapeHtmlForCE(codeInner) + '</code>';
-            i = endTick + 1;
-            continue;
-          }
-        }
-      }
-
-      // V3.107 — **bold** (must come before *italic*)
-      if (ch === '*' && text[i + 1] === '*') {
-        var endBold = text.indexOf('**', i + 2);
-        if (endBold > i + 2) {
-          var boldInner = text.slice(i + 2, endBold);
-          if (boldInner.indexOf('\n') === -1 &&
-              !/^\s|\s$/.test(boldInner)) {
-            out += '<strong>' + renderParagraphHtml(boldInner) + '</strong>';
-            i = endBold + 2;
-            continue;
-          }
-        }
-      }
-
-      // V3.107 — *italic*
-      if (ch === '*') {
-        var endIt = text.indexOf('*', i + 1);
-        if (endIt > i + 1) {
-          var itInner = text.slice(i + 1, endIt);
-          if (itInner.indexOf('\n') === -1 &&
-              itInner.indexOf('*') === -1 &&
-              !/^\s|\s$/.test(itInner)) {
-            out += '<em>' + renderParagraphHtml(itInner) + '</em>';
-            i = endIt + 1;
-            continue;
-          }
-        }
-      }
-
-      // V3.107 — ~sub~. V3.915 — or a LaTeX tie: `5~mm`, `n~=~3` and
-      // `[X]~\si{…} (n~` are no-break spaces, not one long subscript
-      // (paper-prose-tex.js tildeAt, the rule the .tex export uses).
-      if (ch === '~' && window.PaperProseTex) {
-        var tl = window.PaperProseTex.tildeAt(text, i);
-        if (tl.kind === 'sub') {
-          out += '<sub>' + renderParagraphHtml(tl.inner) + '</sub>';
-          i = tl.end + 1;
-          continue;
-        }
-        if (tl.kind === 'tie') { out += ' '; i++; continue; }
-      } else if (ch === '~') {
-        var endSub = text.indexOf('~', i + 1);
-        if (endSub > i + 1) {
-          var subInner = text.slice(i + 1, endSub);
-          if (subInner.indexOf('\n') === -1 &&
-              subInner.indexOf('~') === -1 &&
-              !/^\s|\s$/.test(subInner)) {
-            out += '<sub>' + renderParagraphHtml(subInner) + '</sub>';
-            i = endSub + 1;
-            continue;
-          }
-        }
-      }
-
-      // V3.107 — ^sup^
-      if (ch === '^') {
-        var endSup = text.indexOf('^', i + 1);
-        if (endSup > i + 1) {
-          var supInner = text.slice(i + 1, endSup);
-          if (supInner.indexOf('\n') === -1 &&
-              supInner.indexOf('^') === -1 &&
-              !/^\s|\s$/.test(supInner)) {
-            out += '<sup>' + renderParagraphHtml(supInner) + '</sup>';
-            i = endSup + 1;
-            continue;
-          }
-        }
-      }
-
-      out += escapeHtmlChar(ch);
-      i++;
-    }
-    return out;
+    return window.PaperCoreTokens.render(text, 'prose', _TOKENS_PROSE);
   }
 
   /* Render a Pandoc citation token. `inner` is the body between [@ and ],
@@ -7039,19 +6781,7 @@
   /* V3.345 — find the closing `]` of a [^…] footnote, allowing ONE
    * level of nested bracket tokens ([@cite] / [!fig:…]) inside the
    * note text. Returns -1 when unterminated or a newline intervenes. */
-  function findFootnoteEnd(text, from) {
-    var depth = 0;
-    for (var j = from; j < text.length; j++) {
-      var c = text[j];
-      if (c === '\n') return -1;
-      if (c === '[') depth++;
-      else if (c === ']') {
-        if (depth === 0) return j;
-        depth--;
-      }
-    }
-    return -1;
-  }
+  function findFootnoteEnd(text, from) { return window.PaperCoreTokens.findFootnoteEnd(text, from); }
 
   /* V3.345 — newlines always break the token; brackets are allowed when
    * balanced (nested [@cite]/[!fig:…] tokens), stripped otherwise. */
@@ -7726,131 +7456,20 @@
    * ~sub~, ^sup^, `code`, and $math$ — is left as escaped text so the
    * user can still type/edit those characters directly. Newlines
    * become <br> so line-break behavior matches the source. */
+  var _TOKENS_CHIPS = {
+    text: escapeHtmlChar,
+    eqi: function (id) { return renderInlineEqLibraryChip(id); },
+    eqr: function (label) { return renderEqRefChip(label); },
+    tab: function (label) { return renderTabRefChip(label); },
+    fig: function (label, panel) { return renderFigRefChip(label, panel || null); },
+    sec: function (label) { return renderSecRefChip(label); },
+    val: function (key) { return renderValChip(key); },
+    item: function (key) { return renderItemChip(key); },
+    cite: function (inner, s0, e0) { return renderCitationChip(inner, s0, e0); },
+    footnote: function (inner, s0, e0) { return renderFootnoteChip(inner, s0, e0); },
+  };
   function renderChipsOnlyHtml(text) {
-    if (!text) return '';
-    var out = '';
-    var i = 0;
-    while (i < text.length) {
-      var ch = text[i];
-      /* V3.645 — [!val:KEY] paper-local value. */
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'val:') {
-        var endValC = text.indexOf(']', i + 6);
-        if (endValC > i + 6) {
-          var valKeyC = text.slice(i + 6, endValC).trim();
-          if (/^[A-Za-z0-9][\w-]*$/.test(valKeyC)) {
-            out += renderValChip(valKeyC);
-            i = endValC + 1;
-            continue;
-          }
-        }
-      }
-
-      /* V3.645 — [@item:KEY] lab inventory item. MUST be tested BEFORE
-       * the [@key] citation branch below: the citation validator allows
-       * colons, so `[@item:24WP]` would otherwise parse as a citation
-       * with key "item:24WP" and compile to an undefined \cite{}. */
-      if (ch === '[' && text[i + 1] === '@' && text.slice(i + 2, i + 7) === 'item:') {
-        var endItemC = text.indexOf(']', i + 7);
-        if (endItemC > i + 7) {
-          var itemKeyC = text.slice(i + 7, endItemC).trim();
-          if (/^[A-Za-z0-9][\w-]*$/.test(itemKeyC)) {
-            out += renderItemChip(itemKeyC);
-            i = endItemC + 1;
-            continue;
-          }
-        }
-      }
-
-      /* [@key] / [@k1; @k2] */
-      if (ch === '[' && text[i + 1] === '@') {
-        var endBracket = text.indexOf(']', i + 2);
-        if (endBracket > i) {
-          var inner = text.slice(i + 2, endBracket);
-          if (/^\*?[\w:.\-+/]+(\s*;\s*@[\w:.\-+/]+)*$/.test(inner)) {  // V3.344 - optional leading * = narrative
-            out += renderCitationChip(inner, i, endBracket + 1);
-            i = endBracket + 1;
-            continue;
-          }
-        }
-      }
-      /* V3.345 — [^text] footnote chip. */
-      if (ch === '[' && text[i + 1] === '^') {
-        var endFn = findFootnoteEnd(text, i + 2);
-        if (endFn > i + 2) {
-          var fnInner = text.slice(i + 2, endFn);
-          out += renderFootnoteChip(fnInner, i, endFn + 1);
-          i = endFn + 1;
-          continue;
-        }
-      }
-      /* [!eqi:…] */
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'eqi:') {
-        var endEqi = text.indexOf(']', i + 6);
-        if (endEqi > i + 6) {
-          var eqiId = text.slice(i + 6, endEqi).trim();
-          if (/^[\w:.\-]+$/.test(eqiId)) {
-            out += renderInlineEqLibraryChip(eqiId);
-            i = endEqi + 1;
-            continue;
-          }
-        }
-      }
-      /* [!eqr:label] */
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'eqr:') {
-        var endEqr = text.indexOf(']', i + 6);
-        if (endEqr > i + 6) {
-          var eqrLabel = text.slice(i + 6, endEqr).trim();
-          if (/^[\w:.\-]+$/.test(eqrLabel)) {
-            out += renderEqRefChip(eqrLabel);
-            i = endEqr + 1;
-            continue;
-          }
-        }
-      }
-      /* [!tab:label] */
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'tab:') {
-        var endTab = text.indexOf(']', i + 6);
-        if (endTab > i + 6) {
-          var tabLabel = text.slice(i + 6, endTab).trim();
-          if (/^[\w:.\-]+$/.test(tabLabel)) {
-            out += renderTabRefChip(tabLabel);
-            i = endTab + 1;
-            continue;
-          }
-        }
-      }
-      /* [!fig:label[:panel]] */
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'fig:') {
-        var endFig = text.indexOf(']', i + 6);
-        if (endFig > i + 6) {
-          var figInner = text.slice(i + 6, endFig).trim();
-          var figMatch = /^([\w:.\-]+?)(?::([\w]+(?:-[\w]+)?))?$/.exec(figInner);
-          if (figMatch) {
-            out += renderFigRefChip(figMatch[1], figMatch[2] || null);
-            i = endFig + 1;
-            continue;
-          }
-        }
-      }
-      /* [!sec:label] */
-      if (ch === '[' && text[i + 1] === '!' && text.slice(i + 2, i + 6) === 'sec:') {
-        var endSec2 = text.indexOf(']', i + 6);
-        if (endSec2 > i + 6) {
-          var secLabel2 = text.slice(i + 6, endSec2).trim();
-          if (/^[\w:.\-]+$/.test(secLabel2)) {
-            out += renderSecRefChip(secLabel2);
-            i = endSec2 + 1;
-            continue;
-          }
-        }
-      }
-      /* Everything else: pass through as escaped text. Markdown source
-       * (**bold**, *italic*, ~sub~, ^sup^, `code`) and inline math
-       * ($…$) stay as raw text so the user can edit them. */
-      out += escapeHtmlChar(ch);
-      i++;
-    }
-    return out;
+    return window.PaperCoreTokens.render(text, 'chips', _TOKENS_CHIPS);
   }
 
   /* V3.159 — read back source text from a chip-mode contenteditable.
