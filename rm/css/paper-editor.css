@@ -3,6 +3,10 @@
  * Phase A scope: list cards, modal, two-pane editor (sidebar + main),
  * skeleton/write toggle per paragraph, status pills, autosave indicator.
  * Reuses .btn / .chip / .form-group / .empty-state from /css/style.css.
+ *
+ * V4.132 — what the paper core draws (sections, blocks, paragraphs and their chips, the inserters, comments, the
+ * toolbar, the pickers, the right-click menu) is styled by paper-core.css, loaded before this file; this file keeps
+ * the RM page's own parts (the list, the sidebar, the side panels, the tool pages, the dialogs).
  */
 
 /* ── List page ── */
@@ -273,91 +277,16 @@
   display: inline-flex; align-items: center; gap: 4px;
   margin-left: 4px;
 }
-.pe-presence-dot {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; border-radius: 50%;
-  color: #fff; font-size: 11px; font-weight: 600;
-  border: 2px solid #fff;
-  box-shadow: 0 0 0 1px rgba(15, 23, 42, .15);
-  user-select: none;
-}
-.pe-presence-mini {
-  width: 18px; height: 18px; font-size: 9px; border-width: 1px;
-}
 .pe-presence-self { box-shadow: 0 0 0 2px #2563eb; }
-.pe-block-presence {
-  display: inline-flex; align-items: center; gap: 2px;
-  margin-left: 4px;
-}
 
-/* V3.217 — soft section lock badge.
- *
- * Visible to both the holder ("You") and everyone else ("Locked by
- * Alex"). The block wrapper gains `data-locked="self"` or
- * `data-locked="other"` so the body styling can react: locked-by-other
- * dims the prose, draws a left accent in the holder's color (passed
- * via `--pe-lock-color`), and the click-toast handler in JS surfaces
- * the holder name on attempted clicks. The 30s stale-presence check in
- * paper-yjs.js means a holder who walks away from a tab eventually
- * frees the lock without any manual intervention. */
-.pe-block-lock-badge {
-  display: inline-flex; align-items: center; gap: 4px;
-  margin-left: 4px;
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.05);
-  color: #4b5563;
-  border: 1px solid transparent;
-  user-select: none;
-}
-.pe-block-lock-badge[hidden] { display: none; }
-.pe-block-lock-badge.pe-block-lock-self {
-  background: rgba(34, 197, 94, 0.10);
-  border-color: rgba(34, 197, 94, 0.35);
-  color: #166534;
-}
-.pe-block-lock-dot {
-  display: inline-block;
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.pe-block-lock-name { font-weight: 600; }
-.pe-block[data-locked="other"] {
-  border-left: 3px solid var(--pe-lock-color, #9ca3af);
-  background: #fafafa;
-}
-.pe-block[data-locked="other"] .pe-block-content {
-  cursor: not-allowed;
-  color: #4b5563;
-}
-.pe-block[data-locked="other"] .pe-skeleton-bullet {
-  cursor: not-allowed;
-  opacity: 0.85;
-}
+
 /* V3.220 — `.pe-block[data-locked="self"]` styling lives entirely in
  * the later V3.218/V3.219 block (outline + border-left in the holder's
  * presence color). The V3.217 first-cut green box-shadow is removed
  * here to avoid a double-ring (green inner glow + holder-color outline)
  * that ships when both rules apply at the same cascade level. */
 
-/* V3.217 — transient toast surfaced when a non-holder clicks into a
- * locked-by-other block. Positioned near the click and auto-hides
- * after ~1.8s. */
-.pe-lock-toast {
-  position: absolute;
-  z-index: 4300;
-  background: rgba(15, 23, 42, 0.94);
-  color: #fff;
-  padding: 6px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  pointer-events: none;
-  border: 2px solid #f59e0b;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
-}
-.pe-lock-toast[hidden] { display: none; }
+
 .pe-invite-btn {
   font-size: 12px; padding: 4px 10px;
 }
@@ -508,131 +437,6 @@
   font-size: 12px; padding: 3px 6px;
 }
 
-.pe-section {
-  margin-bottom: 36px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-}
-.pe-section-header {
-  display: flex; align-items: center; gap: 10px;
-  margin-bottom: 12px;
-  border-bottom: 2px solid #e5e7eb;
-  padding-bottom: 8px;
-}
-.pe-section-label {
-  font-size: 22px; font-weight: 700; color: #111827;
-  flex: 1;
-  border: 1px solid transparent;
-  padding: 2px 6px; border-radius: 4px;
-}
-.pe-section-label:focus {
-  outline: none; border-color: #93c5fd; background: #f9fafb;
-}
-.pe-section-kind {
-  font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
-  color: #6b7280; background: #f3f4f6; padding: 2px 6px; border-radius: 4px;
-}
-.pe-section-actions {
-  display: flex; gap: 4px;
-}
-.pe-block {
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin-bottom: 10px;
-  background: #fff;
-  position: relative;
-}
-.pe-block-toolbar {
-  display: flex; align-items: center; gap: 6px;
-  margin-bottom: 8px;
-  font-size: 11px;
-}
-.pe-block-handle {
-  cursor: grab; color: #d1d5db; font-size: 14px; user-select: none;
-  padding: 0 4px;
-}
-.pe-block-handle:active { cursor: grabbing; }
-.pe-mode-toggle {
-  display: inline-flex; border: 1px solid #d1d5db; border-radius: 4px;
-  overflow: hidden;
-}
-.pe-mode-toggle button {
-  padding: 2px 8px; font-size: 11px;
-  background: #fff; border: 0; cursor: pointer;
-  color: #6b7280;
-}
-.pe-mode-toggle button.active {
-  background: #2563eb; color: #fff;
-}
-.pe-status-pill {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 1px 8px; border-radius: 999px; font-size: 11px;
-  border: 1px solid;
-  cursor: pointer;
-}
-.pe-status-pill[data-status="draft"] {
-  background: #f3f4f6; border-color: #d1d5db; color: #4b5563;
-}
-.pe-status-pill[data-status="needs-review"] {
-  background: #fef3c7; border-color: #fcd34d; color: #92400e;
-}
-.pe-status-pill[data-status="complete"] {
-  background: #d1fae5; border-color: #6ee7b7; color: #065f46;
-}
-.pe-block-actions {
-  margin-left: auto;
-  display: flex; gap: 4px;
-}
-.pe-block-actions button {
-  background: none; border: 0; font-size: 14px; cursor: pointer;
-  color: #9ca3af; padding: 0 4px;
-}
-.pe-block-actions button:hover { color: #111827; }
-.pe-block-actions button:disabled {
-  color: #e5e7eb; cursor: not-allowed;
-}
-.pe-block-content {
-  font-size: 15px; line-height: 1.55;
-  color: #111827;
-  outline: none;
-  min-height: 1.55em;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-}
-.pe-block-content[data-empty="true"]::before {
-  content: attr(data-placeholder);
-  color: #9ca3af; pointer-events: none;
-}
-/* KaTeX inline rendering — don't let math break paragraph line height. */
-.pe-block-content .katex { font-size: 1em; }
-.pe-math-err {
-  background: #fef2f2; color: #b91c1c;
-  padding: 0 2px; border-radius: 2px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: .9em;
-}
-
-/* ── Citation chips (rendered in paragraph blur view) ── */
-.pe-cite-chip {
-  display: inline-block;
-  background: #eef2ff; color: #3730a3;
-  padding: 0 6px; border-radius: 4px;
-  font-size: 0.88em;
-  line-height: 1.5;
-  cursor: help;
-  border: 1px solid #c7d2fe;
-}
-.pe-cite-chip:hover { background: #e0e7ff; }
-.pe-cite-chip-unknown {
-  background: #fef3c7; color: #92400e; border-color: #fcd34d;
-}
-.pe-cite-sep { color: #9ca3af; padding: 0 2px; }
-/* V3.453 — the author-year separator lost its literal space (justified
- * doc-view paragraphs stretched it); restore the editor's "; " look with
- * padding instead. Numeric families keep the packed 2px. */
-.pe-cite-group.pe-cite-family-author-year .pe-cite-sep,
-.pe-cite-group:not([class*="pe-cite-family-"]) .pe-cite-sep { padding-right: 6px; }
 
 /* ── Add-block button row ── */
 .pe-add-block-row {
@@ -641,237 +445,6 @@
 }
 .pe-add-block-row .pe-add-block { width: auto; flex: 0 0 auto; }
 
-/* ── Equation block ── */
-.pe-block-equation .pe-equation-body {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 14px;
-  white-space: pre-wrap;
-  background: #fafafa;
-  padding: 10px 12px;
-  border-radius: 4px;
-  border: 1px dashed #d1d5db;
-}
-.pe-block-equation .pe-equation-body:focus { background: #fff; }
-/* When KaTeX has rendered (innerHTML replaced), the styles above shouldn't
- * apply — the rendered HTML has its own structure. */
-.pe-block-equation .pe-equation-body:not(:focus):not([data-empty="true"]) {
-  font-family: inherit;
-  background: #fff;
-  border: 1px solid transparent;
-  text-align: center;
-  padding: 12px;
-}
-
-/* ── Subheading block (\subsection / \subsubsection) ── */
-.pe-block-subheading { border-left: 3px solid #f59e0b; }
-.pe-block-subheading .pe-subheading-text {
-  font-weight: 700;
-  font-size: 1.1em;
-  padding: 6px 10px;
-  border-radius: 4px;
-  border: 1px solid transparent;
-}
-.pe-block-subheading[data-level="3"] .pe-subheading-text {
-  font-size: 1em;
-  font-style: italic;
-}
-.pe-block-subheading .pe-subheading-text:focus {
-  background: #fff;
-  border-color: #d1d5db;
-}
-.pe-block-subheading .pe-subheading-text[data-empty="true"]::before {
-  content: attr(data-placeholder);
-  color: #9ca3af;
-  font-weight: 400;
-  font-style: italic;
-}
-
-/* ── List block (itemize / enumerate) ── */
-.pe-block-list { border-left: 3px solid #10b981; }
-.pe-block-list .pe-list-body {
-  padding: 6px 10px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  white-space: pre-wrap;   /* focused: one raw item per line */
-}
-.pe-block-list .pe-list-body:focus { background: #fff; border-color: #d1d5db; }
-.pe-block-list .pe-list-body[data-empty="true"]::before {
-  content: attr(data-placeholder);
-  color: #9ca3af;
-  font-style: italic;
-}
-.pe-block-list .pe-list-body ul,
-.pe-block-list .pe-list-body ol { margin: 0; padding-left: 1.4em; white-space: normal; }
-
-/* ── Status filter note ── */
-.pe-filter-note {
-  font-size: 12px; color: #6b7280;
-  padding: 6px 10px;
-  background: #f9fafb; border: 1px dashed #d1d5db;
-  border-radius: 4px;
-  margin-top: 4px;
-}
-
-/* ── Table block ── */
-.pe-block-table .pe-table-body { margin-top: 6px; }
-.pe-grid-table {
-  width: 100%; border-collapse: collapse;
-  font-size: 13px;
-}
-.pe-grid-table td {
-  border: 1px solid #d1d5db;
-  padding: 0;
-  vertical-align: top;
-}
-.pe-grid-cell {
-  min-height: 22px; padding: 6px 8px;
-  outline: none;
-  white-space: pre-wrap;
-}
-.pe-grid-cell:focus { background: #eff6ff; }
-.pe-table-rawtex {
-  background: #f9fafb;
-  border: 1px solid #e5e7eb; border-radius: 4px;
-  padding: 8px 10px; font-size: 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  max-height: 240px; overflow: auto; white-space: pre;
-}
-.pe-tbl-small-btn { background: #fff; border: 1px solid #d1d5db; }
-.pe-tbl-small-btn:hover { background: #eff6ff; }
-
-/* ── Figure block (V3.102) ── */
-.pe-block-figure .pe-figure-preview {
-  margin: 8px 0 6px;
-  padding: 12px;
-  background: #f9fafb;
-  border: 1px dashed #d1d5db;
-  border-radius: 4px;
-  text-align: center;
-  min-height: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.pe-block-figure .pe-figure-img {
-  max-width: 100%;
-  max-height: 480px;
-  display: block;
-  margin: 0 auto;
-  background: #fff;
-  border-radius: 2px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-}
-.pe-block-figure .pe-figure-empty {
-  font-size: 13px;
-  color: #6b7280;
-  font-style: italic;
-}
-.pe-block-figure .pe-figure-uploadrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-.pe-block-figure .pe-figure-upload-btn {
-  font-size: 12px;
-  padding: 4px 10px;
-  border: 1px solid #d1d5db;
-  background: #fff;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.pe-block-figure .pe-figure-upload-btn:hover:not(:disabled) { background: #eff6ff; }
-.pe-block-figure .pe-figure-upload-btn:disabled {
-  opacity: 0.5; cursor: not-allowed;
-}
-.pe-block-figure .pe-figure-uploadstatus {
-  font-size: 12px;
-  color: #6b7280;
-}
-.pe-block-figure .pe-figure-layout {
-  margin: 4px 0 8px;
-  font-size: 12px;
-}
-.pe-block-figure .pe-figure-layout > summary {
-  cursor: pointer;
-  color: #4b5563;
-  user-select: none;
-  padding: 2px 0;
-}
-.pe-block-figure .pe-figure-layout > summary:hover { color: #111827; }
-.pe-block-figure .pe-figure-layout-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px 14px;
-  margin-top: 6px;
-  padding: 8px 10px;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
-}
-.pe-block-figure .pe-figure-field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.pe-block-figure .pe-figure-field > span {
-  font-size: 11px;
-  color: #6b7280;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.pe-block-figure .pe-figure-field input[type="text"],
-.pe-block-figure .pe-figure-field select {
-  font-size: 12px;
-  padding: 3px 6px;
-  border: 1px solid #d1d5db;
-  border-radius: 3px;
-  background: #fff;
-  width: 100%;
-  box-sizing: border-box;
-}
-.pe-block-figure .pe-figure-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 18px;
-  font-size: 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.pe-block-figure .pe-figure-caption-label {
-  font-size: 11px;
-  color: #6b7280;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-top: 6px;
-  margin-bottom: 2px;
-}
-.pe-block-figure .pe-figure-caption {
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
-  padding: 8px 10px;
-  min-height: 28px;
-}
-.pe-block-figure .pe-figure-caption:focus { border-color: #93c5fd; outline: none; }
-.pe-block-figure .pe-figure-rawtex {
-  margin-top: 8px;
-  font-size: 12px;
-}
-.pe-block-figure .pe-figure-rawtex > summary {
-  cursor: pointer; color: #6b7280;
-}
-.pe-block-figure .pe-figure-rawtex pre {
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
-  padding: 8px 10px;
-  max-height: 200px;
-  overflow: auto;
-  white-space: pre;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-}
 
 /* ── Inventory popover (reuses .pe-cite-popover styles) ── */
 .pe-inv-popover { z-index: 2001; }
@@ -949,177 +522,12 @@
   display: flex; align-items: flex-start; gap: 6px;
 }
 .pe-comments-anchor-preview[hidden] { display: none; }
-.pe-comments-anchor-label {
-  font-size: 10px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.04em; color: #92400e;
-  flex-shrink: 0;
-}
-.pe-comments-anchor-snippet {
-  flex: 1 1 auto; color: #78350f;
-  font-style: italic;
-}
-.pe-comments-anchor-clear {
-  background: transparent; border: 0; cursor: pointer;
-  color: #92400e; font-size: 14px; line-height: 1;
-  padding: 0 4px;
-}
-.pe-comments-anchor-clear:hover { color: #78350f; }
 
-/* V3.204 — anchor snippet on a comment card. Sits above the meta
- * row to indicate "this comment is on this specific text". */
-.pe-comment-anchor-snippet {
-  padding: 6px 8px;
-  background: #fffbeb;
-  border-left: 3px solid #f59e0b;
-  border-radius: 3px;
-  font-size: 12px; font-style: italic;
-  color: #78350f; line-height: 1.4;
-  margin-bottom: 6px;
-}
 
-/* V4.123 — more open comments than the listener reads */
-.pe-comments-cap {
-  font-size: 12px; color: #92400e; background: #fffbeb; border-radius: 6px;
-  padding: 6px 8px; margin-bottom: 6px;
-}
-
-/* V3.204 — scope label + block header for view-mode comments. */
-.pe-comments-scope-label {
-  font-size: 11px; color: #6b7280; font-style: italic;
-  padding: 4px 0 8px;
-  border-bottom: 1px dashed #e5e7eb;
-  margin-bottom: 6px;
-}
-.pe-comments-block-header {
-  font-size: 10px; text-transform: uppercase;
-  letter-spacing: 0.04em; font-weight: 700; color: #2563eb;
-  padding: 8px 0 4px;
-  cursor: pointer;
-  border-top: 1px solid #e5e7eb;
-  margin-top: 4px;
-}
-.pe-comments-block-header:first-of-type {
-  border-top: 0; margin-top: 0;
-}
-.pe-comments-block-header:hover {
-  color: #1d4ed8;
-  text-decoration: underline;
-}
-
-/* V3.204 — floating "💬 Comment" button that follows the text
- * selection. Position-absolute so it lays over the editor. */
-.pe-comment-floating-btn {
-  position: absolute;
-  z-index: 4200;
-  background: #2563eb;
-  color: #fff;
-  border: 1px solid #1d4ed8;
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12px; font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
-}
-.pe-comment-floating-btn:hover {
-  background: #1d4ed8;
-}
-.pe-comment-floating-btn[hidden] { display: none; }
-
-/* V3.216 — in-body highlight on commented text spans. Backed by the
- * V3.204 (anchorStart, anchorEnd) fields on each comment doc; injected
- * by `applyCommentHighlightsToBlock` after every full-HTML render of
- * a paragraph body. Open comments tint the span amber; resolved-only
- * spans get a thin underline so the prose stays clean while still
- * surfacing historical context. */
-.pe-comment-highlight {
-  background-color: rgba(252, 211, 77, 0.40);
-  border-bottom: 1px solid rgba(217, 119, 6, 0.45);
-  border-radius: 2px;
-  /* V3.219 — highlights are no longer click-to-filter; cursor stays as
-   * text-caret so the writer can place the caret inside a highlighted
-   * span like any other prose. The hover-glow + comment-card link still
-   * fire via the V3.218 mouseover handler. */
-  cursor: text;
-  transition: background-color 0.12s ease;
-}
-.pe-comment-highlight:hover {
-  background-color: rgba(252, 211, 77, 0.70);
-}
-.pe-comment-highlight-resolved {
-  border-bottom: 1px dotted rgba(107, 114, 128, 0.55);
-  cursor: text;
-}
-.pe-comment-highlight-resolved:hover {
-  border-bottom-color: rgba(55, 65, 81, 0.9);
-  background-color: rgba(229, 231, 235, 0.5);
-}
-
-/* V3.216 — anchor-scope chip rendered above the comments list when a
- * highlight click narrows the list. */
-.pe-comments-anchor-scope {
-  display: flex; align-items: center; gap: 6px;
-  font-style: normal; color: #92400e;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  padding: 4px 8px;
-  border-radius: 4px;
-}
-.pe-comments-scope-clear {
-  margin-left: auto;
-  background: transparent; border: 0; cursor: pointer;
-  color: #92400e; font-size: 14px; line-height: 1;
-  padding: 0 4px;
-}
-.pe-comments-scope-clear:hover { color: #78350f; }
 .pe-comments-list {
   flex: 1; overflow-y: auto;
   padding: 10px 14px;
   display: flex; flex-direction: column; gap: 10px;
-}
-.pe-comments-empty {
-  font-size: 13px; color: #9ca3af; text-align: center; padding: 20px 0;
-}
-.pe-comment {
-  background: #fff; border: 1px solid #e5e7eb; border-radius: 6px;
-  padding: 8px 10px;
-}
-.pe-comment-resolved { opacity: 0.6; }
-.pe-comment-meta {
-  display: flex; justify-content: space-between; gap: 6px;
-  font-size: 11px; color: #6b7280; margin-bottom: 4px;
-}
-.pe-comment-author { font-weight: 600; color: #374151; }
-.pe-comment-body {
-  font-size: 13px; line-height: 1.45; color: #111827;
-  white-space: pre-wrap; word-wrap: break-word;
-}
-.pe-comment-actions {
-  display: flex; gap: 6px; margin-top: 6px;
-  font-size: 11px;
-}
-.pe-comment-action {
-  background: none; border: 0; color: #6b7280; cursor: pointer;
-  padding: 0; font-size: 11px;
-}
-.pe-comment-action:hover { color: #2563eb; }
-.pe-comment-action-danger:hover { color: #b91c1c; }
-/* V4.123 — replies under their comment, a reply box, a comment whose text
- * is gone, and the "Show resolved" switch. */
-.pe-comment-replies {
-  margin: 8px 0 0 8px; padding-left: 8px;
-  border-left: 2px solid #e5e7eb;
-  display: flex; flex-direction: column; gap: 6px;
-}
-.pe-comment-reply .pe-comment-body { font-size: 12.5px; }
-.pe-comment-reply .pe-comment-action { margin-top: 2px; }
-.pe-comment-replybox { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
-.pe-comment-replybox textarea {
-  width: 100%; box-sizing: border-box; font: inherit; font-size: 13px;
-  border: 1px solid #d1d5db; border-radius: 4px; padding: 6px; resize: vertical;
-}
-.pe-comment-replyrow { display: flex; gap: 6px; justify-content: flex-end; }
-.pe-comment-gone {
-  font-size: 11px; color: #92400e; margin: -2px 0 6px;
 }
 .pe-comments-filterbar .pe-comments-resolved-toggle {
   margin-left: auto; font-size: 12px; color: #4b5563; font-weight: 400;
@@ -1166,13 +574,6 @@
 .pe-comments-composer textarea:focus {
   outline: none; border-color: #2563eb;
 }
-.pe-comment-btn {
-  background: none; border: 0;
-  font-size: 12px; cursor: pointer; color: #9ca3af;
-  padding: 0 4px;
-}
-.pe-comment-btn:hover { color: #2563eb; }
-.pe-comment-btn-active { color: #2563eb; font-weight: 600; }
 
 /* ── Citation popover (Cmd+K) ── */
 .pe-cite-popover {
@@ -1415,36 +816,8 @@
   background: #fff; border: 1px solid #d1d5db; border-radius: 3px;
   padding: 0 4px; font-size: 10px; font-family: inherit;
 }
-/* V3.157 — clickable rendered citation group. Hover signals editability. */
-.pe-cite-group {
-  cursor: pointer;
-}
-.pe-cite-group:hover {
-  background: rgba(37, 99, 235, 0.08);
-  border-radius: 3px;
-}
-.pe-block-content.skeleton {
-  font-style: italic;
-  color: #475569;
-  background: #f9fafb;
-  padding: 8px 10px; border-radius: 4px;
-  border: 1px dashed #cbd5e1;
-}
-.pe-block-content[contenteditable="false"] {
-  background: #f9fafb;
-  cursor: default;
-}
 
-/* ── Rich-text toolbar above paragraph bodies (V3.107) ──
- *
- * Mounted by paper-blocks.js' buildRichToolbar(). Visibility is tied to
- * the body view (skeleton view hides .pe-paragraph-body-wrap entirely).
- * Buttons use mousedown.preventDefault to keep the caret in the body
- * across the click. */
-.pe-paragraph-body-wrap {
-  display: flex;
-  flex-direction: column;
-}
+
 .pe-rich-toolbar {
   display: flex;
   gap: 4px;
@@ -1477,17 +850,6 @@
 .pe-rich-toolbar-btn.pe-rt-sup    { font-family: inherit; }
 .pe-rich-toolbar-btn.pe-rt-code   { font-size: 11px; }
 
-/* Sensible defaults for the rendered markdown tokens inside a paragraph
- * body. The browser's native styles already cover most of this — these
- * overrides just keep code spans visually distinct in an authoring view. */
-.pe-block-content code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.92em;
-  background: #f3f4f6;
-  padding: 0 4px;
-  border-radius: 3px;
-  border: 1px solid #e5e7eb;
-}
 
 /* ── Equations: panel + chips + context menu + picker (V3.109) ──
  *
@@ -1560,17 +922,6 @@ math-field.pe-mathfield {
   background: #fff;
 }
 
-/* S-β — submission-document sections */
-.pe-section-submission { border-left: 3px solid #6366f1; }
-.pe-submission-banner {
-  font-size: 11.5px;
-  color: #3730a3;
-  background: #eef2ff;
-  border: 1px dashed #c7d2fe;
-  border-radius: 6px;
-  padding: 5px 10px;
-  margin: 6px 0 2px;
-}
 
 /* F1 — figure panel composer + Figure-builder placeholder */
 .pe-figbuilder-card {
@@ -1645,35 +996,6 @@ math-field.pe-mathfield {
   background: #ccfbf1; border-radius: 8px; padding: 0 6px; margin-left: 6px;
 }
 
-/* E2 — in-doc visual-equation overlay */
-.pe-eq-visual-btn {
-  font-size: 11px;
-  padding: 1px 8px;
-  border: 1px solid #c7d2fe;
-  border-radius: 10px;
-  background: #eef2ff;
-  color: #3730a3;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.pe-eq-visual-btn:hover { background: #e0e7ff; }
-.pe-eqviz-overlay {
-  position: fixed; inset: 0;
-  z-index: 4500;                    /* above modals 4000, below keyboard 5000 */
-  background: rgba(15, 23, 42, 0.45);
-  display: flex; align-items: center; justify-content: center;
-}
-.pe-eqviz-card {
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.3);
-  padding: 14px 16px;
-  width: min(640px, 92vw);
-}
-.pe-eqviz-head { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
-.pe-eqviz-host { min-height: 56px; }
-.pe-eqviz-host math-field.pe-mathfield { font-size: 21px; padding: 10px; }
-.pe-eqviz-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 
 /* ── Tables II — merge selection + width controls ── */
 .pe-grid-table td.pe-cell-selected {
@@ -1681,7 +1003,6 @@ math-field.pe-mathfield {
   outline-offset: -2px;
   background: #eff6ff;
 }
-.pe-grid-table td.pe-cell-merged { background: #fafaf9; }
 .pe-table-width-sel {
   display: block;
   margin-top: 2px;
@@ -1851,277 +1172,7 @@ math-field.pe-mathfield {
   0%   { background: #fef3c7; }
   100% { background: transparent; }
 }
-.pe-block.pe-block-flash {
-  animation: pe-block-flash-anim 1200ms ease-out;
-}
 
-/* Number badge on a numbered equation block. */
-.pe-eq-num-badge {
-  background: #ede9fe; color: #5b21b6;
-  border: 1px solid #ddd6fe;
-  font-size: 11px; font-weight: 600;
-  padding: 1px 8px;
-  border-radius: 3px;
-  font-family: inherit;
-}
-
-/* Equation block toolbar additions: numbered checkbox + label input. */
-.pe-eq-num-toggle {
-  display: inline-flex; align-items: center; gap: 4px;
-  font-size: 12px; color: #4b5563;
-  cursor: pointer;
-  padding: 0 4px;
-}
-.pe-eq-num-toggle input[type="checkbox"] {
-  margin: 0;
-}
-.pe-eq-label-input {
-  font-size: 11px; padding: 2px 6px;
-  border: 1px solid #d1d5db; border-radius: 3px;
-  background: #fff;
-  width: 110px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.pe-eq-label-input:focus { border-color: #93c5fd; outline: none; }
-
-/* Context menu (right-click on paragraph body). */
-.pe-eq-context-menu {
-  position: fixed;
-  z-index: 4000;
-  background: #fff;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
-  padding: 4px 0;
-  min-width: 220px;
-}
-.pe-eq-context-menu-item {
-  display: block; width: 100%;
-  background: transparent; border: none;
-  padding: 6px 12px;
-  text-align: left;
-  font-size: 13px; color: #1f2937;
-  cursor: pointer;
-}
-.pe-eq-context-menu-item:hover { background: #eff6ff; color: #1d4ed8; }
-
-/* Picker popover. */
-.pe-eq-picker {
-  position: fixed;
-  z-index: 4100;
-  background: #fff;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  box-shadow: 0 12px 32px rgba(0,0,0,0.18);
-  padding: 8px;
-  min-width: 320px;
-  max-width: 420px;
-  max-height: 60vh;
-  display: flex; flex-direction: column;
-}
-.pe-eq-picker-title {
-  font-size: 11px; font-weight: 600; color: #6b7280;
-  text-transform: uppercase; letter-spacing: 0.05em;
-  margin-bottom: 6px;
-}
-.pe-eq-picker-search {
-  width: 100%; box-sizing: border-box;
-  font-size: 13px; padding: 5px 8px;
-  border: 1px solid #d1d5db; border-radius: 3px;
-  margin-bottom: 6px;
-}
-.pe-eq-picker-search:focus { border-color: #93c5fd; outline: none; }
-.pe-eq-picker-list {
-  overflow-y: auto;
-  max-height: 320px;
-}
-.pe-eq-picker-row {
-  display: block; width: 100%;
-  background: #fff; border: 1px solid transparent;
-  border-radius: 3px;
-  text-align: left;
-  padding: 6px 8px;
-  cursor: pointer;
-  margin-bottom: 2px;
-}
-.pe-eq-picker-row:hover, .pe-eq-picker-row.active {
-  background: #eff6ff; border-color: #bfdbfe;
-}
-.pe-eq-picker-row-name {
-  font-size: 12px; color: #111827; font-weight: 500;
-  margin-bottom: 2px;
-}
-.pe-eq-picker-row-preview {
-  font-size: 14px;
-  padding: 4px 0;
-  text-align: center;
-}
-.pe-eq-picker-empty,
-.pe-eq-picker-empty-tex {
-  color: #9ca3af; font-style: italic; font-size: 12px;
-  padding: 8px 4px;
-}
-.pe-eq-picker-hint {
-  font-size: 10px; color: #9ca3af;
-  padding-top: 4px;
-  border-top: 1px solid #f3f4f6;
-  margin-top: 4px;
-}
-
-/* V3.648 — the picker's inline form. Replaces the window.prompt() chain that
-   used to define a value: every field lives inside the dropdown the writer
-   already had open, and errors land next to the field instead of in an
-   alert. Same visual language as the rows above it. */
-.pe-eq-picker-form {
-  display: flex; flex-direction: column;
-  min-height: 0;
-  padding: 2px 2px 0;
-}
-/* Only the fields scroll — the error line and the buttons stay pinned. */
-.pe-eq-picker-form-fields {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-.pe-eq-picker-field {
-  display: block;
-  margin-bottom: 8px;
-}
-.pe-eq-picker-field-label {
-  display: block;
-  font-size: 11px; font-weight: 600; color: #374151;
-  margin-bottom: 3px;
-}
-.pe-eq-picker-field-input {
-  width: 100%; box-sizing: border-box;
-  font-size: 13px; padding: 5px 8px;
-  border: 1px solid #d1d5db; border-radius: 3px;
-  background: #fff; color: #111827;
-}
-.pe-eq-picker-field-input:focus { border-color: #93c5fd; outline: none; }
-.pe-eq-picker-field-hint {
-  display: block;
-  font-size: 10px; color: #9ca3af;
-  margin-top: 3px;
-}
-.pe-eq-picker-form-err {
-  font-size: 11px; color: #991b1b;
-  background: #fef2f2; border: 1px solid #fecaca; border-radius: 3px;
-  padding: 5px 7px;
-  flex: none;
-  margin-top: 6px;
-}
-.pe-eq-picker-form-actions {
-  display: flex; gap: 6px; justify-content: flex-end;
-  flex: none;
-  padding-top: 8px;
-  border-top: 1px solid #f3f4f6;
-  margin-top: 2px;
-}
-.pe-eq-picker-form-btn {
-  font-size: 12px; padding: 5px 12px;
-  border: 1px solid #d1d5db; border-radius: 3px;
-  background: #fff; color: #374151;
-  cursor: pointer;
-}
-.pe-eq-picker-form-btn:hover { background: #f9fafb; }
-.pe-eq-picker-form-btn-primary {
-  background: #1e40af; border-color: #1e40af; color: #fff;
-}
-.pe-eq-picker-form-btn-primary:hover { background: #1d4ed8; }
-.pe-eq-picker-form-btn-danger {
-  background: #b91c1c; border-color: #b91c1c;
-}
-.pe-eq-picker-form-btn-danger:hover { background: #991b1b; }
-/* V3.650 — a list line in the WRITE view renders as a real list item: the
-   marker is an atomic chip (contenteditable=false, data-src = its exact
-   source prefix) so it looks like a bullet, cannot be typed into, and still
-   round-trips to the source byte-for-byte. Hanging indent per nesting level,
-   so a wrapped item lines up under its own text. */
-.pe-src-li {
-  display: inline-block;
-  padding-left: 1.5em;
-  text-indent: -1.5em;
-  vertical-align: top;
-}
-.pe-src-li[data-list-depth="1"] { padding-left: 3.0em; text-indent: -1.5em; }
-.pe-src-li[data-list-depth="2"] { padding-left: 4.5em; text-indent: -1.5em; }
-.pe-src-li[data-list-depth="3"] { padding-left: 6.0em; text-indent: -1.5em; }
-/* text-indent inherits, and any descendant that establishes its own line box
-   (the citation / value / footnote chips are inline-block) would apply the
-   negative indent to its OWN text — sliding "smith2024" out of the left edge
-   of its background box so it reads "mith2024". Reset it below the line. */
-.pe-src-li * { text-indent: 0; }
-.pe-li-mark {
-  display: inline-block;
-  width: 1.5em;
-  text-indent: 0;
-  /* Slightly muted against the prose: it is structure, not something you
-     wrote. Close enough to the rendered <ul>/<ol> markers that switching
-     between Write and the rendered view is not a jolt. */
-  color: #4b5563;
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: default;
-}
-
-/* V3.649 — bullet / numbered lists inside a paragraph body. Rendered only
-   when the body is NOT focused; while editing you see the raw `- item`
-   source, exactly as you do for `**bold**`. Margins are tight because the
-   list sits inside a paragraph rather than replacing it. */
-.pe-body-list {
-  margin: 4px 0 4px 0;
-  padding-left: 22px;
-}
-.pe-body-list li { margin: 1px 0; }
-.pe-body-list .pe-body-list { margin: 1px 0; }
-
-.pe-eq-picker-form-note {
-  font-size: 12px; color: #374151; line-height: 1.45;
-  margin-bottom: 10px;
-}
-
-/* Inline-library equation chip in paragraph render. */
-.pe-eqi-chip {
-  display: inline-block;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: #f3f4f6;
-  border: 1px solid #e5e7eb;
-}
-.pe-eqi-chip:hover { background: #fef3c7; border-color: #fde68a; }
-.pe-eqi-chip-unknown {
-  background: #fee2e2; border-color: #fecaca;
-  color: #991b1b;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-}
-.pe-eqi-chip-empty {
-  background: #f3f4f6; border: 1px dashed #d1d5db;
-  color: #9ca3af; font-style: italic;
-  font-size: 11px;
-}
-
-/* Numbered-reference chip (Eq. N). */
-.pe-eqref-chip {
-  display: inline-block;
-  background: #ede9fe; color: #5b21b6;
-  border: 1px solid #ddd6fe;
-  padding: 0 6px;
-  border-radius: 3px;
-  font-size: 0.92em;
-  font-weight: 500;
-  cursor: pointer;
-}
-.pe-eqref-chip:hover { background: #ddd6fe; }
-.pe-eqref-chip-unknown {
-  background: #fee2e2; color: #991b1b;
-  border-color: #fecaca;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  cursor: not-allowed;
-}
 
 /* ── Tabbed pane (V3.115) ─────────────────────────────────────────────
  *
@@ -2213,14 +1264,6 @@ math-field.pe-mathfield {
   color: #9ca3af;
   font-style: italic;
 }
-.pe-fig-num-badge {
-  background: #fef3c7; color: #92400e;
-  border: 1px solid #fde68a;
-  font-size: 10px; font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 3px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
 .pe-fig-caption-preview {
   font-size: 12px; color: #1f2937; line-height: 1.4;
 }
@@ -2280,48 +1323,6 @@ math-field.pe-mathfield {
   margin-top: 4px;
 }
 
-/* Picker row variants for figure thumbnails. */
-.pe-eq-picker-figthumb {
-  display: block;
-  max-width: 100%;
-  max-height: 80px;
-  margin: 4px auto;
-  border-radius: 2px;
-}
-.pe-eq-picker-figthumb-empty {
-  color: #9ca3af;
-  font-size: 11px;
-  font-style: italic;
-}
-.pe-eq-picker-figcap {
-  font-size: 11px; color: #6b7280;
-  margin-top: 4px; line-height: 1.3;
-}
-
-/* Figure reference chip in paragraph render. */
-.pe-figref-chip {
-  display: inline-block;
-  background: #fef3c7; color: #92400e;
-  border: 1px solid #fde68a;
-  padding: 0 6px;
-  border-radius: 3px;
-  font-size: 0.92em;
-  font-weight: 500;
-  cursor: pointer;
-}
-.pe-figref-chip:hover { background: #fde68a; }
-.pe-figref-chip-unknown {
-  background: #fee2e2; color: #991b1b;
-  border-color: #fecaca;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  cursor: not-allowed;
-}
-.pe-figref-chip-panel-unknown {
-  /* Panel suffix is unknown — show the panel half faded so the writer
-   * notices the typo without losing the underlying number. */
-  text-decoration: underline dotted #b91c1c;
-}
 
 /* ── V3.120 — pill-tab bar + global toolbar + Tables tab ──────────── */
 
@@ -2371,89 +1372,6 @@ math-field.pe-mathfield {
   border-bottom: 1px solid #e5e7eb;
   box-shadow: inset 0 -1px 0 rgba(15, 23, 42, 0.02);
 }
-.pe-gt-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 12px;
-}
-.pe-gt-group:first-child { padding-left: 0; }
-.pe-gt-group:last-child  { padding-right: 0; }
-.pe-gt-group-label {
-  font-size: 9px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #9ca3af;
-  padding-left: 2px;
-  user-select: none;
-}
-.pe-gt-group-row {
-  display: flex;
-  gap: 3px;
-  align-items: center;
-}
-.pe-gt-divider {
-  display: inline-block;
-  width: 1px;
-  background: #e5e7eb;
-  margin: 14px 0 0;
-  align-self: stretch;
-}
-.pe-gt-btn {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  padding: 4px 9px;
-  font-size: 12px;
-  line-height: 1.2;
-  color: #374151;
-  cursor: pointer;
-  border-radius: 5px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  min-width: 26px;
-  height: 26px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 80ms, color 80ms, border-color 80ms, transform 60ms;
-}
-.pe-gt-btn:hover {
-  background: #eff6ff;
-  border-color: #93c5fd;
-  color: #1d4ed8;
-}
-.pe-gt-btn:active {
-  transform: translateY(1px);
-}
-.pe-gt-bold   { font-family: inherit; font-weight: 700; }
-.pe-gt-italic { font-family: inherit; font-style: italic; font-weight: 600; }
-.pe-gt-sub, .pe-gt-sup { font-family: inherit; }
-.pe-gt-code   { font-size: 11px; }
-.pe-gt-ref {
-  font-family: inherit;
-  padding: 4px 11px;
-  font-weight: 500;
-}
-/* The Inline group's buttons get a slight tint to differentiate from
- * Reference group buttons — they create chips that *render the thing
- * itself*, not pointers to it. */
-.pe-gt-group-inline .pe-gt-btn {
-  background: #fef3c7;
-  border-color: #fde68a;
-  color: #92400e;
-}
-.pe-gt-group-inline .pe-gt-btn:hover {
-  background: #fde68a;
-  border-color: #fbbf24;
-  color: #78350f;
-}
-/* Reference buttons stay white but get a subtle blue accent on hover
- * (matches the picker UI for cross-references). */
-.pe-gt-group-reference .pe-gt-btn:hover {
-  background: #dbeafe;
-  border-color: #60a5fa;
-  color: #1e40af;
-}
 
 /* The slide-out pane now reuses the pillbar for tab switching, so its
  * internal V3.115 tab nav is hidden. */
@@ -2472,14 +1390,6 @@ math-field.pe-mathfield {
 .pe-tab-row-head {
   display: flex; align-items: center; gap: 8px;
 }
-.pe-tab-num-badge {
-  background: #d1fae5; color: #065f46;
-  border: 1px solid #a7f3d0;
-  font-size: 10px; font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 3px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
 .pe-tab-schema {
   font-size: 11px;
   color: #6b7280;
@@ -2492,118 +1402,6 @@ math-field.pe-mathfield {
   color: #9ca3af; font-style: italic;
 }
 
-/* Table block — styling toolbar (booktabs / header / per-column align). */
-.pe-table-stylebar {
-  display: flex; flex-wrap: wrap;
-  align-items: center; gap: 12px;
-  padding: 4px 8px 6px;
-  background: #f9fafb;
-  border-bottom: 1px solid #f3f4f6;
-  font-size: 12px;
-}
-.pe-table-style-cb {
-  display: inline-flex; align-items: center; gap: 4px;
-  color: #4b5563;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-}
-.pe-table-style-label {
-  font-size: 11px; color: #6b7280; text-transform: uppercase;
-  letter-spacing: 0.04em; margin-right: 4px;
-}
-.pe-table-align-wrap {
-  display: inline-flex; align-items: center; gap: 4px;
-}
-.pe-table-align-col {
-  display: inline-flex;
-  border: 1px solid #d1d5db;
-  border-radius: 3px;
-  overflow: hidden;
-}
-.pe-table-align-btn {
-  background: #fff;
-  border: none;
-  padding: 1px 6px;
-  font-size: 10px;
-  font-weight: 600;
-  color: #6b7280;
-  cursor: pointer;
-  border-right: 1px solid #d1d5db;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.pe-table-align-btn:last-child { border-right: none; }
-.pe-table-align-btn:hover { background: #eff6ff; color: #1d4ed8; }
-.pe-table-align-btn.active {
-  background: #1d4ed8;
-  color: #fff;
-}
-
-/* Table caption editor below the grid. */
-.pe-table-caption-label {
-  font-size: 10px; color: #6b7280;
-  text-transform: uppercase; letter-spacing: 0.04em;
-  margin-top: 8px; padding: 0 4px;
-}
-.pe-table-caption {
-  margin: 4px 4px 6px;
-  padding: 6px 10px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 4px;
-  min-height: 28px;
-}
-.pe-table-caption:focus { border-color: #93c5fd; outline: none; }
-
-/* Table reference chip in paragraph render. */
-.pe-tabref-chip {
-  display: inline-block;
-  background: #d1fae5; color: #065f46;
-  border: 1px solid #a7f3d0;
-  padding: 0 6px;
-  border-radius: 3px;
-  font-size: 0.92em;
-  font-weight: 500;
-  cursor: pointer;
-}
-.pe-tabref-chip:hover { background: #a7f3d0; }
-.pe-tabref-chip-unknown {
-  background: #fee2e2; color: #991b1b;
-  border-color: #fecaca;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  cursor: not-allowed;
-}
-
-/* Section-reference chip + the ref-label inputs. */
-.pe-secref-chip {
-  display: inline-block;
-  background: #e0e7ff; color: #3730a3;
-  border: 1px solid #c7d2fe;
-  padding: 0 6px;
-  border-radius: 3px;
-  font-size: 0.92em;
-  font-weight: 500;
-  cursor: pointer;
-}
-.pe-secref-chip:hover { background: #c7d2fe; }
-.pe-secref-chip-unknown {
-  background: #fee2e2; color: #991b1b;
-  border-color: #fecaca;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  cursor: not-allowed;
-}
-.pe-section-reflabel, .pe-subheading-reflabel {
-  font-size: 11px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  padding: 1px 6px;
-  border: 1px solid #c7d2fe;
-  border-radius: 10px;
-  background: #eef2ff;
-  color: #3730a3;
-  width: 96px;
-}
-.pe-section-reflabel::placeholder, .pe-subheading-reflabel::placeholder { color: #a5b4fc; }
 
 /* ── References tab (V3.122) ──────────────────────────────────────── */
 .pe-ref-search-input {
@@ -2761,153 +1559,6 @@ details.pe-equations-collapsible:not([open]) > summary::after {
 
 /* ── V3.125 — block reorder + inline + Add inserter ──────────────── */
 
-/* + Add button between blocks. Compact, hover-only emphasis. */
-.pe-block-inserter {
-  display: block;
-  width: 100%;
-  background: transparent;
-  border: 1px dashed transparent;
-  color: #9ca3af;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 2px 0;
-  margin: 1px 0;
-  cursor: pointer;
-  border-radius: 3px;
-  text-align: center;
-  transition: background 80ms, color 80ms, border-color 80ms;
-  opacity: 0.5;
-}
-.pe-block-inserter:hover {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
-  opacity: 1;
-}
-
-/* Block inserter menu — small popover anchored at the + Add button. */
-.pe-block-inserter-menu {
-  position: fixed;
-  z-index: 4000;
-  background: #fff;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  padding: 4px 0;
-  min-width: 180px;
-}
-.pe-block-inserter-item {
-  display: block;
-  width: 100%;
-  background: transparent;
-  border: none;
-  padding: 6px 14px;
-  text-align: left;
-  font-size: 13px;
-  color: #1f2937;
-  cursor: pointer;
-}
-.pe-block-inserter-item:hover {
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-.pe-block-inserter-item.disabled {
-  color: #d1d5db;
-  cursor: not-allowed;
-}
-.pe-block-inserter-item.disabled:hover {
-  background: transparent;
-  color: #d1d5db;
-}
-
-/* Up / down arrow buttons in block toolbars. */
-.pe-block-arrow-btn {
-  background: transparent;
-  border: 1px solid transparent;
-  color: #6b7280;
-  cursor: pointer;
-  padding: 2px 4px;
-  font-size: 11px;
-  line-height: 1;
-  border-radius: 3px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-.pe-block-arrow-btn:hover {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  color: #1d4ed8;
-}
-
-/* Drag affordance on the existing `⋮⋮` handle. */
-.pe-block-handle {
-  cursor: grab;
-}
-.pe-block-handle:active {
-  cursor: grabbing;
-}
-.pe-block.is-drag-source {
-  opacity: 0.5;
-}
-.pe-block.is-drop-target {
-  outline: 2px dashed #1d4ed8;
-  outline-offset: 2px;
-}
-
-/* "Edit in panel" link button on doc-side figure / table block toolbars. */
-.pe-edit-in-panel-btn {
-  background: transparent;
-  border: 1px solid transparent;
-  color: #1d4ed8;
-  cursor: pointer;
-  padding: 2px 8px;
-  font-size: 11px;
-  border-radius: 3px;
-  text-decoration: none;
-}
-.pe-edit-in-panel-btn:hover {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  text-decoration: underline;
-}
-
-/* ── V3.127 — preview-only doc-side figure / table blocks ──────────
- *
- * The full editor moved to the panel's Figures / Tables tab. Doc-side
- * blocks now show ONLY the rendered output (image/grid + caption). All
- * inline editor controls (upload, layout, caption editor, label input,
- * grid +Row/+Col, alignment toolbar) are hidden via these selectors —
- * the JS that creates them is unchanged for back-compat. The
- * Edit-in-panel ↗ link is the only interactive entry point. */
-.pe-figure-preview-only .pe-eq-num-toggle,
-.pe-figure-preview-only .pe-eq-label-input,
-.pe-figure-preview-only .pe-figure-uploadrow,
-.pe-figure-preview-only .pe-figure-layout,
-.pe-figure-preview-only .pe-figure-caption-label,
-.pe-figure-preview-only .pe-figure-rawtex {
-  display: none !important;
-}
-.pe-figure-preview-only .pe-figure-caption {
-  background: transparent;
-  border: none;
-  padding: 4px 0;
-  cursor: default;
-}
-
-.pe-table-preview-only .pe-eq-num-toggle,
-.pe-table-preview-only .pe-eq-label-input,
-.pe-table-preview-only .pe-table-stylebar,
-.pe-table-preview-only .pe-table-caption-label {
-  display: none !important;
-}
-.pe-table-preview-only .pe-table-caption {
-  background: transparent;
-  border: none;
-  padding: 4px 0;
-  cursor: default;
-}
-.pe-table-preview-only .pe-grid-cell {
-  cursor: default;
-}
 
 /* Panel-side full editors expanded inside <details>. */
 .pe-fig-editor,
@@ -3230,119 +1881,6 @@ details.pe-equations-collapsible:not([open]) > summary::after {
   padding: 8px 10px;
 }
 
-/* ── Skeleton outline (V3.104) ─────────────────────────────────────
- *
- * The skeleton was promoted from a flat Y.Text to a Y.Array<Y.Map>
- * outline. Each bullet (`.pe-skeleton-item`) lays out as a flex row:
- * marker | bullet (flex:1) | flag-or-pill. Indent is applied via
- * inline padding-left on the row (set by JS per item.depth) so we
- * don't need nested ULs.
- */
-.pe-skeleton-outline {
-  white-space: normal;            /* override pe-block-content pre-wrap */
-  padding: 6px 4px 6px 4px;       /* tighter than the legacy textbox */
-  background: #f9fafb;
-  border-radius: 4px;
-  border: 1px dashed #cbd5e1;
-  font-style: normal;             /* italic only on bullet text below */
-  color: #1f2937;
-}
-.pe-skeleton-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 1px 0;
-  padding-right: 4px;
-  position: relative;
-}
-.pe-skeleton-item:hover {
-  background: #f1f5f9;
-  border-radius: 3px;
-}
-.pe-skeleton-marker {
-  flex: 0 0 auto;
-  width: 16px; text-align: center;
-  color: #94a3b8;
-  font-size: 14px;
-  line-height: 1.55;
-  user-select: none;
-}
-.pe-skeleton-bullet {
-  flex: 1 1 auto;
-  font-style: italic;
-  color: #475569;
-  line-height: 1.5;
-  outline: none;
-  padding: 0 2px;
-  min-height: 1.4em;
-  word-wrap: break-word;
-}
-.pe-skeleton-bullet:focus {
-  background: #fff;
-  border-radius: 3px;
-  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.25);
-}
-.pe-skeleton-bullet[data-empty="true"]::before {
-  content: attr(data-placeholder);
-  color: #cbd5e1; pointer-events: none;
-  font-style: italic;
-}
-.pe-skeleton-flag-btn {
-  flex: 0 0 auto;
-  background: transparent;
-  border: 1px solid transparent;
-  color: #94a3b8;
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-  padding: 2px 6px;
-  border-radius: 3px;
-  opacity: 0;             /* hidden until the row is hovered */
-  transition: opacity 100ms;
-}
-.pe-skeleton-item:hover .pe-skeleton-flag-btn,
-.pe-skeleton-bullet:focus + .pe-skeleton-flag-btn,
-.pe-skeleton-flag-btn:focus {
-  opacity: 1;
-}
-.pe-skeleton-flag-btn:hover {
-  background: #fef3c7;
-  border-color: #fde68a;
-  color: #b45309;
-}
-
-/* Claim status pill on flagged bullets. */
-.pe-claim-pill {
-  flex: 0 0 auto;
-  font-size: 11px;
-  line-height: 1.2;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  cursor: pointer;
-  font-style: normal;
-  text-transform: lowercase;
-  white-space: nowrap;
-  user-select: none;
-}
-.pe-claim-pill[data-status="developing"] {
-  background: #fef3c7; border-color: #fde68a; color: #92400e;
-}
-.pe-claim-pill[data-status="needs-more-evidence"] {
-  background: #fee2e2; border-color: #fecaca; color: #991b1b;
-}
-.pe-claim-pill[data-status="supported"] {
-  background: #d1fae5; border-color: #a7f3d0; color: #065f46;
-}
-.pe-claim-pill[data-status="abandoned"] {
-  background: #f3f4f6; border-color: #e5e7eb; color: #6b7280;
-  text-decoration: line-through;
-}
-.pe-claim-pill[data-status="loading"],
-.pe-claim-pill[data-status="unknown"] {
-  background: #f3f4f6; border-color: #e5e7eb; color: #9ca3af;
-}
-.pe-claim-pill:hover { filter: brightness(0.97); }
 
 /* ── Flag-as-claim modal ── */
 .pe-claim-flag-modal-overlay {
@@ -3483,17 +2021,6 @@ details.pe-equations-collapsible:not([open]) > summary::after {
   background: #eff6ff; border-color: #93c5fd; color: #1d4ed8;
 }
 
-.pe-empty {
-  padding: 40px 20px; text-align: center; color: #6b7280;
-  border: 1px dashed #d1d5db; border-radius: 8px;
-  margin: 20px 0;
-}
-
-.pe-unsupported {
-  background: #fef3c7; border: 1px solid #fde68a;
-  padding: 8px 10px; border-radius: 4px;
-  font-size: 12px; color: #92400e;
-}
 
 /* Form helpers reused by modal */
 .form-group { margin-bottom: 12px; }
@@ -3696,153 +2223,6 @@ details.pe-equations-collapsible:not([open]) > summary::after {
   text-align: center;
 }
 
-/* ─── V3.216 — anchored comment highlights on paragraph bodies ──── */
-.pe-comment-highlight {
-  background-color: rgba(252, 211, 77, 0.35);
-  border-radius: 2px;
-  padding: 0 1px;
-  /* V3.219 — highlights are no longer clickable; cursor stays as
-   * default text-caret so the writer can place the caret inside a
-   * highlighted span like any other prose. Hover still glows + the
-   * delegated mouseover handler still links the panel card. */
-  cursor: text;
-  transition: background-color 0.12s ease;
-}
-.pe-comment-highlight:hover {
-  background-color: rgba(252, 211, 77, 0.65);
-}
-.pe-comment-highlight-resolved {
-  border-bottom: 1px dotted rgba(107, 114, 128, 0.6);
-  cursor: text;
-  transition: border-bottom-color 0.12s ease;
-}
-.pe-comment-highlight-resolved:hover {
-  border-bottom-color: rgba(107, 114, 128, 1);
-  border-bottom-style: solid;
-}
-/* When the anchor-scope filter is active, surface a chip above the
- * results making the narrow scope obvious + clearable. */
-.pe-comments-anchor-scope {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: #fffbeb;
-  border-left: 3px solid #f59e0b;
-  color: #78350f;
-  font-style: normal;
-  padding: 5px 8px;
-  border-radius: 3px;
-  font-weight: 600;
-}
-.pe-comments-scope-clear {
-  margin-left: auto;
-  background: transparent;
-  border: 0;
-  color: #92400e;
-  font-size: 14px;
-  line-height: 1;
-  padding: 0 4px;
-  cursor: pointer;
-}
-.pe-comments-scope-clear:hover { color: #78350f; }
-
-/* ─── V3.217 — soft section lock badge + non-holder treatment ─── */
-.pe-block-lock-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #b91c1c;
-  user-select: none;
-}
-.pe-block-lock-badge[hidden] { display: none; }
-.pe-block-lock-badge.pe-block-lock-self {
-  background: #ecfdf5;
-  border-color: #6ee7b7;
-  color: #065f46;
-}
-.pe-block-lock-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
-  flex-shrink: 0;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-}
-.pe-block-lock-name {
-  white-space: nowrap;
-}
-/* A locked-by-other block dims the editable surfaces, shows a
- * not-allowed cursor, and gets a left-edge color accent matching
- * the holder's presence color (set inline via `--pe-lock-color`). */
-.pe-block[data-locked="other"] {
-  background-color: #fafafa;
-  border-left: 3px solid var(--pe-lock-color, #f59e0b);
-  position: relative;
-}
-.pe-block[data-locked="other"] .pe-block-content,
-.pe-block[data-locked="other"] .pe-skeleton-bullet {
-  cursor: not-allowed;
-  background-color: rgba(0, 0, 0, 0.015);
-}
-/* V3.218 — self-held lock paints a ring around the whole block so the
- * holder can see at a glance which block they own. V3.219 — ring uses
- * the holder's presence color via `--pe-lock-color` (the same hue
- * rendered in the lock-dot and presence-row avatar). V3.221 — switched
- * from `outline` to `box-shadow`-based ring + recolored full border
- * because `outline` was being suppressed by an ancestor's stacking
- * context in production, making the feature look "broken." Box-shadow
- * is universally rendered and `border-color` (instead of just
- * `border-left`) flips all four edges so the change is unmistakable.
- * `!important` on `border-color` defeats the base `.pe-block`'s
- * `border: 1px solid #e5e7eb` longhand without having to rewrite the
- * base rule. */
-.pe-block[data-locked="self"] {
-  border-color: var(--pe-lock-color, #9ca3af) !important;
-  box-shadow: 0 0 0 3px var(--pe-lock-color, #9ca3af) !important;
-}
-.pe-block-lock-badge.pe-block-lock-self {
-  background: rgba(0, 0, 0, 0.03);
-  border-color: var(--pe-lock-color, #d1d5db);
-  color: #111827;
-}
-/* Floating toast that surfaces who holds the lock when a non-holder
- * clicks into the body. Auto-hides after ~1.8s. */
-.pe-lock-toast {
-  position: absolute;
-  z-index: 4400;
-  background: #1f2937;
-  color: #fff;
-  padding: 6px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 2px solid #f59e0b;
-  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.35);
-  pointer-events: none;
-  white-space: nowrap;
-}
-.pe-lock-toast[hidden] { display: none; }
-
-/* ─── V3.218 — comment ↔ highlight two-way hover glow ─── */
-.pe-comment-highlight.pe-comment-highlight-hover,
-.pe-comment-highlight-resolved.pe-comment-highlight-hover {
-  background-color: rgba(252, 211, 77, 0.85);
-  outline: 2px solid #f59e0b;
-  outline-offset: 1px;
-  border-bottom-color: transparent;
-}
-.pe-comment.pe-comment-anchor-hover {
-  outline: 2px solid #f59e0b;
-  outline-offset: 1px;
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);
-}
 
 /* ─── V3.223 / V3.224 — Coauthors popover. Reuses the citation-picker
  * shell (`.pe-cite-popover` + `.pe-cite-pop-*` row primitives) so the
@@ -4148,27 +2528,6 @@ details.pe-equations-collapsible:not([open]) > summary::after {
 .pe-guide-section-words.over { color: #b91c1c; font-weight: 600; }
 
 
-
-
-
-/* ── V3.344 — template-aware citation chip families ─────────────────
- * paper-cite-style.js loads the export template's render_family and
- * renderCitationChip stamps the group with a family class. Superscript
- * raises the whole group; bracket/paren wrapping is emitted as text. */
-.pe-cite-group.pe-cite-family-superscript {
-  vertical-align: super;
-  font-size: 0.72em;
-  line-height: 1;
-}
-.pe-cite-group.pe-cite-family-superscript .pe-cite-chip { padding: 0 2px; }
-/* V3.393 — numeric groups never split across lines (matches the
- * compiled output, where \cite superscripts/brackets are unbreakable). */
-.pe-cite-group.pe-cite-family-superscript,
-.pe-cite-group.pe-cite-family-numeric-bracket,
-.pe-cite-group.pe-cite-family-numeric-paren {
-  white-space: nowrap;
-}
-
 /* Narrative checkbox in the citation popover footer. */
 .pe-cite-pop-narrative {
   display: inline-flex;
@@ -4181,21 +2540,6 @@ details.pe-equations-collapsible:not([open]) > summary::after {
 }
 .pe-cite-pop-narrative input { margin: 0; }
 
-
-/* ── V3.345 — footnote chips + bibliography preview ────────────────── */
-.pe-footnote-chip {
-  display: inline-block;
-  vertical-align: super;
-  font-size: 0.72em;
-  line-height: 1;
-  padding: 0 3px;
-  border-radius: 3px;
-  background: #fef3c7;
-  color: #92400e;
-  cursor: pointer;
-  user-select: none;
-}
-.pe-footnote-chip:hover { background: #fde68a; }
 
 .pe-bib-row {
   display: flex;
@@ -4214,42 +2558,6 @@ details.pe-equations-collapsible:not([open]) > summary::after {
 }
 .pe-bib-body { flex: 1; min-width: 0; }
 .pe-bib-row-unresolved .pe-bib-body { color: #b91c1c; }
-
-
-/* ── V3.346 — section word-count badges + shortcuts card ──────────── */
-.pe-section-words {
-  font-size: 11px;
-  color: #9ca3af;
-  font-variant-numeric: tabular-nums;
-  margin-left: 8px;
-  white-space: nowrap;
-}
-.pe-section-words.over { color: #b91c1c; font-weight: 600; }
-
-.pe-shortcuts-pop {
-  position: fixed;
-  z-index: 1200;
-  width: 360px;
-  max-width: 92vw;
-  background: #fff;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-  padding: 12px 14px;
-  font-size: 12.5px;
-  color: #374151;
-}
-.pe-shortcuts-title { font-weight: 600; margin-bottom: 8px; color: #111827; }
-.pe-shortcuts-table { border-collapse: collapse; width: 100%; }
-.pe-shortcuts-table td { padding: 3px 6px 3px 0; vertical-align: top; line-height: 1.4; }
-.pe-shortcuts-table td:first-child { white-space: nowrap; color: #4b5563; }
-.pe-shortcuts-table kbd {
-  background: #f3f4f6;
-  border: 1px solid #e5e7eb;
-  border-radius: 3px;
-  padding: 0 4px;
-  font-size: 11px;
-}
 
 
 /* ── V3.350 — Evidence Inbox (References tab) ──────────────────────── */
@@ -4341,80 +2649,6 @@ details.pe-equations-collapsible:not([open]) > summary::after {
  * citations / KaTeX / cross-refs), edit chrome hides, prose goes serif
  * + justified like a manuscript page (on screen — not the PDF export). */
 
-/* V3.455 — section STATUS pill: reflects state, click advances it.
- * Amber = editing (draft) · green = completed (locked) · red = needs
- * revision (sent back by lead author / PI via the ⚑ button). */
-.pe-section-status-pill {
-  font-size: 11px;
-  padding: 2px 9px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.pe-section-status-editing {
-  border-color: #fde68a;
-  background: #fef3c7;
-  color: #92400e;
-}
-.pe-section-status-editing:hover { background: #fde68a; }
-.pe-section-status-complete {
-  border-color: #a7f3d0;
-  background: #ecfdf5;
-  color: #047857;
-}
-.pe-section-status-complete:hover { background: #d1fae5; }
-.pe-section-status-revision {
-  border-color: #fecaca;
-  background: #fee2e2;
-  color: #b91c1c;
-  font-weight: 600;
-}
-.pe-section-status-revision:hover { background: #fecaca; }
-.pe-section-flag-btn {
-  font-size: 11px;
-  padding: 2px 7px;
-  border: 1px solid #fecaca;
-  border-radius: 10px;
-  background: #fff;
-  color: #b91c1c;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.pe-section-flag-btn:hover { background: #fee2e2; }
-
-/* V3.456 — appendix DIVIDER bar (replaces the per-section § toggle):
- * one movable rule between sections; everything below it is the
- * appendix zone (A/B/C numbering + \appendix on compile). */
-.pe-appendix-divider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 4px 0 18px;
-  color: #6d28d9;
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.pe-appendix-divider::before,
-.pe-appendix-divider::after {
-  content: '';
-  flex: 1;
-  border-top: 2px dashed #c4b5fd;
-}
-.pe-appendix-divider-label { cursor: help; }
-.pe-appendix-divider-ctrls { display: inline-flex; gap: 4px; }
-.pe-appendix-divider-ctrls button {
-  font-size: 10.5px;
-  padding: 1px 7px;
-  border: 1px solid #ddd6fe;
-  border-radius: 8px;
-  background: #f5f3ff;
-  color: #6d28d9;
-  cursor: pointer;
-}
-.pe-appendix-divider-ctrls button:hover { background: #ede9fe; }
-.pe-appendix-divider-ctrls button:disabled { opacity: 0.4; cursor: default; }
 
 /* V3.457 — "+ Add section" dropdown (replaces the window.prompt pair). */
 .pe-addsec-menu {
@@ -4575,34 +2809,6 @@ details.pe-equations-collapsible:not([open]) > summary::after {
   background: rgba(236, 253, 245, 0.94);
 }
 
-.pe-section-final {
-  background: #fffdf8;
-  border: 1px solid #ece5d3;
-  border-radius: 10px;
-  padding: 2px 22px 18px;
-  margin-bottom: 18px;
-}
-
-.pe-final-banner {
-  font-size: 11px;
-  color: #92400e;
-  background: #fef3c7;
-  border: 1px solid #fde68a;
-  border-radius: 8px;
-  padding: 4px 10px;
-  margin: 6px 0 12px;
-}
-
-/* V3.455 — needs-revision send-back banner. */
-.pe-revision-banner {
-  font-size: 11px;
-  color: #b91c1c;
-  background: #fee2e2;
-  border: 1px solid #fecaca;
-  border-radius: 8px;
-  padding: 4px 10px;
-  margin: 6px 0 12px;
-}
 
 /* V3.468 — Grant submission checklist (paper-grant-checklist.js). */
 .pgc { margin: 0 0 26px; }
@@ -4763,68 +2969,6 @@ a.pgd-doc-link:hover { background: #eef0f9; }
 }
 .pe-upload-remove:hover { background: #fee2e2; }
 
-/* Hide every piece of editing chrome inside a completed section. */
-.pe-section-final .pe-block-toolbar,
-.pe-section-final .pe-skeleton-outline,
-.pe-section-final .pe-filter-note,
-.pe-section-final .pe-block-presence,
-.pe-section-final .pe-block-lock-badge {
-  display: none !important;
-}
-
-.pe-section-final .pe-block {
-  border: none;
-  box-shadow: none;
-  background: transparent;
-  padding-left: 0;
-  padding-right: 0;
-  margin: 0 0 4px;
-}
-
-/* Manuscript typography. */
-.pe-section-final .pe-section-label {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 700;
-}
-.pe-section-final .pe-paragraph-body-wrap .pe-block-content {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 15px;
-  line-height: 1.75;
-  text-align: justify;
-  color: #111827;
-}
-.pe-section-final .pe-figure-caption,
-.pe-section-final .pe-table-caption {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 13px;
-  line-height: 1.55;
-  color: #111827;
-}
-.pe-section-final .pe-figure-caption-label,
-.pe-section-final .pe-table-caption-label {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 700;
-  font-size: 13px;
-  color: #111827;
-  text-transform: none;
-}
-.pe-section-final .pe-block-figure img {
-  display: block;
-  margin: 0 auto;
-}
-
-/* Right-aligned (N) on numbered display equations — replaces the number
- * badge that lived in the now-hidden toolbar. */
-.pe-section-final .pe-block-equation { position: relative; }
-.pe-final-eqnum {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 14px;
-  color: #111827;
-}
 
 /* V3.491 — import progress modal (list page). */
 .pi-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:9500;display:flex;align-items:center;justify-content:center;padding:24px}
@@ -4906,51 +3050,8 @@ a.pgd-doc-link:hover { background: #eef0f9; }
 .pgc-legend span{display:inline-flex;align-items:center;gap:5px}
 .pgc-lg{width:9px;height:9px;border-radius:2px;display:inline-block}
 .pgc-lg-ok{background:#16a34a}.pgc-lg-mid{background:#d97706}.pgc-lg-miss{background:#dc2626}.pgc-lg-neu{background:#9ca3af}
-@media (max-width:640px){.pgc-callouts{grid-template-columns:1fr}}
+@media (max-width:640px) {.pgc-callouts{grid-template-columns:1fr}}
 
-/* ── V3.645 — value keys ([!val:KEY]) and inventory refs ([@item:KEY]) ──
- * Chips print the RESOLVED text, not the key — the writer reads the
- * sentence as it will appear. The tint is what marks it as dynamic; the
- * underline survives into a printout of the editor, which the tint does
- * not. In Document view both are neutralized (see .pdv-scale below) so
- * the page reads as the final manuscript. */
-.pe-val-chip,
-.pe-item-chip {
-  display: inline;
-  background: #ecfdf5;
-  color: #065f46;
-  border-bottom: 1px dashed #6ee7b7;
-  border-radius: 2px;
-  padding: 0 1px;
-  cursor: pointer;
-}
-.pe-val-chip:hover,
-.pe-item-chip:hover { background: #d1fae5; }
-
-.pe-item-chip {
-  background: #eff6ff;
-  color: #1e3a8a;
-  border-bottom-color: #93c5fd;
-}
-.pe-item-chip:hover { background: #dbeafe; }
-
-/* An undefined key must be LOUD. Silently printing nothing is how a
- * manuscript goes out with a hole where a number should be. */
-.pe-val-chip-unknown,
-.pe-item-chip-unknown {
-  background: #fee2e2; color: #991b1b;
-  border: 1px solid #fecaca;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  padding: 0 4px;
-  cursor: not-allowed;
-}
-/* Defined but still blank — amber, not red: the key exists, the author
- * just hasn't filled the value in yet. */
-.pe-val-chip-empty {
-  background: #fef3c7; color: #92400e;
-  border-bottom: 1px dashed #fcd34d;
-}
 
 /* Document view = the final look. Chips become ordinary prose; only an
  * unresolved key keeps its warning colour, because shipping that
@@ -5070,6 +3171,9 @@ a.pgd-doc-link:hover { background: #eef0f9; }
 .pe-grid-table-edit td.pe-tbl-colhead { height: 15px; }
 .pe-grid-table-edit tr.pe-tbl-gutrow { height: 15px; }
 .pe-grid-table-edit tr.pe-tbl-headerrow .pe-grid-cell { font-weight: 600; }
+/* V4.132 — a bold cell in the header row stays bold: the core's bold-cell rule (paper-core.css) is loaded before this
+ * file now, so the header row's 600 above would win over it at the same specificity. */
+.pe-grid-table-edit tr.pe-tbl-headerrow td.pe-cell-b .pe-grid-cell { font-weight: 700; }
 
 
 /* While dragging across cells, suppress the browser's own text selection
@@ -5115,28 +3219,12 @@ a.pgd-doc-link:hover { background: #eef0f9; }
  * first/last BODY rows carry explicit classes; the doc-side preview sets
  * the same classes so one block of rules drives both. */
 .pe-grid-table-edit td[data-r] { border: 1px dashed #e8eaee; }
-.pe-grid-table.pe-tbl-rules-none td[data-r] { border: 1px dashed #eef0f3; }
-.pe-grid-table.pe-tbl-rules-grid td[data-r] { border: 1px solid #b6bcc6; }
-.pe-grid-table.pe-tbl-rules-booktabs td[data-r] { border: 1px dashed #eef0f3; }
-.pe-grid-table.pe-tbl-rules-booktabs tr.pe-tbl-r-first td[data-r] { border-top: 2px solid #374151; }
-.pe-grid-table.pe-tbl-rules-booktabs tr.pe-tbl-headerrow td[data-r] { border-bottom: 1.5px solid #374151; }
-.pe-grid-table.pe-tbl-rules-booktabs tr.pe-tbl-r-last td[data-r] { border-bottom: 2px solid #374151; }
-.pe-grid-table tr.pe-tbl-ruled td[data-r] { border-bottom: 1.5px solid #374151; }
 
-/* Row height — mirrors \arraystretch. */
-.pe-grid-table.pe-tbl-dens-compact .pe-grid-cell { min-height: 24px; padding: 4px 10px; }
-.pe-grid-table.pe-tbl-dens-roomy   .pe-grid-cell { min-height: 38px; padding: 12px 10px; }
-.pe-grid-table.pe-tbl-dens-airy    .pe-grid-cell { min-height: 46px; padding: 17px 10px; }
+
 .pe-tab-editor-body .pe-grid-table.pe-tbl-dens-compact .pe-grid-cell { min-height: 24px; padding: 4px 10px; }
 .pe-tab-editor-body .pe-grid-table.pe-tbl-dens-roomy   .pe-grid-cell { min-height: 38px; padding: 12px 10px; }
 .pe-tab-editor-body .pe-grid-table.pe-tbl-dens-airy    .pe-grid-cell { min-height: 46px; padding: 17px 10px; }
 
-/* Striping, and per-cell formatting. A filled cell wins over the stripe —
- * the same precedence \cellcolor has over \rowcolors. */
-.pe-grid-table tr.pe-tbl-zebrarow td[data-r]:not(.pe-cell-filled) { background: #f6f7f9; }
-.pe-grid-table td.pe-cell-b .pe-grid-cell { font-weight: 700; }
-.pe-grid-table td.pe-cell-i .pe-grid-cell { font-style: italic; }
-.pe-grid-table td[data-r] { vertical-align: middle; }
 
 /* Table-level style bar groups. */
 .pe-tbl-stylegrp { display: inline-flex; align-items: center; gap: 3px; }
@@ -5253,11 +3341,6 @@ a.pgd-doc-link:hover { background: #eef0f9; }
 .pe-grid-table.pe-tbl-rowsizing .pe-grid-cell { pointer-events: none; }
 .pe-tbl-lineclu-r .pe-tbl-grip { cursor: row-resize; }
 
-/* V3.654 — per-row extra height. Padding UNDER the row's cells, because
- * that is what \[dim] does in the PDF: space after the row, not a taller
- * cell box. Driven by a custom property so the drag can preview it
- * without touching every cell. */
-.pe-grid-table tr.pe-tbl-rowext > td { padding-bottom: var(--pe-row-extra, 0); }
 
 /* Hovering a line previews which band its − would take, and an armed −
  * marks it red. Both have to outrank the zebra stripe — `.pe-grid-table
@@ -5271,10 +3354,5 @@ a.pgd-doc-link:hover { background: #eef0f9; }
 .pe-grid-table td.pe-tbl-rowhead.pe-band-doomed { background: #fef2f2; }
 .pe-grid-table tr td.pe-band-doomed[data-r] .pe-grid-cell { color: #b91c1c; }
 
-/* Wrapping is the default. `table-layout: fixed` is what actually makes a
- * long cell wrap instead of widening its column — and it is why the grid
- * always carries a colgroup, since fixed layout reads its widths from the
- * first row otherwise, and a merge can hide a column there. */
-.pe-grid-table.pe-tbl-wrap { table-layout: fixed; width: 100%; }
-.pe-grid-table.pe-tbl-wrap .pe-grid-cell { overflow-wrap: anywhere; }
+
 .pe-grid-table col.pe-tbl-gutcol { width: 16px; }

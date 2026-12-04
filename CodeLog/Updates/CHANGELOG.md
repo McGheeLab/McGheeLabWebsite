@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.132] — 2026-12-04 — Paper core, slice 9: the core's own stylesheet, colours behind variables
+
+Plan: [CodeLog/ClaudesPlan/V4.132_paper_core_css.md](../ClaudesPlan/V4.132_paper_core_css.md). Phase 5 of the paper
+program, slice 9 of 9: phase 5 is done. RM page files only; nothing looks different.
+
+### Changed
+- **`rm/css/paper-core.css`** (new, 365 rules): every rule of `paper-editor.css` for what the paper core draws
+  (sections, blocks, paragraphs and chips, the inserters, comments, the toolbar, the pickers, the right-click menu),
+  cut without rewriting. Every hex colour is a variable with today's colour as its fallback, on the Tailwind scale
+  (`var(--pe-gray-500, #6b7280)`; `--pe-c-<hex>` for seven off it): 67 variables, none set on the RM page. A host
+  restyles the paper by setting them (the lab notebook, phase 6).
+- **`paper-editor.css`** keeps the RM page's own parts (829 rules). `paper-builder.html`, `grant-builder.html` and
+  `protocols.html` load `paper-core.css` before it.
+- One rule added to `paper-editor.css`: a bold cell in a table's header row stays bold (the only rule pair whose order
+  the split changed on a shared element).
+
+### Tests
+- The computed style of every element the core draws (`scripts/tests/paper-core-styles.html`, 436 elements, 56
+  properties each), recorded before and after: 0 differences.
+- The gate finds one core stylesheet, every selector under `.pe-`.
+
 ## [V4.131] — 2026-12-04 — Paper core, slice 8: the tools for writing in a paragraph, and messages instead of browser alerts
 
 Plan: [CodeLog/ClaudesPlan/V4.131_paper_core_pickers.md](../ClaudesPlan/V4.131_paper_core_pickers.md). Phase 5 of
