@@ -2954,9 +2954,9 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-04T01:32:44-07:00",
-   "sha256": "de1e90f5b4da7466f70fc5f703b2bb0946b9af9d37a215617124533d8012a09d",
-   "size": 83,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "8682bfd8ff19efac68022ebcf53b156dfacb9084c479e6b0af8c57a54c258453",
+   "size": 84,
    "via": "verify"
   },
   "rm/css/activity-overview.css": {
@@ -4280,9 +4280,9 @@
    "via": "verify"
   },
   "rm/js/notebook-canvas.js": {
-   "deployedAt": "2026-11-13T10:04:11-07:00",
-   "sha256": "e0157145bf2528a5bb017cb9f16820c18cec022b50347818db0227c2696f137a",
-   "size": 146583,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "fb48bedd5a391b80dcae7679d6edb5ce8f016a242cde259e5d27b227861db82e",
+   "size": 146789,
    "via": "verify"
   },
   "rm/js/notebook-figures.js": {
@@ -4298,9 +4298,9 @@
    "via": "verify"
   },
   "rm/js/notebook-scientia.js": {
-   "deployedAt": "2026-11-13T10:04:11-07:00",
-   "sha256": "077755315a66c42bf88c55acf3806f43bff63009e84a5a6719211e761abb5f17",
-   "size": 41394,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "5b8576434957d4f1a96eeb604dc29df19fab6347310942e809a8b578501e82f2",
+   "size": 41590,
    "via": "verify"
   },
   "rm/js/oauth-connections.js": {
@@ -4346,9 +4346,9 @@
    "via": "verify"
   },
   "rm/js/paper-blocks.js": {
-   "deployedAt": "2026-12-04T01:26:39-07:00",
-   "sha256": "e9435ede98d986834dc4d89654d46ac1c78f14339da14c335fa007e7f3a1a382",
-   "size": 105702,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "e4c9c9f8065411ae67c5ae3edc2ac880f9177fb71167c80602e3eae60057d69c",
+   "size": 105835,
    "via": "verify"
   },
   "rm/js/paper-builder.js": {
@@ -4652,9 +4652,9 @@
    "via": "verify"
   },
   "rm/js/paper-yjs.js": {
-   "deployedAt": "2026-12-03T22:52:21-07:00",
-   "sha256": "2ca6dadd05f093094ebce36ccc35c0bf6d10c18736d3d46710e259be515a7572",
-   "size": 62207,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "ef828300ad7891654836a21bac0f050753281299076f31ce1b0c6e403001e98a",
+   "size": 62539,
    "via": "verify"
   },
   "rm/js/pcard-helper.js": {
@@ -5702,9 +5702,9 @@
    "via": "baseline"
   },
   "rm/pages/paper-builder.html": {
-   "deployedAt": "2026-12-04T01:32:44-07:00",
-   "sha256": "1c06e7e973c203c4be7d2142eac878f01ca0466c6788acf2d46498c63bb5ad6e",
-   "size": 25545,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "79de63a721f6bfc4d6ec1861ba1854252d0458a6dfca740ffc22916c5fe0e2e0",
+   "size": 25550,
    "via": "verify"
   },
   "rm/pages/paper-editor.html": {
@@ -6020,15 +6020,15 @@
    "via": "verify"
   },
   "rm/scientia/desktop/ScientiaInSitu-Windows.zip": {
-   "deployedAt": "2026-11-13T10:04:11-07:00",
-   "sha256": "141722800645c2b35ee309c6a20281ff09189063fb158bfaee567162e4d1b04e",
-   "size": 7506849,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "dcb131a8625bf7752f1bdb532f9c38f80d8ed7a7ddc9f07061c1c80453c97f33",
+   "size": 78938612,
    "via": "verify"
   },
   "rm/scientia/desktop/version.json": {
-   "deployedAt": "2026-11-13T10:04:11-07:00",
-   "sha256": "22e6b9b027840f4be0530b87889b8df3621ce4b1942ee56c454016c990bdc88c",
-   "size": 214,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "fa048cf22216a019544f56833ac85298ba8381353964f2256abadbf185a67986",
+   "size": 216,
    "via": "verify"
   },
   "rm/scientia/icons/icon-180.png": {
@@ -6056,9 +6056,21 @@
    "via": "verify"
   },
   "rm/scientia/lab-mode.js": {
-   "deployedAt": "2026-11-13T10:04:11-07:00",
-   "sha256": "b3b8a63ce5e33703f22afd2a3a9bf64ad4907019c2d40600f57e1ed1d8f38a62",
-   "size": 265267,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "8c75a69e5025f830f192a37f994202663e6c8f7863f9ce02b00d753740375797",
+   "size": 297701,
+   "via": "verify"
+  },
+  "rm/scientia/manuscript.css": {
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "242cb649879497699cb279d0608423784e4360a8280e9a33933cab2e3d7ef4a4",
+   "size": 8649,
+   "via": "verify"
+  },
+  "rm/scientia/manuscript.js": {
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "093894a96a79cb5790e94cae69d1a76082efbc6a126d73a7a07e074e4b4edad9",
+   "size": 31928,
    "via": "verify"
   },
   "rm/scientia/scientia-cloud.py": {
@@ -6068,9 +6080,9 @@
    "via": "verify"
   },
   "rm/scientia/scientia.html": {
-   "deployedAt": "2026-11-13T10:04:11-07:00",
-   "sha256": "818a4ae6eec85135c0b40eb4e0a0a95004a8387b46827eb497e6a6739bf9aff0",
-   "size": 5976246,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "9c915862f93ffb0db8c76d0f9c75d75becb7eb4af024c268fa4845a4715e3db4",
+   "size": 8342762,
    "via": "verify"
   },
   "rm/test-fixtures/layout/01-2col-tight.pdf": {
@@ -6716,15 +6728,15 @@
    "via": "verify"
   },
   "rm/vendor/yjs/README.md": {
-   "deployedAt": "2026-12-03T19:12:46-07:00",
-   "sha256": "62ff44966040aae7dd9253ebec0054dc23b6eb598cae5072fe35f49c36fd2a90",
-   "size": 1160,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "c426494bb505c63f677e639f72567b1a100837c58a93179b886bd4e2962059b3",
+   "size": 1265,
    "via": "verify"
   },
   "rm/vendor/yjs/yjs.mjs": {
-   "deployedAt": "2026-12-03T19:12:46-07:00",
-   "sha256": "8d844c48f6b4bd9a649a0afffbeb343b4d7718aa6bbe0ebf5be6f5a0757ab832",
-   "size": 273829,
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "b7ed2269244366fda37c18a8a8ce3009fbd21071a0b0c16d6c9c78e2c04b334f",
+   "size": 273862,
    "via": "verify"
   },
   "robots.txt": {
@@ -6752,8 +6764,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-04T01:32:44-07:00",
-   "sha256": "763039b6ba399940a1f84281cbca76fe0d87b56238abeef63e7bf90d2815c1c7",
+   "deployedAt": "2026-12-04T02:13:56-07:00",
+   "sha256": "ffd25e1ae4b762fc0763bf6f89be74ab4fa323302235761af17e9d70303f4cbb",
    "size": 10270,
    "via": "verify"
   },
