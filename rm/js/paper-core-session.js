@@ -117,14 +117,6 @@
       return null;
     }
 
-    function addParagraph(sectionId) {
-      var hit = findSection(sectionId);
-      if (!hit) return;
-      state.conn.yDoc.transact(function () {
-        appendBlockFromTree(hit.map.get('children'), window.PaperSchemas.newParagraph());
-      }, 'add-paragraph');
-    }
-
     /* ONE table-attr seeder for all three creation paths (addTable /
      * createUnplacedTable / insertBlockAt) — they had drifted (addTable
      * was missing numbered/label/booktabs/header_row/align). Must run
@@ -195,45 +187,6 @@
         if (opts.label) attrs.set('label', opts.label);
       }, 'add-equation');
       return blockId;
-    }
-
-    /* V3.102 — figure block. Body Y.Text holds the caption; attrs Y.Map holds
-     * the Storage pointer and LaTeX render options. Image upload happens
-     * lazily from the rendered toolbar (see renderFigure in paper-blocks.js). */
-    function addFigure(sectionId) {
-      var hit = findSection(sectionId);
-      if (!hit) return;
-      var Y = state.Y;
-      state.conn.yDoc.transact(function () {
-        var children = hit.map.get('children');
-        var m = new Y.Map();
-        children.push([m]);
-        m.set('id', window.PaperSchemas.shortId('p-'));
-        m.set('kind', 'figure');
-        m.set('status', 'draft');
-        m.set('skeleton', new Y.Text(''));
-        m.set('body', new Y.Text(''));
-        m.set('attrs', new Y.Map());
-        var attrs = m.get('attrs');
-        attrs.set('storage_path', '');
-        attrs.set('download_url', '');
-        attrs.set('hash', '');
-        attrs.set('mime', '');
-        attrs.set('width', '\\linewidth');
-        attrs.set('placement', 'H');
-        attrs.set('centering', true);
-        attrs.set('label', '');
-        attrs.set('alt', '');
-        // V3.115 — seed numbered=true and an empty Y.Array of subfigures.
-        attrs.set('numbered', true);
-        attrs.set('subfigures', new Y.Array());
-        // V3.395 — layout intent (Layout Mode); presence of `anchor` opts
-        // the block into PaperLayout.resolveFloat at export.
-        attrs.set('anchor', 'flow');
-        attrs.set('span', 'column');
-        attrs.set('lock', false);
-        attrs.set('size_key', 'single');
-      }, 'add-figure');
     }
 
     function deleteBlock(sectionId, blockId) {
@@ -670,7 +623,7 @@
 
     /* V3.125 — insert a new block of `kind` at position `idx` in section's
      * children array. Used by the inline + Add inserter. Returns the new
-     * block id. Mirrors addParagraph / addEquation / addFigure / addTable
+     * block id. Mirrors addEquation / addTable (V4.136: addParagraph and addFigure, which nothing called, are gone)
      * but at a specific position rather than push-to-end. */
     function insertBlockAt(sectionId, idx, kind, opts) {
       var hit = findSection(sectionId);
@@ -1648,11 +1601,9 @@
       focusBlock: focusBlock,
       releaseLock: releaseLock,
       findSection: findSection,
-      addParagraph: addParagraph,
       _seedTableAttrs: _seedTableAttrs,
       addTable: addTable,
       addEquation: addEquation,
-      addFigure: addFigure,
       deleteBlock: deleteBlock,
       _findBlockIdx: _findBlockIdx,
       _snapshotYValue: _snapshotYValue,

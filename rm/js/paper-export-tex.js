@@ -19,11 +19,11 @@
 (function () {
   /* ── Public surface ── */
   window.PaperExportTex = {
-    /* V3.231 — buildBundle is the pure (no I/O) helper used by both the
-     * legacy /api/paper/export-tex POST path and the new paper-export
-     * workspace page (Cloud Run compile + .zip download). */
+    /* V3.231 — buildBundle is the pure (no I/O) helper the paper-export
+     * workspace page uses (Cloud Run compile + .zip download). V4.136: the
+     * older runExport (a POST to the local dev server, used only by the
+     * editor's retired export dialog) is gone. */
     buildBundle: buildBundle,
-    runExport: runExport,
     fetchTemplate: fetchTemplate,
     mergeTemplateWithOverrides: mergeTemplateWithOverrides,
     applyAddons: applyAddons,
@@ -603,7 +603,7 @@
    * because their contents are always pure key tokens — no markdown to
    * worry about. */
   /* V3.109 — equation library lookup for [!eqi:<id>] resolution.
-   * Set by runExport at the start of an export run; cleared in finally
+   * Set by buildBundle at the start of an export run; cleared in finally
    * so a stale library can't leak into the next run. Module-level
    * state is acceptable because export runs are serial. */
   var _exportEqLibrary = null;
@@ -2752,34 +2752,6 @@
       bibText: bibText,
       template: effectiveTemplate,
     };
-  }
-
-  /** Run a full export.
-   * opts: { paperId, repoPath, templateId, outputMode, yDoc, citationByKey, fullItemsByKey }
-   * Returns: { ok, files_written: [...], target_dir, bib_written }
-   */
-  async function runExport(opts) {
-    var bundle = await buildBundle(opts);
-
-    /* POST to server.py */
-    var resp = await fetch('/api/paper/export-tex', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        paper_id: opts.paperId,
-        repo_path: opts.repoPath,
-        output_mode: opts.outputMode || 'preview',
-        files: bundle.files,
-      }),
-    });
-    if (!resp.ok) {
-      var t = await resp.text();
-      throw new Error('Export failed: ' + resp.status + ' — ' + t);
-    }
-    var result = await resp.json();
-    result.citationKeys = bundle.citationKeys;
-    result.tree = bundle.tree;
-    return result;
   }
 
   async function fetchTemplate(id) {

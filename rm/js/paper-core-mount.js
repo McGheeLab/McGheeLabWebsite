@@ -337,9 +337,9 @@
 
       /* V3.494 — the per-section PDF upload slot is RETIRED. Final grant PDFs
        * now live on the Grant Docs page (paperExports.grantDocs), not on the
-       * manuscript section Y.Map. `_renderUploadSlot`/`_uploadBtn` remain defined
-       * (a legacy `uploaded_file` on an old doc still renders its 📎 link via the
-       * doc-view / export bundle) but are no longer mounted for new attachments.
+       * manuscript section Y.Map. A legacy `uploaded_file` on an old doc still
+       * shows its link through the doc view and the export bundle; the editor's
+       * old upload slot is gone (V4.136).
        * See CodeLog/ClaudesPlan/V3.490_import_engine_grant_docs.md. */
 
       return wrap;

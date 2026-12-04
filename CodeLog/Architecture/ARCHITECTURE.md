@@ -1,6 +1,8 @@
 # Architecture
 
-**Version:** V4.135 (Paper program phase 6, part 3: `paper-core-pickers.js` `P.inserts` and `P.openInsert(kind, x, y)`; in the notebook, `/` at the start of a word in a manuscript paragraph opens the paper's inserts, who last changed a paragraph shows on hover (the job's `yjs_control/lastBy`, read once a session), the feature's column and hover settings; the feature's settings are read through the notebook's lexical `FEAT` — see the paper builder section)
+**Version:** V4.136 (Paper program phase 7, part 1: unused parts of the paper builder removed: `paper-editor.js` `openExportDialog`, `loadFullCitationItems`, `_renderUploadSlot`, `_uploadBtn`, `_isGrantAttachedKind`, the Phase A `draft/tree` read and Reset & re-import (the import-file probe, `probeImportTree`, runs only when an empty paper may be seeded); `paper-export-tex.js` `runExport`; `paper-core-session.js` `addParagraph`, `addFigure`; `firestore.rules` `papers/{id}/blocks/**`. Plan: [V4.136_paper_builder_deletions.md](../ClaudesPlan/V4.136_paper_builder_deletions.md))
+
+**Prior:** V4.135 (Paper program phase 6, part 3: `paper-core-pickers.js` `P.inserts` and `P.openInsert(kind, x, y)`; in the notebook, `/` at the start of a word in a manuscript paragraph opens the paper's inserts, who last changed a paragraph shows on hover (the job's `yjs_control/lastBy`, read once a session), the feature's column and hover settings; the feature's settings are read through the notebook's lexical `FEAT` — see the paper builder section)
 
 **Prior:** V4.134 (Paper program phase 6, part 2: a paragraph of a manuscript on a note's canvas: `paper-core-mount.js` `mountBlock(blockId, opts)` and `findBlock(blockId)`, `host.decorateBlock`; `SIS_MS.block()`, the page's Links pane; lab-mode §20's card kind `rmpara`, Break out, Put it back; the block lock no longer makes chips editable — see the paper builder section)
 

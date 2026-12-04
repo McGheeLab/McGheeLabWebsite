@@ -68,7 +68,7 @@ ok('readSectionLabel reads the label', A.s.readSectionLabel(A.s.findSection(sMet
 
 console.log('\n── blocks keep their content when moved ──');
 A.s.addTable(sMeth);
-A.s.addFigure(sMeth);
+A.s.insertBlockAt(sMeth, 99, 'figure');   // V4.136: the inserter's figure (addFigure, which only this test called, is gone)
 const eqId = A.s.addEquation(sMeth, { body: 'E = mc^2', numbered: true, label: 'eq:e' });
 const [pId, tId, fId] = ids(A.s, sMeth);
 const tMap = blocks(A.s, sMeth)[1], fMap = blocks(A.s, sMeth)[2];
@@ -157,7 +157,7 @@ ok('deleteValueEntry', !A.s.getValueByKey('Tg'));
 console.log('\n── lookups ──');
 const B = open();
 const s1 = B.s.addSection('results', 'Results');
-B.s.addFigure(s1); B.s.addFigure(s1); B.s.addTable(s1); B.s.addEquation(s1, { body: 'a=b', numbered: true, label: 'eq:one' });
+B.s.insertBlockAt(s1, 99, 'figure'); B.s.insertBlockAt(s1, 99, 'figure'); B.s.addTable(s1); B.s.addEquation(s1, { body: 'a=b', numbered: true, label: 'eq:one' });
 const kids = blocks(B.s, s1);
 B.doc.transact(() => {
   kids[1].get('attrs').set('label', 'fig:first'); kids[2].get('attrs').set('label', 'fig:second'); kids[3].get('attrs').set('label', 'tab:t');

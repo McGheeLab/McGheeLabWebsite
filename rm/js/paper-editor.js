@@ -11,10 +11,10 @@
  *    element in place; they do NOT trigger a re-render. This prevents
  *    typing-clobber when remote characters arrive mid-keystroke.
  *
- * Phase A → Phase B migration: on first connect by an admin or lead author,
- * if the Y.Doc is empty AND the legacy `papers/{paperId}/draft/tree` doc has
- * content, we replay the legacy tree into Y types in one transaction. The
- * legacy doc is left in place as a backup.
+ * Seeding a new paper: the template's starter sections, a prepared import
+ * bundle, or (an admin or lead author on a local server) an import file from
+ * scripts/import_tex_paper.py. V4.136: the Phase A `draft/tree` migration,
+ * which the rules had denied since V3.153, is gone.
  */
 
 (function () {
@@ -217,11 +217,9 @@
     });
   });
   var findSection = _session.findSection,
-    addParagraph = _session.addParagraph,
     _seedTableAttrs = _session._seedTableAttrs,
     addTable = _session.addTable,
     addEquation = _session.addEquation,
-    addFigure = _session.addFigure,
     deleteBlock = _session.deleteBlock,
     _findBlockIdx = _session._findBlockIdx,
     _snapshotYValue = _session._snapshotYValue,
@@ -313,17 +311,15 @@
   var statusFilterSel= document.getElementById('pe-status-filter');
   var topbarEl       = document.querySelector('.pe-topbar');
 
-  /* Presence row + invite button + reset + export buttons live in the topbar; created on demand. */
+  /* Presence row + invite button + export buttons live in the topbar; created on demand. */
   var presenceRowEl = null;
   var inviteBtnEl   = null;
-  var resetBtnEl    = null;
   var exportBtnEl   = null;
   var docViewBtnEl  = null;   // V3.387 — Document view toggle
   var versionsBtnEl = null;
   var reviewBtnEl = null;     // V4.123
   var importRefsBtnEl = null; // V3.483 — import references → library + attach
   var commentsBtnEl = null;
-  var hasImportFile = false;  // detected during connect
 
   /* ── Boot ── */
 
@@ -572,9 +568,6 @@
     state.titleY = titleY;
     state.sectionsArr = paperMap.get('sections');
 
-    // Always run — probes for the import file (sets hasImportFile for the
-    // Reset button). V4.119: it only LOOKS; what it finds is seeded below.
-    var legacyTree = await probeLegacyTree();
     /* V4.119 — seeding (the template's starter sections, a prepared import
      * bundle — V3.472 `import_seed` — or a legacy tree). It used to run
      * whenever the sections were empty, which was also true of a paper that
@@ -584,6 +577,7 @@
      * claim (papers/{id}/yjs_control/seed, a transaction). A paper its author
      * emptied has history, so it stays empty. */
     if (state.sectionsArr.length === 0 && canWriteStructure && !conn.hadHistory) {
+      var legacyTree = await probeImportTree();   // V4.136 — only when a seed may happen (it used to run on every open)
       var seedKind = legacyTree ? 'migrate' : ((state.meta && state.meta.import_seed) ? 'import' : 'template');
       if (await conn.claimSeed(seedKind)) {
         try {
@@ -684,53 +678,21 @@
 
   /* ── Migration (Phase A → Yjs) ── */
 
-  /* V4.119 — split in two. This half only LOOKS: it sets hasImportFile (for
-   * the "Reset & re-import" button) and returns the tree to migrate, or null.
-   * connectAndRender decides whether it may be written (the seed claim). */
-  async function probeLegacyTree() {
-    if (!firebridge.isAdmin() && !firebridge.isLeadAuthor(state.meta)) {
-      // Non-admin coauthors wait for the lead author's migration to propagate.
-      return null;
-    }
-
-    // Always check for an import file from scripts/import_tex_paper.py —
-    // independent of whether the Yjs doc is empty. This sets hasImportFile
-    // for the "Reset & re-import" button regardless of current state.
-    var importDoc = null;
+  /* An empty paper opened by an admin or its lead author on a local server can be seeded from the import file
+   * scripts/import_tex_paper.py writes (data/paper-imports/<id>.json; there is none on the site). This half only
+   * LOOKS; connectAndRender decides whether it may be written (the seed claim). V4.136: the Phase A
+   * `papers/{id}/draft/tree` read (denied by the rules since V3.153) and "Reset & re-import" are gone. */
+  async function probeImportTree() {
+    if (!firebridge.isAdmin() && !firebridge.isLeadAuthor(state.meta)) return null;   // co-authors wait for the lead's seed
     try {
-      importDoc = await api.load('paper-imports/' + state.paperId + '.json');
-      if (importDoc && importDoc.tree && Array.isArray(importDoc.tree.sections) && importDoc.tree.sections.length) {
-        hasImportFile = true;
-      }
-    } catch (e) { /* no import file present */ }
-
-    var legacy = null;
-
-    // Source 1: legacy Phase A Firestore doc (`papers/{id}/draft/tree`).
-    // V3.153 — `firestore.rules` doesn't grant read access to the
-    // `/draft/` subpath (it predates the Yjs migration), so this read
-    // throws permission-denied for every post-Phase A paper. That's
-    // expected — the migration is dead code for new papers and only
-    // relevant if someone is opening a paper authored before the Yjs
-    // cutover. Silently swallow and fall through; never surface the
-    // scary stack-trace warning that fires on every page load.
-    try {
-      legacy = await firebridge.getDoc('papers/' + state.paperId + '/draft', 'tree');
-    } catch (err) { /* expected: legacy path is denied by rules + the doc usually doesn't exist */ }
-
-    // Source 2: the import file we just probed.
-    if (!legacy || !legacy.tree || !Array.isArray(legacy.tree.sections) || !legacy.tree.sections.length) {
-      if (hasImportFile) legacy = { tree: importDoc.tree };
-    }
-
-    if (!legacy || !legacy.tree || !Array.isArray(legacy.tree.sections) || !legacy.tree.sections.length) {
-      return null;
-    }
-    return legacy.tree;
+      var importDoc = await api.load('paper-imports/' + state.paperId + '.json');
+      var tree = importDoc && importDoc.tree;
+      if (tree && Array.isArray(tree.sections) && tree.sections.length) return tree;
+    } catch (e) { /* no import file */ }
+    return null;
   }
 
-  /* The half that writes. Never overwrites a populated doc — the Reset button
-   * is the only path that clears and re-imports. */
+  /* The half that writes. Never overwrites a populated doc. */
   function migrateLegacyTree(tree) {
     if (state.sectionsArr.length > 0) return;
     state.conn.yDoc.transact(function () {
@@ -741,7 +703,7 @@
         appendSectionFromTree(state.sectionsArr, sec);
       });
     }, 'migrate-from-phaseA');
-    setSaveStatus('Migrated from Phase A', 'saved');
+    setSaveStatus('Imported', 'saved');
   }
 
 
@@ -1094,102 +1056,6 @@
 
 
 
-  /* V3.465 — is this a grant attached-document kind (biosketch,
-   * facilities, budget, …)? Reads PaperSchemas so there's one source of
-   * truth. */
-  function _isGrantAttachedKind(kind) {
-    var list = (window.PaperSchemas && window.PaperSchemas.GRANT_ATTACHED_KINDS) || [];
-    return list.indexOf(kind) >= 0;
-  }
-
-  /* Generic upload slot for a grant attached-doc section. Accepts a PDF
-   * (matches the paper-figures Storage path + rules exactly — no
-   * storage-rules change), stores the pointer on the section Y.Map as a
-   * scalar object `uploaded_file`. Wholesale replace only (never mutated
-   * in place), so a plain object leaf is safe in Yjs. */
-  function _renderUploadSlot(secMap, secId) {
-    var slot = document.createElement('div');
-    slot.className = 'pe-upload-slot';
-    var editable = !!state.editable;
-
-    function render() {
-      slot.innerHTML = '';
-      var file = secMap.get('uploaded_file') || null;
-      var label = document.createElement('span');
-      label.className = 'pe-upload-label';
-      ICON.label(label, 'paper-clip', ' Final document');
-      slot.appendChild(label);
-
-      if (file && file.download_url) {
-        var link = document.createElement('a');
-        link.className = 'pe-upload-file';
-        link.href = file.download_url;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.textContent = (file.filename || 'attachment.pdf') +
-          (file.size_bytes ? ' (' + (file.size_bytes / 1024 / 1024).toFixed(1) + ' MB)' : '');
-        slot.appendChild(link);
-        if (editable) {
-          slot.appendChild(_uploadBtn(secMap, secId, render, 'Replace'));
-          var rm = document.createElement('button');
-          rm.type = 'button';
-          rm.className = 'pe-upload-remove';
-          rm.textContent = 'Remove';
-          rm.addEventListener('click', function () {
-            state.conn.yDoc.transact(function () { secMap.delete('uploaded_file'); }, 'section-upload');
-            render();
-          });
-          slot.appendChild(rm);
-        }
-      } else {
-        var empty = document.createElement('span');
-        empty.className = 'pe-upload-empty';
-        empty.textContent = editable ? 'No file attached yet.' : 'No file attached.';
-        slot.appendChild(empty);
-        if (editable) slot.appendChild(_uploadBtn(secMap, secId, render, 'Upload PDF…'));
-      }
-    }
-    render();
-    return slot;
-  }
-
-  function _uploadBtn(secMap, secId, onDone, text) {
-    var wrap = document.createElement('label');
-    wrap.className = 'pe-upload-btn';
-    wrap.textContent = text;
-    var input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'application/pdf,.pdf';
-    input.style.display = 'none';
-    wrap.appendChild(input);
-    input.addEventListener('change', function () {
-      var f = input.files && input.files[0];
-      if (!f) return;
-      if (f.type && f.type !== 'application/pdf') { alert('Please attach a PDF (the compiled final document).'); return; }
-      if (!window.PAPER_FIGURES || !window.PAPER_FIGURES.uploadImage) { alert('Upload unavailable — file service not loaded.'); return; }
-      wrap.classList.add('pe-upload-busy');
-      wrap.textContent = 'Uploading…';
-      window.PAPER_FIGURES.uploadImage(state.paperId, f).then(function (res) {
-        state.conn.yDoc.transact(function () {
-          secMap.set('uploaded_file', {
-            filename: f.name || 'attachment.pdf',
-            storage_path: res.storage_path,
-            download_url: res.download_url,
-            mime: res.mime,
-            size_bytes: res.size_bytes,
-            uploaded_at: res.uploaded_at,
-          });
-        }, 'section-upload');
-        wrap.classList.remove('pe-upload-busy');
-        onDone();
-      }).catch(function (e) {
-        wrap.classList.remove('pe-upload-busy');
-        wrap.textContent = text;
-        alert('Upload failed: ' + (e.message || e));
-      });
-    });
-    return wrap;
-  }
 
 
 
@@ -1718,25 +1584,6 @@
       inviteBtnEl.addEventListener('click', openInviteDialog);
       topbarEl.insertBefore(inviteBtnEl, saveStateEl);
     }
-    // "Reset & re-import" — only when an import file exists and user is admin.
-    // Uses the data/paper-imports/<id>.json produced by import_tex_paper.py.
-    if (firebridge.isAdmin() && hasImportFile) {
-      if (!resetBtnEl) {
-        resetBtnEl = document.createElement('button');
-        resetBtnEl.type = 'button';
-        resetBtnEl.className = 'btn pe-invite-btn';
-        resetBtnEl.style.borderColor = '#b91c1c';
-        resetBtnEl.style.color = '#b91c1c';
-        resetBtnEl.textContent = 'Reset & re-import';
-        resetBtnEl.title = 'Replace this paper with data/paper-imports/' +
-                           state.paperId + '.json (a version of the paper as it is now is kept first)';
-        resetBtnEl.addEventListener('click', resetAndReimport);
-        topbarEl.insertBefore(resetBtnEl, saveStateEl);
-      }
-    } else if (resetBtnEl) {
-      resetBtnEl.remove();
-      resetBtnEl = null;
-    }
     /* V3.387 — Document view: journal-styled page-sheet preview of the
      * paper (paper-doc-view.js). NOT gated on editable — read-only lab
      * members may look; the view gates its interactive pieces (template
@@ -1752,10 +1599,8 @@
     }
     /* Export to LaTeX — visible to anyone who can edit the paper. V3.231
      * opens the Paper Export Workspace page (template + addons + style
-     * overrides + PDF preview). The legacy openExportDialog (local
-     * Python dev-server in_place mode) is kept for the moment so admins
-     * can fall back via the JS console, but the button no longer routes
-     * there. */
+     * overrides + PDF preview). V4.136: the older dialog (openExportDialog,
+     * which wrote into a local repository through the dev server) is gone. */
     if (state.editable && !exportBtnEl) {
       exportBtnEl = document.createElement('button');
       exportBtnEl.type = 'button';
@@ -2510,148 +2355,7 @@
                            encodeURIComponent(state.paperId);
   }
 
-  /* ── LaTeX export dialog (Phase F1 — superseded by V3.231 workspace) ──
-   * Kept reachable from the JS console for admin local-Python in_place
-   * exports. Not wired to any button. */
-  async function openExportDialog() {
-    if (!state.meta.repo_path) {
-      alert('This paper has no repo_path set in data/projects/papers.json. ' +
-            'Add one (e.g. "../MEBP-Paper") and reload before exporting.');
-      return;
-    }
-    var templateId = state.meta.template_id || 'mebp-journal';
-    var defaultMode = 'preview'; // safer default; in-place overwrites existing files
-    var msg =
-      'Export "' + state.meta.title + '" to LaTeX.\n\n' +
-      'Template: ' + templateId + '\n' +
-      'Repo: ' + state.meta.repo_path + '\n\n' +
-      'Output mode:\n' +
-      '  preview  — write under <repo>/_generated/ for diffing first\n' +
-      '  in_place — write directly under <repo>/ (overwrites existing!)\n\n' +
-      'Type "preview" or "in_place" (or Cancel to abort):';
-    var mode = window.prompt(msg, defaultMode);
-    if (!mode) return;
-    mode = mode.trim().toLowerCase();
-    if (mode !== 'preview' && mode !== 'in_place') {
-      alert('Output mode must be "preview" or "in_place".');
-      return;
-    }
-    if (mode === 'in_place') {
-      if (!window.confirm('In-place export will OVERWRITE existing .tex/.bib in ' +
-                          state.meta.repo_path + '. Continue?')) return;
-    }
-    try {
-      setSaveStatus('Exporting LaTeX…', 'saving');
-      // Build a citation index that includes full items.json rows so the bib
-      // gets all fields (authors, doi, etc.). state.citationByKey only has
-      // the chip projection.
-      var fullByKey = await loadFullCitationItems();
-      var result = await window.PaperExportTex.runExport({
-        paperId: state.paperId,
-        repoPath: state.meta.repo_path,
-        templateId: templateId,
-        outputMode: mode,
-        yDoc: state.conn.yDoc,
-        leadAuthor: state.meta.lead_author || '',
-        titleOverride: state.titleY ? state.titleY.toString() : '',
-        fullItemsByKey: fullByKey,
-      });
-      setSaveStatus('Exported', 'saved');
-      var lines = result.files_written.map(function (f) {
-        return '  ' + f.relpath + '  (' + f.bytes + ' bytes)';
-      });
-      alert('Wrote ' + result.files_written.length + ' files to ' + result.target_dir + ':\n\n' +
-            lines.join('\n') + '\n\n' +
-            'Citations resolved: ' + (result.citationKeys || []).length);
-    } catch (err) {
-      setSaveStatus('Export failed', 'err');
-      alert('Export failed: ' + err.message);
-    }
-  }
 
-  /* Build a full citation lookup from items.json (including all bib fields)
-   * for the export's BibTeX builder. Cached across exports in this session. */
-  async function loadFullCitationItems() {
-    if (state._fullCitationByKey) return state._fullCitationByKey;
-    try {
-      var data = await api.load('items.json');
-      var byKey = {};
-      (data && data.items || []).forEach(function (it) {
-        if (it.type !== 'paper') return;
-        var lib = it.meta && it.meta.library;
-        if (!lib || !lib.is_library_entry || !lib.citation_key) return;
-        byKey[lib.citation_key] = it;
-      });
-      state._fullCitationByKey = byKey;
-      return byKey;
-    } catch (e) {
-      console.warn('[paper-editor] full items lookup failed:', e.message);
-      return {};
-    }
-  }
-
-  /* Replace this paper's content with data/paper-imports/<id>.json (admin;
-   * the button shows only when that file exists). Useful when the editor was
-   * opened before the import file existed and seeded the template instead.
-   *
-   * V4.122 — an ordinary edit. It used to delete the saved state and every
-   * edit and reload, which no browser may do any more (firestore.rules), and
-   * which left anyone else with the paper open writing into nothing. Now: a
-   * copy of the paper as it is now is kept first (no copy, no reset), then
-   * one transaction empties the sections and the four libraries and builds
-   * the import's tree. Co-authors see it arrive; nobody reloads. */
-  async function resetAndReimport() {
-    var confirmed = window.confirm(
-      'This replaces everything in "' + state.paperId + '" with data/paper-imports/' +
-      state.paperId + '.json, for everyone who has it open.\n\n' +
-      'The paper as it is now is kept first, as a version you can restore from. Continue?'
-    );
-    if (!confirmed) return;
-    resetBtnEl.disabled = true;
-    resetBtnEl.textContent = 'Resetting…';
-    var kept = null;
-    try {
-      var importDoc = await api.load('paper-imports/' + state.paperId + '.json');
-      var tree = importDoc && importDoc.tree;
-      if (!tree || !Array.isArray(tree.sections) || !tree.sections.length) throw new Error('the import file has no sections');
-      /* Built once into a throwaway document first: a section the builder cannot read stops it there, and not
-       * half-way through the paper (a Yjs transaction that throws is not undone). */
-      var scratch = new state.Y.Doc();
-      try {
-        scratch.transact(function () {
-          var arr = scratch.getArray('sections');
-          tree.sections.forEach(function (sec) { appendSectionFromTree(arr, sec); });
-        });
-      } finally { scratch.destroy(); }
-      kept = await state.conn.keepBefore('Before Reset & re-import');
-      state.conn.yDoc.transact(function () {
-        ['equation_library', 'figure_unplaced', 'table_unplaced', 'value_library'].forEach(function (k) {
-          var lib = state.paperMap.get(k);
-          if (lib && lib.length) lib.delete(0, lib.length);
-        });
-        if (state.sectionsArr.length) state.sectionsArr.delete(0, state.sectionsArr.length);
-        if (state.titleY.length) state.titleY.delete(0, state.titleY.length);
-        var title = (tree.meta && tree.meta.title) || (state.meta && state.meta.title) || '';
-        if (title) state.titleY.insert(0, title);
-        tree.sections.forEach(function (sec) { appendSectionFromTree(state.sectionsArr, sec); });
-      }, 'reset-reimport');
-      await state.conn.flush(15000);
-      state.activeSectionId = null;
-      _afterRestore();
-      setSaveStatus('Re-imported', 'saved');
-    } catch (err) {
-      /* Before the copy was kept nothing has been touched. After it, the paper may have been: say where the
-       * paper as it was can be found. */
-      alert('Reset failed: ' + ((err && err.message) || err) + '\n\n' + (kept
-        ? 'The paper as it was is kept (' + (kept.n ? 'version ' + kept.n : 'a snapshot, under Earlier snapshots') + ' in Versions). Check the paper, and put it back from there if it is not whole.'
-        : 'The paper was not changed.'));
-      if (kept) { try { _afterRestore(); } catch (e) {} }
-    }
-    if (resetBtnEl) {
-      resetBtnEl.disabled = false;
-      resetBtnEl.textContent = 'Reset & re-import';
-    }
-  }
 
   /* V3.223 — Coauthors button now opens a context-menu popover anchored
    * under the button instead of the legacy `window.prompt`-by-email

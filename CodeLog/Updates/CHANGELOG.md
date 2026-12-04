@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.136] — 2026-12-04 — Unused parts of the paper builder removed (phase 7, part 1)
+
+Plan: [CodeLog/ClaudesPlan/V4.136_paper_builder_deletions.md](../ClaudesPlan/V4.136_paper_builder_deletions.md).
+The deletion candidates from the paper program's audit, each confirmed by Alex and checked unused.
+
+### Removed
+- **`paper-editor.js`**: the export dialog that came before the export workspace (`openExportDialog`,
+  `loadFullCitationItems`), the grant section's retired PDF upload slot (`_renderUploadSlot`, `_uploadBtn`,
+  `_isGrantAttachedKind`), the Phase A `draft/tree` read (denied by the rules since V3.153), and **Reset &
+  re-import** (shown only when a local import file existed). The import-file probe now runs only when an empty paper
+  may be seeded.
+- **`paper-export-tex.js`**: `runExport` (the dialog's POST to the dev server).
+- **`paper-core-session.js`**: `addParagraph`, `addFigure` (nothing called them; the page uses `insertBlockAt`).
+- **`firestore.rules`**: `papers/{id}/blocks/**` (no client); takes effect with the next rules deploy.
+
+### Tests
+- `paper-core-session.test.mjs` adds its figures through `insertBlockAt`. The paper rules tests, `v4119-editor-boot`,
+  `v4123-review`, `v4133-manuscript` and the core pages all pass. The core gate is recorded lower.
+
 ## [V4.135] — 2026-12-04 — "/" in a paragraph, who last changed it, the feature's settings (phase 6, part 3)
 
 Plan: [CodeLog/ClaudesPlan/V4.135_manuscript_slash_settings.md](../ClaudesPlan/V4.135_manuscript_slash_settings.md).

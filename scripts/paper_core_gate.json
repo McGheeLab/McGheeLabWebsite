@@ -2,11 +2,11 @@
  "//": "scripts/paper_core_gate.mjs: counts in the files the paper core is cut from. They may only fall. Lower them with --update.",
  "files": {
   "rm/js/paper-editor.js": {
-   "dialog": 22,
+   "dialog": 11,
    "navigate": 7,
    "byId": 24,
    "paperEvent": 0,
-   "hostGlobal": 180
+   "hostGlobal": 171
   },
   "rm/js/paper-blocks.js": {
    "dialog": 0,
