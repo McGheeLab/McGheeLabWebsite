@@ -331,6 +331,10 @@
    * opts.timing: overrides for TIMING.
    * opts.jobUrl (V4.120): where the server job is asked for; default JOB_URL,
    *   '' never asks.
+   * opts.bridge (V4.133): { getUser(), getProfile(), db() } in place of the RM
+   *   page's firebridge, for a page that signs in on its own (the lab notebook's
+   *   Scientia frame). The global `firebase` compat namespace is still used for
+   *   server timestamps and field paths.
    */
   async function connect(paperId, opts) {
     opts = opts || {};
@@ -341,12 +345,13 @@
     var touchActivity = opts.touchActivity !== false;
     var jobUrl = opts.jobUrl === undefined ? JOB_URL : (opts.jobUrl || '');
     var Y = await ensureYjs();
-    if (typeof firebridge === 'undefined' || !firebridge.getUser()) {
+    var bridge = opts.bridge || (typeof firebridge !== 'undefined' ? firebridge : null);
+    if (!bridge || !bridge.getUser()) {
       throw new Error('paper-yjs: firebridge user required');
     }
 
-    var user = firebridge.getUser();
-    var profile = firebridge.getProfile();
+    var user = bridge.getUser();
+    var profile = bridge.getProfile();
     var displayName = (profile && profile.name) || (user && (user.displayName || user.email)) || user.uid;
     var doc = (typeof document !== 'undefined' && document) ? document : null;
 
@@ -354,7 +359,7 @@
     var clientId4 = pad((Math.random() * 0xffff) | 0, 4).slice(-4);
     var originId = clientId4 + '-' + shortNonce();
 
-    var db = firebridge.db();
+    var db = bridge.db();
     var paperRef    = db.collection('papers').doc(paperId);
     var snapshotRef = paperRef.collection('yjs_snapshot').doc('state');
     var updatesRef  = paperRef.collection('yjs_updates');

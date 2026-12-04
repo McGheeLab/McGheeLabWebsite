@@ -57,7 +57,7 @@ export default async function run(page) {
     await sections(page, 6);
     await page.waitForTimeout(1500);
     out.a = await dom(page);
-    const write = page.locator('.pe-section .pe-mode-toggle button', { hasText: 'Write' }).first();
+    const write = page.locator('.pe-section .pe-mode-toggle button', { hasText: /^(Write|Prose)$/ }).first();
     if (await write.count()) await write.click();
     const body = page.locator('.pe-section .pe-paragraph-body-wrap .pe-block-content').first();
     await body.click();
@@ -119,7 +119,7 @@ export default async function run(page) {
 
     /* G. a list typed in a paragraph lays out once the paragraph is left (it used to lay out only while focused) */
     const third = page.locator('.pe-section').nth(2);
-    const w3 = third.locator('.pe-mode-toggle button', { hasText: 'Write' }).first();
+    const w3 = third.locator('.pe-mode-toggle button', { hasText: /^(Write|Prose)$/ }).first();
     if (await w3.count()) await w3.click();
     await third.locator('.pe-paragraph-body-wrap .pe-block-content').first().click();
     await page.keyboard.type('Steps:', { delay: 15 });
@@ -179,7 +179,7 @@ export default async function run(page) {
     out.i2 = await panel(P4);
     if (process.env.V4119_SHOTS) await P4.screenshot({ path: process.env.V4119_SHOTS + '/versions-saved.png' }).catch(() => {});
     await P4.click('.pver-close');
-    const w4 = P4.locator('.pe-section .pe-mode-toggle button', { hasText: 'Write' }).first();
+    const w4 = P4.locator('.pe-section .pe-mode-toggle button', { hasText: /^(Write|Prose)$/ }).first();
     if (await w4.count()) await w4.click();
     const b4 = P4.locator('.pe-section .pe-paragraph-body-wrap .pe-block-content').first();
     await b4.click();
@@ -253,7 +253,7 @@ export default async function run(page) {
     const finished = (pg) => pg.waitForFunction(() => /Put back|could not|stopped|nothing to put back|is putting part of this paper back|is writing|marked complete|not reached|cannot be|kept changing/.test((document.querySelector('.pver-notice') || {}).textContent || ''), null, { timeout: 60000 }).catch(() => {});
     const typeIn = async (pg, nth, text, delay) => {
       const sec = pg.locator('.pe-section').nth(nth);
-      const w = sec.locator('.pe-mode-toggle button', { hasText: 'Write' }).first();
+      const w = sec.locator('.pe-mode-toggle button', { hasText: /^(Write|Prose)$/ }).first();
       if (await w.count()) await w.click();
       await sec.locator('.pe-paragraph-body-wrap .pe-block-content').first().click();
       await pg.keyboard.press(TO_END);
@@ -293,7 +293,7 @@ export default async function run(page) {
       await typeIn(P6, 0, ' Second addition.');
       await P6.waitForTimeout(2500);
       const sec2 = P7.locator('.pe-section').nth(1);
-      const w7 = sec2.locator('.pe-mode-toggle button', { hasText: 'Write' }).first();
+      const w7 = sec2.locator('.pe-mode-toggle button', { hasText: /^(Write|Prose)$/ }).first();
       if (await w7.count()) await w7.click();
       await sec2.locator('.pe-paragraph-body-wrap .pe-block-content').first().click();
       const coTyping = P7.keyboard.type('The co-author is writing in the second section while the first is put back.', { delay: 90 });   // about 7 s

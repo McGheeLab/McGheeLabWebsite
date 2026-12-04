@@ -274,7 +274,9 @@ function setUrl() {
   if (!S.active) return;
   if (S.mode === 'simple') { try { history.replaceState(null, '', '?notebook=simple' + (S.week ? '&week=' + encodeURIComponent(S.week) : '')); } catch (e) {} return; }
   const id = noteIdOf(S.route);
-  try { history.replaceState(null, '', '?notebook=scientia' + (id ? '&note=' + encodeURIComponent(id) : '')); } catch (e) {}
+  /* V4.133 — a manuscript open in the notebook keeps its own link: ?notebook=scientia&ms=<paper>/<section> */
+  const ms = /^#\/manuscript\/([^?#]+)/.exec(S.route || '');
+  try { history.replaceState(null, '', '?notebook=scientia' + (id ? '&note=' + encodeURIComponent(id) : ms ? '&ms=' + ms[1] : '')); } catch (e) {}
 }
 /* show(target, mode, week): mode 'simple' is the simple notebook (week: the Monday to open), anything else the full Scientia at target */
 async function show(target, mode, week) {

@@ -39,8 +39,12 @@ const banner = `/*! Yjs ${yjs.version} with lib0 ${lib0.version} (both MIT; see 
   `Built by scripts/vendor_yjs.mjs with ${ESBUILD} from the package the Cloud Functions install. Do not edit. */`;
 const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vendor-yjs-')), 'yjs.mjs');
 // cwd = functions/, so the path comments esbuild writes read "node_modules/…" on every computer.
+// V4.133 — DataView is named through globalThis. A module resolves a free name through the page's top-level `const`s
+// before the browser's built-ins, and Scientia declares a `const DataView` (its data view): in the lab notebook's
+// document, lib0's `new DataView(…)` met that object and Yjs did not load at all. Nothing else in the bundle is
+// shadowed there (checked against every name Scientia declares, V4.133).
 execFileSync('npx', ['--yes', ESBUILD, 'node_modules/yjs/dist/yjs.mjs', '--bundle', '--format=esm', '--platform=browser',
-  '--target=es2020', '--legal-comments=none', '--charset=utf8', '--log-level=warning', '--banner:js=' + banner, '--outfile=' + tmp],
+  '--target=es2020', '--legal-comments=none', '--charset=utf8', '--log-level=warning', '--define:DataView=globalThis.DataView', '--banner:js=' + banner, '--outfile=' + tmp],
   { cwd: FN, stdio: ['ignore', 'inherit', 'inherit'] });
 const built = fs.readFileSync(tmp);
 const sha = createHash('sha256').update(built).digest('hex');
@@ -69,7 +73,7 @@ imports, bundled into one ES module. Both are MIT licensed (\`LICENSE\`). **Do n
 |---|---|
 | yjs | ${yjs.version} |
 | lib0 | ${lib0.version} |
-| bundler | ${ESBUILD}, not minified |
+| bundler | ${ESBUILD}, not minified; \`DataView\` named through \`globalThis\` (V4.133: the lab notebook declares a \`const DataView\` of its own) |
 | size | ${built.length} bytes |
 | sha256 | \`${sha}\` |
 

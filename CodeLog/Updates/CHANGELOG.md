@@ -4,6 +4,43 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.133] — 2026-12-04 — A paper being written, open in the lab notebook (phase 6, part 1)
+
+Plan: [CodeLog/ClaudesPlan/V4.133_scientia_manuscript.md](../ClaudesPlan/V4.133_scientia_manuscript.md). Phase 6 of
+the paper program: the paper core's second host. One paper, two doors: the notebook opens the same live paper the
+paper builder writes.
+
+### Added
+- **`rm/scientia/manuscript.js`** (new, `window.SIS_MS`): loads the paper core into the web Scientia on first use and
+  keeps one session per paper however many surfaces show it, closing it a minute after the last goes. The host: the
+  frame's Firebase, the notebook's toasts, "press again" for a confirm, citations from RM's library (the keys the paper
+  uses in groups of 30; a picked paper read once), KaTeX. A section as a page (`page()`), the same page beside a note
+  (`beside()`), a paper's sections and first lines (`sections()`).
+- **`rm/scientia/manuscript.css`** (new): the core's `--pe-*` colours mapped to the notebook's tokens (light and dark),
+  the section page, its rail and comments pane, the pane beside a note.
+- **`lab-mode.js` §20**: `#/manuscript/<paper>/<section>` (under the Portfolio tab; a redraw of the notebook leaves it
+  alone); **Write** and the manuscript's sections on the project's pane in the Portfolio (from the latest version);
+  the section card `rmms` (`+ Insert → Manuscript section…`); the feature `manuscript` (Settings → Features; side and
+  view). The installed app links to the lab site.
+- The Lab Notebook's address follows a manuscript: `?notebook=scientia&ms=<paper>/<section>`
+  (`notebook-scientia.js`, `notebook-canvas.js`).
+
+### Changed
+- **`paper-yjs.js`**: `connect(paperId, { bridge })` takes the user, profile and database from its host.
+- **`rm/vendor/yjs/yjs.mjs`** rebuilt (`scripts/vendor_yjs.mjs`) with `DataView` named through `globalThis`: a page's
+  top-level `const DataView` (Scientia has one) shadowed the built-in for every module, and Yjs did not load in the
+  notebook. Three lines differ; the structure test and the Yjs check pass.
+- The paper builder's per-paragraph buttons read **Outline** and **Prose** (were Skeleton and Write); its view menu,
+  "Mixed (each paragraph its own)", "Every outline", "All prose".
+- Inside a manuscript paragraph, Cmd+K cites; the notebook's Search keeps Cmd+K everywhere else.
+
+### Tests
+- `scripts/tests/v4133-manuscript.run.mjs` (new; in `run-all.sh`): the web Scientia from the working tree against the
+  Firestore and Auth emulators, the hub answered in the page: the Portfolio, the page, typing through twenty redraws,
+  the next section on one session, Cmd+K citing, beside a note, a section card, the session closing and its presence
+  going, a mentor reading, no dialog, no uncaught error, the feature audit.
+- `v4119-editor-boot` finds the renamed Prose button.
+
 ## [V4.132] — 2026-12-04 — Paper core, slice 9: the core's own stylesheet, colours behind variables
 
 Plan: [CodeLog/ClaudesPlan/V4.132_paper_core_css.md](../ClaudesPlan/V4.132_paper_core_css.md). Phase 5 of the paper

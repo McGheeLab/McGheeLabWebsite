@@ -174,7 +174,9 @@ async function boot() {
   const SIS = window.NOTEBOOK_SCIENTIA;
   const canvasLink = !!byBoard || !!(want && rows.some(r => r.id === want)) || !!qs.get('item') || !!qs.get('action') || !!(wantNb && state.notebooks.some(n => n.id === wantNb));
   const openCanvas = async () => { if (mine[0]) await openEntry(mine[0].id); else if (rows[0]) await openEntry(rows[0].id); };
-  if (SIS && !canvasLink && wantNb === 'scientia') await SIS.show(qs.get('note') ? '#/doc/' + encodeURIComponent(qs.get('note')) : null, 'full');
+  /* V4.133 — &ms=<paper>/<section>: a manuscript open in the notebook */
+  const wantMs = qs.get('ms') ? '#/manuscript/' + qs.get('ms').split('/').slice(0, 2).map(encodeURIComponent).join('/') : null;
+  if (SIS && !canvasLink && wantNb === 'scientia') await SIS.show(qs.get('note') ? '#/doc/' + encodeURIComponent(qs.get('note')) : wantMs, 'full');
   else if (SIS && !canvasLink && wantNb === 'simple') await SIS.show(null, 'simple', qs.get('week') || null);
   else if (byBoard) await openEntry(byBoard.id);
   else if (want && rows.some(r => r.id === want)) await openEntry(want);

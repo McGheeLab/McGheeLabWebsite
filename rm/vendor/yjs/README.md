@@ -8,9 +8,9 @@ imports, bundled into one ES module. Both are MIT licensed (`LICENSE`). **Do not
 |---|---|
 | yjs | 13.6.33 |
 | lib0 | 0.2.117 |
-| bundler | esbuild@0.25.10, not minified |
-| size | 273829 bytes |
-| sha256 | `8d844c48f6b4bd9a649a0afffbeb343b4d7718aa6bbe0ebf5be6f5a0757ab832` |
+| bundler | esbuild@0.25.10, not minified; `DataView` named through `globalThis` (V4.133: the lab notebook declares a `const DataView` of its own) |
+| size | 273862 bytes |
+| sha256 | `b7ed2269244366fda37c18a8a8ce3009fbd21071a0b0c16d6c9c78e2c04b334f` |
 
 Who imports it (all by the one address `/rm/vendor/yjs/yjs.mjs`, so a page gets one Yjs):
 `rm/js/paper-yjs.js`, `rm/js/protocol-yjs.js`, `rm/js/lab-notebook.js`, and the self-test

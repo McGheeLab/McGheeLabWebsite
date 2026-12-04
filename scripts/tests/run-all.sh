@@ -421,6 +421,17 @@ if [ -f "$BROWSER" ]; then
   printf '   %-22s %s\n' "v4123-review" "$(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
   echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
   record $rc "v4123-review"
+
+  # V4.133 — a paper being written, open in the lab notebook: the web Scientia
+  # from this tree (port 8786), its hub answered in the page, the paper core
+  # on the emulator. Write from the Portfolio, the section page, typing through
+  # twenty redraws of the notebook, Cmd+K cites, beside a note, a section card,
+  # the session closing after the last page, a mentor reading. About a minute.
+  out=$(cd scripts/tests && BROWSER_MJS="$BROWSER" firebase emulators:exec --only firestore,auth \
+        --project demo-mcgheelab-paper "node v4133-manuscript.run.mjs" 2>&1); rc=$?
+  printf '   %-22s %s\n' "v4133-manuscript" "$(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
+  echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+  record $rc "v4133-manuscript"
 else
   note "SKIP — browser-automation skill not found at $BROWSER"
 fi

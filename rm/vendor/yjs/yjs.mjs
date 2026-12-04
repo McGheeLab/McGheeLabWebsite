@@ -343,7 +343,7 @@ var writeVarUint8Array = (encoder, uint8Array) => {
 };
 var writeOnDataView = (encoder, len) => {
   verifyLen(encoder, len);
-  const dview = new DataView(encoder.cbuf.buffer, encoder.cpos, len);
+  const dview = new globalThis.DataView(encoder.cbuf.buffer, encoder.cpos, len);
   encoder.cpos += len;
   return dview;
 };
@@ -353,7 +353,7 @@ var writeBigInt64 = (encoder, num) => (
   /** @type {any} */
   writeOnDataView(encoder, 8).setBigInt64(0, num, false)
 );
-var floatTestBed = new DataView(new ArrayBuffer(4));
+var floatTestBed = new globalThis.DataView(new ArrayBuffer(4));
 var isFloat32 = (num) => {
   floatTestBed.setFloat32(0, num);
   return floatTestBed.getFloat32(0) === num;
@@ -640,7 +640,7 @@ var _readVarStringNative = (decoder) => (
 );
 var readVarString = utf8TextDecoder ? _readVarStringNative : _readVarStringPolyfill;
 var readFromDataView = (decoder, len) => {
-  const dv = new DataView(decoder.arr.buffer, decoder.arr.byteOffset + decoder.pos, len);
+  const dv = new globalThis.DataView(decoder.arr.buffer, decoder.arr.byteOffset + decoder.pos, len);
   decoder.pos += len;
   return dv;
 };

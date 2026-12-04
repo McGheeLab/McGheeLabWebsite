@@ -1,0 +1,431 @@
+/* ================================================================
+   manuscript.js — V4.133 — a paper being written, open in the lab notebook
+   ================================================================
+   Phase 6 of the paper program (CodeLog/ClaudesPlan/V4.133_scientia_manuscript.md). One paper, two doors: the
+   paper stays the live document RM's paper builder writes, and this opens that same paper inside Scientia.
+
+   Loaded by lab-mode.js section 20 the first time a manuscript is opened, on the website only (the installed app
+   shows a card's plain copy and a link). It loads the paper core (rm/js/paper-core-*.js, paper-blocks.js, the Yjs
+   connection, rm/css/paper-core.css) into Scientia's own document, and keeps ONE session per paper however many
+   surfaces show it: the section page, the same page beside a note. A session closes a minute after its last
+   surface goes.
+
+     window.SIS_MS = {
+       page(el, paperId, sectionId, opts) → { unmount() }   a section drawn into el, kept live
+                                                             opts.beside: the half-window pane (it swaps sections in
+                                                             place); opts.onSection(id): the page moved to a section
+       beside(paperId, sectionId), unbeside()                the page in half the window, the note live beside it
+       open(paperId) → Promise<S>                            the paper's session (the cores, the connection)
+       sessions()                                            the open papers, for the tests
+     }
+
+   What the host gives the core here, in place of the RM page's: the frame's own Firebase (cloud-sync.js signs in),
+   Scientia's toasts, a "press again" confirm instead of the browser's dialog, citations from the lab library (the
+   keys a paper uses, looked up in RM's `items` in groups of thirty; a picked library paper read once for its key),
+   KaTeX from the same CDN as the RM page. Not here yet: the citation style of the paper's journal (chips show
+   Author Year), values, the tool pages, figure upload, suggestions; each says where to do it.
+   ================================================================ */
+(function () {
+  'use strict';
+  if (window.SIS_MS) return;
+  var V = 'V4.133';
+  var CORE_JS = ['/rm/js/icons.js', '/rm/js/paper-layout-rules.js', '/rm/js/paper-schemas.js', '/rm/js/paper-review-core.js',
+    '/rm/js/paper-core-tokens.js', '/rm/js/paper-tree-build.js', '/rm/js/paper-core-session.js', '/rm/js/paper-core-render.js',
+    '/rm/js/paper-core-bind.js', '/rm/js/paper-core-mount.js', '/rm/js/paper-core-comments.js', '/rm/js/paper-core-pickers.js',
+    '/rm/js/paper-blocks.js', '/rm/js/paper-yjs.js'];
+  var CORE_CSS = ['https://cdn.jsdelivr.net/npm/katex@0.16/dist/katex.min.css', '/rm/css/paper-core.css', '/rm/scientia/manuscript.css'];
+  var KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.16/+esm';
+  var CLOSE_AFTER = 60 * 1000;
+  var BUILDER = function (paperId, sectionId) { return '/rm/pages/paper-builder.html?paper=' + encodeURIComponent(paperId) + (sectionId ? '&focus=' + encodeURIComponent(sectionId) : ''); };
+  var MS = { version: V, papers: {}, surfaces: [], loaded: false, BUILDER: BUILDER };
+  window.SIS_MS = MS;
+
+  function lab() { return window.SIS_LAB || {}; }
+  function say(msg, ms) { try { toast(msg, ms || 3200); } catch (e) { console.warn('[manuscript]', msg); } }
+  function warn() { try { console.warn.apply(console, ['[manuscript]'].concat([].slice.call(arguments))); } catch (e) {} }
+  function openRM(href) { if (lab().openRM) lab().openRM(href); else window.open(href, '_blank', 'noopener'); }
+  function words(s) { var t = String(s || '').replace(/\[[@!^][^\]]*\]/g, ' x ').replace(/\$[^$]*\$/g, ' x ').trim(); return t ? t.split(/\s+/).length : 0; }
+  function ytext(v) { return v && typeof v.toString === 'function' ? v.toString() : String(v || ''); }
+
+  /* ── loading the core, once ── */
+  var loading = null;
+  function load() {
+    if (loading) return loading;
+    CORE_CSS.forEach(function (href) {
+      if (document.querySelector('link[data-ms="' + href + '"]')) return;
+      var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.setAttribute('data-ms', href); document.head.appendChild(l);
+    });
+    loading = new Promise(function (res, rej) {
+      var left = CORE_JS.length, failed = false;
+      CORE_JS.forEach(function (src) {   // downloaded together, run in order
+        var s = document.createElement('script'); s.src = src; s.async = false;
+        s.onload = function () { if (--left === 0 && !failed) res(true); };
+        s.onerror = function () { if (!failed) { failed = true; rej(new Error('The paper editor did not load (' + src + ').')); } };
+        document.head.appendChild(s);
+      });
+    }).then(function () {
+      /* icons.js puts a base rule for its `.hi` class at the front of the page; Scientia uses `.hi` for the lit row of
+       * its command bar and slash menu, which that rule would shrink. The icons are svg.hi, styled in manuscript.css. */
+      var hb = document.getElementById('hi-base'); if (hb) hb.remove();
+      MS.loaded = true; return true;
+    });
+    loading.catch(function () { loading = null; });
+    return loading;
+  }
+
+  /* ── confirming without the browser's dialog: the same question twice within five seconds is a yes ── */
+  var asked = { msg: '', at: 0 };
+  function confirmTwice(msg) {
+    var now = Date.now();
+    if (asked.msg === msg && now - asked.at < 5000) { asked = { msg: '', at: 0 }; return true; }
+    asked = { msg: msg, at: now };
+    say(String(msg).replace(/\s+/g, ' ').slice(0, 180) + ' Do it again to go ahead.', 5000);
+    return false;
+  }
+
+  /* ── citations: the keys a paper uses, from RM's library ── */
+  function citeEntry(id, it) {
+    var lib = (it.meta && it.meta.library) || {}, key = lib.citation_key; if (!key) return null;
+    var first = (lib.authors || [])[0], firstAuthor = first ? (first.family || first.given || '') : '', year = lib.year || '';
+    return { key: key, firstAuthor: firstAuthor, year: year,
+      authors: (lib.authors || []).slice(0, 6).map(function (a) { return (a && (a.family || a.given)) || ''; }).filter(Boolean),
+      authorCount: (lib.authors || []).length,
+      authorsFull: (lib.authors || []).slice(0, 80).map(function (a) { return { family: (a && a.family) || '', given: (a && a.given) || '' }; }),
+      volume: lib.volume || '', issue: lib.issue || '', pages: lib.pages || '', doi: lib.doi || '',
+      hasPdf: !!(lib.pdf && (lib.pdf.storage_path || lib.pdf.download_url)), tags: Array.isArray(lib.tags) ? lib.tags.slice(0, 3) : [],
+      shortLabel: firstAuthor && year ? firstAuthor + ' ' + year : key, title: it.title || lib.title || '', journal: lib.journal || '', itemId: id,
+      linkedDrafts: [], citedInDrafts: [], searchHaystack: (key + ' ' + firstAuthor + ' ' + year + ' ' + (it.title || '') + ' ' + (lib.journal || '')).toLowerCase() };
+  }
+  function addCites(S, entries) {
+    var st = S.st, byKey = st.citationByKey || {}, list = (st.citationList || []).slice(), n = 0;
+    entries.forEach(function (e) { if (e && !byKey[e.key]) { byKey[e.key] = e; list.push(e); n++; } });
+    if (!n) return;
+    list.sort(function (a, b) { return a.key.localeCompare(b.key); });
+    st.citationByKey = byKey; st.citationList = list; st.citationIndexLoadedAt = Date.now();
+    S.session.emit('paper-citations-loaded');
+  }
+  function loadCites(S) {
+    var keys = (S.session.getCitedKeysInPaper() || []).filter(function (k) { return !S.citeAsked[k]; });
+    if (!keys.length) return Promise.resolve(0);
+    keys.forEach(function (k) { S.citeAsked[k] = 1; });
+    var groups = []; for (var i = 0; i < keys.length; i += 30) groups.push(keys.slice(i, i + 30));
+    return Promise.all(groups.map(function (g) {
+      return S.db.collection('items').where('meta.library.citation_key', 'in', g).get().then(function (snap) {
+        return snap.docs.map(function (d) { return citeEntry(d.id, d.data() || {}); }).filter(Boolean);
+      }, function (e) { warn('citations', e && e.message); return []; });
+    })).then(function (all) { var flat = [].concat.apply([], all); addCites(S, flat); return flat.length; });
+  }
+  /* Cite: the lab's papers (the library rows mirrored from RM), the picked one read once for its key. */
+  function cite(S, opts) {
+    opts = opts || {};
+    var rows = [];
+    try { rows = DB.all('library').filter(function (r) { return r.rm && r.rmId; }).map(function (r) { return { r: r, label: r.title || r.url || 'Untitled', sub: (LIB.shortRef ? LIB.shortRef(r) : '') + (r.container ? ' · ' + r.container : '') }; }); } catch (e) {}
+    var m = modal({ title: 'Cite a paper from the lab library', wide: true, actions: [{ label: 'Cancel' }],
+      body: optionPicker({ placeholder: 'Search the lab library — author, year, title, journal…', sort: 'rm-paper',
+        items: function (q) { q = String(q || '').toLowerCase(); return rows.filter(function (x) { return !q || (x.label + ' ' + x.sub + ' ' + (x.r.year || '')).toLowerCase().indexOf(q) >= 0; }); },
+        render: function (x) { return h('div', h('b', x.label), h('span.s', ' ' + x.sub)); },
+        emptyText: 'No lab papers here yet — the Library tab brings them from RM',
+        onPick: function (x) {
+          m.close();
+          S.db.collection('items').doc(String(x.r.rmId)).get().then(function (d) {
+            var e = d.exists ? citeEntry(d.id, d.data() || {}) : null;
+            if (!e) { say('That paper has no citation key in RM yet. Give it one in RM’s Library, then cite it.', 6000); return; }
+            addCites(S, [e]);
+            var token = opts.narrative ? '[@*' + e.key + ']' : '[@' + e.key + ']';
+            if (opts.onPickKeys) opts.onPickKeys([e.key], !!opts.narrative); else S.P.insertAtCaret(token);
+          }, function (err) { say('The paper could not be read from RM: ' + (err && err.message || err), 6000); });
+        } }) });
+    return true;
+  }
+
+  /* ── a paper's session ── */
+  function open(paperId) {
+    var E = MS.papers[paperId];
+    if (E && E.p) { clearTimeout(E.closeT); E.closeT = null; return E.p; }
+    E = MS.papers[paperId] = { users: 0, closeT: null, S: null };
+    E.p = connect(paperId).then(function (S) { E.S = S; return S; }, function (err) { delete MS.papers[paperId]; throw err; });
+    return E.p;
+  }
+  function hold(paperId) { var E = MS.papers[paperId]; if (E) { E.users++; clearTimeout(E.closeT); E.closeT = null; } }
+  function letGo(paperId) {
+    var E = MS.papers[paperId]; if (!E) return;
+    E.users = Math.max(0, E.users - 1); if (E.users) return;
+    clearTimeout(E.closeT);
+    E.closeT = setTimeout(function () { if (E.users) return; delete MS.papers[paperId]; if (E.S) close(E.S); }, MS.closeAfter || CLOSE_AFTER);
+  }
+  function close(S) {
+    try { S.P.destroy(); } catch (e) { warn('pickers', e); }
+    try { S.C.stop(); } catch (e) { warn('comments', e); }
+    try { if (S.offSave) S.offSave(); } catch (e) {}
+    try { S.conn.yDoc.off('update', S.onUpdate); } catch (e) {}
+    clearTimeout(S.citeT);
+    return Promise.resolve(S.conn && S.conn.disconnect && S.conn.disconnect()).catch(function (e) { warn('disconnect', e); });
+  }
+
+  async function connect(paperId) {
+    await load();
+    var cloud = window.__sisCloud, user = cloud && cloud.ready ? await cloud.ready : null;
+    if (!user) throw new Error('Sign in on the lab site to open a manuscript.');
+    var db = firebase.firestore();
+    var got = await Promise.all([db.doc('users/' + user.uid).get(), db.doc('projects/' + paperId).get()]);
+    var profile = got[0].exists ? (got[0].data() || {}) : {};
+    if (!got[1].exists) throw new Error('This manuscript is not in RM any more.');
+    var meta = Object.assign({ id: paperId }, got[1].data() || {});
+    var isAdmin = profile.role === 'admin', author = meta.lead_author_uid === user.uid || (meta.coauthor_uids || []).indexOf(user.uid) >= 0;
+    var out = !!meta.checked_out_by_uid;
+    var S = { paperId: paperId, db: db, user: user, profile: profile, meta: meta, isAdmin: isAdmin, author: author, citeAsked: {}, save: { state: 'saved' }, presence: [] };
+    S.why = out ? 'Checked out as a bundle: it is read-only for everyone until it comes back.' : (isAdmin || author) ? '' : 'You can read this paper and comment on it; its authors write it.';
+
+    var session = S.session = window.PaperCoreSession.create({ paperId: paperId, host: {
+      notice: function (msg) { say(msg, 5000); },
+      confirm: confirmTwice,
+      userName: function () { return profile.name || user.displayName || user.email || 'unknown'; },
+    } });
+    var st = S.st = session.state;
+    st.meta = meta; st.editable = !S.why; st.viewFilter = (window.FEAT && FEAT.tune && FEAT.tune('manuscript', 'view')) || 'mixed';
+    var icon = function (el, name, text) { return window.ICON ? ICON.label(el, name, text) : (el.textContent = (text || '').trim()); };
+    var iconSvg = function (name) { return window.ICON ? ICON.svg(name) : ''; };
+    S.R = window.PaperCoreRender.create(session, {
+      loadMath: function () { return import(KATEX).then(function (mod) { return mod.default || mod; }); },
+      citeStyle: function () { return null; },
+    });
+    S.B = window.PaperCoreBind.create(session, S.R, {
+      openPicker: function (x, y, spec) { return S.P.openPicker(x, y, spec); },
+      onCite: function () { S.P.saveCaret(); return cite(S, {}); },
+      openCitationEditor: function () { say('Change the papers a citation names in the paper builder (Open in the paper builder, top right).', 5000); },
+      onFocus: function () {},
+    });
+    S.P = window.PaperCorePickers.create(session, S.B, S.R, {
+      notice: function (msg) { say(msg, 5000); }, icon: icon, iconSvg: iconSvg,
+      openCitations: function (opts) { return cite(S, opts); },
+      insertCitationKeys: function (keys, opts) {
+        var k = (keys || []).filter(Boolean); if (!k.length) return;
+        S.P.insertAtCaret(opts && opts.narrative && k.length === 1 ? '[@*' + k[0] + ']' : '[@' + k.join('; @') + ']');
+      },
+      openValuePicker: function () { say('Values are inserted in the paper builder for now.', 4000); },
+    });
+    S.C = window.PaperCoreComments.create(session, S.B, S.R, {
+      db: function () { return db; }, serverTime: function () { return firebase.firestore.FieldValue.serverTimestamp(); },
+      user: function () { return user; }, profile: function () { return profile; },
+      isAdmin: function () { return isAdmin; }, isAuthor: function () { return author; },
+      icon: icon, iconSvg: iconSvg,
+      error: function (title, opts) { say(title + (opts && opts.detail ? ' — ' + opts.detail : ''), 6000); },
+      confirm: confirmTwice,
+      root: function () { return document; },
+    });
+    S.Mo = window.PaperCoreMount.create(session, S.B, S.R, {
+      icon: icon,
+      canSendBack: function () { return isAdmin || meta.lead_author_uid === user.uid; },
+      comments: S.C, pickers: S.P,
+      onFocusBlock: function (blockId) { S.C.refocus(blockId); },
+      onSectionChanged: function () { MS.surfaces.forEach(function (x) { if (x.S === S && x.head) x.head(); }); },
+      insertFromPanel: function (kind) {
+        if (kind === 'paragraph' || kind === 'subheading' || kind === 'list') return false;
+        say('Equations, figures and tables are placed in the paper builder for now.', 5000); return true;
+      },
+    });
+
+    var conn = S.conn = await window.PaperYjs.connect(paperId, { locked: out, bridge: {
+      getUser: function () { return user; }, getProfile: function () { return profile; }, db: function () { return db; } } });
+    st.conn = conn; st.Y = conn.Y;
+    var paperMap = st.paperMap = conn.yDoc.getMap('paper');
+    var missing = window.PaperYjs.missingStructure(conn);
+    if (missing.length) {
+      if (!conn.serverConfirmed && (missing.indexOf('meta') >= 0 || missing.indexOf('sections') >= 0)) {
+        try { conn.disconnect(); } catch (e) {}
+        throw new Error('The copy of this paper kept in this browser is incomplete and the lab cloud cannot be reached. Check the connection and try again.');
+      }
+      window.PaperYjs.ensureStructure(conn, { persist: st.editable && !out && conn.serverConfirmed });
+    }
+    st.titleY = paperMap.get('meta') && paperMap.get('meta').get('title');
+    st.sectionsArr = paperMap.get('sections');
+    conn.onPresence(function (arr) { st.presenceList = arr; S.presence = arr || []; session.emit('paper-presence-changed'); MS.surfaces.forEach(function (x) { if (x.S === S && x.who) x.who(); }); });
+    if (conn.onSaveState) S.offSave = conn.onSaveState(function (s) { S.save = s || { state: 'saved' }; MS.surfaces.forEach(function (x) { if (x.S === S && x.saved) x.saved(); }); });
+    S.C.start();
+    S.onUpdate = function () { clearTimeout(S.citeT); S.citeT = setTimeout(function () { loadCites(S); }, 2500); };
+    conn.yDoc.on('update', S.onUpdate);
+    S.citesP = loadCites(S);
+    return S;
+  }
+
+  /* ── what a section says about itself ── */
+  function sectionsOf(S) {
+    var out = [];
+    (S.st.sectionsArr ? S.st.sectionsArr.toArray() : []).forEach(function (m) {
+      var n = 0; var kids = m.get('children');
+      if (kids && kids.forEach) kids.forEach(function (b) { if (b && b.get) n += words(ytext(b.get('body'))); });
+      out.push({ id: m.get('id'), label: ytext(m.get('label')) || 'Untitled section', status: m.get('status') || 'draft', words: n, map: m });
+    });
+    return out;
+  }
+  /* A paragraph's source as a reader would read it: a citation as its label (Smith 2024), a figure as "Fig.", the
+   * marks of bold and italic gone. For a card's plain copy and its first lines. */
+  function plainOf(S, src) {
+    var T = window.PaperCoreTokens; src = String(src || '');
+    if (!T || !T.render) return src;
+    var by = (S && S.st && S.st.citationByKey) || {}, same = function (x) { return x; }, word = function (w) { return function () { return w; }; };
+    var cite = function (inner) {
+      return '(' + String(inner).replace(/^\*/, '').split(/\s*;\s*/).map(function (k) { k = k.replace(/^@/, ''); return by[k] ? by[k].shortLabel : k; }).join('; ') + ')';
+    };
+    try {
+      return T.render(src, 'prose', { text: same, math: same, tex: function () { return null; }, eqi: word('Eq.'), eqr: word('Eq.'), tab: word('Table'), fig: word('Fig.'),
+        sec: word('Section'), val: same, item: same, cite: cite, footnote: word(''), code: same, bold: same, italic: same, sub: same, sup: same, tie: word(' ') });
+    } catch (e) { return src; }
+  }
+  function firstLines(S, secMap, max) {
+    var t = '', kids = secMap && secMap.get('children');
+    if (kids && kids.forEach) kids.forEach(function (b) { if (t.length < (max || 240) && b && b.get && b.get('kind') === 'paragraph') t += (t ? ' ' : '') + plainOf(S, ytext(b.get('body'))); });
+    return t.replace(/\s+/g, ' ').trim().slice(0, max || 240);
+  }
+  MS.sectionsOf = sectionsOf; MS.firstLines = firstLines; MS.plainOf = plainOf;
+
+  /* ── the section page ── */
+  function page(el, paperId, sectionId, opts) {
+    opts = opts || {};
+    var X = { el: el, paperId: paperId, sectionId: sectionId || '', S: null, gone: false, offs: [] };
+    MS.surfaces.push(X);
+    el.classList.add('ms-root'); if (opts.beside) el.classList.add('ms-in-beside');
+    /* A key the paper took (Cmd+K cites, Cmd+B, Cmd+I) stops here: the notebook's own keys (Cmd+K is its Search) are
+     * for everywhere else. */
+    if (!el._msKeys) { el._msKeys = true; el.addEventListener('keydown', function (e) { if ((e.metaKey || e.ctrlKey) && e.defaultPrevented && e.target && e.target.isContentEditable) e.stopPropagation(); }); }
+    el.replaceChildren(h('div.ms-wait', 'Opening the manuscript…'));
+    var opening = open(paperId); hold(paperId);   // open() makes the paper's entry; hold() counts this surface on it
+    opening.then(function (S) { if (X.gone) return; X.S = S; draw(X, opts); },
+      function (err) {
+        X.failed = true; if (X.gone) return;
+        el.replaceChildren(h('div.ms-fail', h('b', 'The manuscript did not open.'), h('div', String((err && err.message) || err)),
+          h('div.row', h('button.btn.sm.pri', { on: { click: function () { X.gone = true; unmountX(X); page(el, paperId, sectionId, opts); } } }, 'Try again'),
+            h('button.btn.sm', { on: { click: function () { openRM(BUILDER(paperId, sectionId)); } } }, 'Open in the paper builder'))));
+      });
+    return { unmount: function () { X.gone = true; unmountX(X); }, surface: X };
+  }
+  function unmountX(X) {
+    var i = MS.surfaces.indexOf(X); if (i >= 0) MS.surfaces.splice(i, 1);
+    X.offs.splice(0).forEach(function (f) { try { f(); } catch (e) { warn('unmount', e); } });
+    if (X.one) { try { X.one.unmount(); } catch (e) { warn('section', e); } X.one = null; }
+    if (!X.released) { X.released = true; letGo(X.paperId); }   // a paper that failed to open has no entry left: nothing to let go
+  }
+  function draw(X, opts) {
+    var S = X.S, el = X.el, st = S.st, secs = sectionsOf(S);
+    if (!secs.length) {
+      el.replaceChildren(h('div.ms-fail', h('b', 'This manuscript has no sections yet.'), h('div', 'Start it in the paper builder; its sections then open here.'),
+        h('div.row', h('button.btn.sm.pri', { on: { click: function () { openRM(BUILDER(X.paperId)); } } }, 'Open in the paper builder'))));
+      return;
+    }
+    var sec = secs.filter(function (s) { return s.id === X.sectionId; })[0] || secs[0];
+    X.sectionId = sec.id;
+    if (opts.onSection) opts.onSection(sec.id, true);
+    var title = h('div.ms-title'), crumbs = h('div.ms-crumb'), stat = h('span.ms-stat'), save = h('span.ms-save'), who = h('span.ms-who');
+    var bar = h('div.ms-bar'), rail = h('nav.ms-rail', { 'aria-label': 'Sections' }), col = h('div.pe-page.ms-paper', h('div.pe-main.ms-main')), side = h('aside.ms-side'), foot = h('div.ms-foot');
+    var why = S.why ? h('div.ms-why', S.why) : null;
+    var viewSeg = h('div.ms-seg', { role: 'group', 'aria-label': 'Show each paragraph as' }, [['skeleton', 'Outline'], ['body', 'Prose'], ['mixed', 'Mixed']].map(function (o) {
+      return h('button' + (st.viewFilter === o[0] ? '.on' : ''), { type: 'button', 'data-v': o[0], title: o[0] === 'mixed' ? 'Each paragraph as it was last shown' : 'Every paragraph as its ' + o[1].toLowerCase(),
+        on: { click: function () { st.viewFilter = o[0]; Array.prototype.forEach.call(viewSeg.children, function (b) { b.classList.toggle('on', b === this); }, this); remount(); } } }, o[1]);
+    }));
+    var commentsBtn = h('button.btn.xs.ms-cbtn', { type: 'button', on: { click: function () { toggleComments(); } } }, 'Comments');
+    var head = h('div.ms-head', h('div.ms-hl', crumbs, title, h('div.ms-meta', stat, save, who)),
+      h('div.ms-acts', commentsBtn,
+        opts.beside ? h('button.btn.xs', { type: 'button', title: 'The page over the whole window', on: { click: function () { var sid = X.sectionId; MS.unbeside(); App.go('#/manuscript/' + encodeURIComponent(X.paperId) + '/' + encodeURIComponent(sid)); } } }, 'Full page')
+          : h('button.btn.xs', { type: 'button', title: 'Half the window, beside the note you had open', on: { click: function () { MS.beside(X.paperId, X.sectionId, { back: true }); } } }, 'Beside a note'),
+        opts.beside ? h('button.btn.xs', { type: 'button', title: 'Close the manuscript', on: { click: function () { MS.unbeside(); } } }, 'Close') : null,
+        h('button.btn.xs', { type: 'button', title: 'Every tool, the figures, export and compile', on: { click: function () { openRM(BUILDER(X.paperId, X.sectionId)); } } }, 'Open in the paper builder')));
+    el.replaceChildren(head, why, h('div.ms-tools', bar, viewSeg), h('div.ms-body', rail, h('div.ms-colwrap', col, foot), side));
+    if (st.editable) { var unbar = S.P.mountToolbar(bar); X.offs.push(function () { try { unbar && unbar(); } catch (e) {} }); }   // a reader has no tools to use
+
+    function cur() { return sectionsOf(S).filter(function (s) { return s.id === X.sectionId; })[0] || null; }
+    X.head = function () {
+      var c = cur(), all = sectionsOf(S);
+      title.textContent = ytext(st.titleY) || S.meta.title || 'Untitled paper';
+      crumbs.replaceChildren(opts.beside ? h('span', 'Manuscript') : h('a', { href: '#/portfolio', title: 'Back to the Portfolio' }, '‹ Portfolio'), h('span.ms-sep', '›'),
+        h('select.ms-secsel', { 'aria-label': 'Section', on: { change: function (e) { go(e.target.value); } } }, all.map(function (s) { return h('option', { value: s.id, selected: s.id === X.sectionId }, s.label); })));
+      stat.textContent = c ? (c.status === 'complete' ? 'complete' : c.status === 'needs_revision' ? 'needs revision' : 'draft') + ' · ' + c.words + ' words' : 'not in the paper';
+      rail.replaceChildren.apply(rail, all.map(function (s) {
+        return h('a.ms-rs' + (s.id === X.sectionId ? '.on' : '') + (s.status === 'complete' ? '.done' : ''), { href: opts.beside ? null : '#/manuscript/' + encodeURIComponent(X.paperId) + '/' + encodeURIComponent(s.id), 'data-sec': s.id,
+          on: { click: function (e) { if (opts.beside) { e.preventDefault(); go(s.id); } } } }, h('span.ms-rl', s.label), h('span.ms-rw', String(s.words)));
+      }));
+      var i = all.map(function (s) { return s.id; }).indexOf(X.sectionId), prev = all[i - 1], next = all[i + 1];
+      foot.replaceChildren(prev ? h('button.btn.sm', { type: 'button', on: { click: function () { go(prev.id); } } }, '‹ ' + prev.label) : h('span'),
+        next ? h('button.btn.sm', { type: 'button', on: { click: function () { go(next.id); } } }, next.label + ' ›') : h('span'));
+      if (!opts.beside) try { App.setTitle(title.textContent, [h('span', c ? c.label : '')]); } catch (e) {}
+    };
+    X.saved = function () {
+      var s = S.save || {}; save.className = 'ms-save ' + (s.state || 'saved');
+      save.textContent = s.state === 'error' ? 'Not saved' : s.state === 'saving' ? 'Saving…' : st.editable ? 'Saved' : 'Read only';
+      save.title = s.message || '';
+    };
+    X.who = function () {
+      var others = (S.presence || []).filter(function (p) { return p && p.uid !== S.user.uid; });
+      who.replaceChildren.apply(who, others.slice(0, 5).map(function (p) { return h('span.ms-dot', { title: (p.name || 'Someone') + (p.focusBlockId ? ' is writing' : ' has it open'), style: { background: p.color || '#888' } }, String(p.name || '?').trim().charAt(0).toUpperCase()); }));
+    };
+    X.counts = function () { var n = 0; try { n = (S.C.list() || []).filter(function (c) { return !c.resolved && !S.C.isReply(c); }).length; } catch (e) {} commentsBtn.textContent = n ? 'Comments ' + n : 'Comments'; };
+    function go(id) {
+      if (id === X.sectionId) return;
+      if (!opts.beside) { App.go('#/manuscript/' + encodeURIComponent(X.paperId) + '/' + encodeURIComponent(id)); return; }
+      X.sectionId = id; if (opts.onSection) opts.onSection(id); remount();
+    }
+    function remount() {
+      if (X.one) { try { X.one.unmount(); } catch (e) { warn('section', e); } X.one = null; }
+      var main = col.querySelector('.ms-main'), c = cur();
+      if (!c) { main.replaceChildren(h('div.ms-fail', h('b', 'This section is no longer in the paper.'), h('div', 'Someone removed it, or moved it into another paper.'))); X.head(); return; }
+      X.one = S.Mo.mountSection(c.map);
+      main.replaceChildren(X.one.el);
+      X.head();
+    }
+    var pane = null;
+    function toggleComments() {
+      if (pane) { pane.un(); pane = null; side.replaceChildren(); el.classList.remove('ms-side-on'); return; }
+      var r = { pane: h('div.pe-comments-pane.ms-comments'), list: h('div.pe-comments-list'), input: h('textarea', { rows: 3, placeholder: 'Write a comment…' }),
+        close: h('button.pe-icon-btn', { type: 'button', 'aria-label': 'Close' }, '×'), submit: h('button.btn.sm.pri', { type: 'button' }, 'Post'),
+        context: h('div.pe-comments-context'), filter: h('select', h('option', { value: 'block' }, 'This paragraph only'), h('option', { value: 'view' }, 'Paragraphs in view')),
+        anchorPreview: h('div.pe-comments-anchor-preview', { hidden: true }) };
+      r.pane.append(h('div.pe-comments-header', h('span.pe-comments-title', 'Comments'), r.close), h('div.pe-comments-filterbar', h('label', 'Show:'), r.filter), r.context, r.list,
+        h('div.pe-comments-new', h('div.pe-comments-new-title', 'New comment'), r.anchorPreview, h('div.pe-comments-composer', r.input, r.submit)));
+      side.replaceChildren(r.pane); el.classList.add('ms-side-on');
+      MS.surfaces.forEach(function (o) { if (o !== X && o.S === S && o.closePane) o.closePane(); });   // one pane per paper
+      var un = S.C.mountPane(r);
+      r.close.addEventListener('click', function () { toggleComments(); });
+      pane = { un: un };
+      try { S.C.openInView(); } catch (e) {}
+    }
+    X.closePane = function () { if (pane) toggleComments(); };
+    X.offs.push(function () { if (pane) { try { pane.un(); } catch (e) {} pane = null; } });
+    var onSecs = function () { X.head(); if (!cur()) remount(); };
+    st.sectionsArr.observe(onSecs); X.offs.push(function () { st.sectionsArr.unobserve(onSecs); });
+    var wT = null, onDeep = function () { clearTimeout(wT); wT = setTimeout(X.head, 500); };
+    st.sectionsArr.observeDeep(onDeep); X.offs.push(function () { clearTimeout(wT); st.sectionsArr.unobserveDeep(onDeep); });
+    var offCounts = S.session.on ? S.session.on('paper-comment-counts-changed', X.counts) : null; if (typeof offCounts === 'function') X.offs.push(offCounts);
+    remount(); X.saved(); X.who(); X.counts();
+  }
+
+  /* ── beside a note: the window in two, the note live in the other half (Freewrite's arrangement, the lab's classes) ── */
+  var BES = null;
+  MS.beside = function (paperId, sectionId, o) {
+    MS.unbeside(true);
+    var side = (window.FEAT && FEAT.tune && FEAT.tune('manuscript', 'side')) === 'left' ? 'left' : 'right';
+    var box = h('div.ms-beside', { role: 'complementary', 'aria-label': 'Manuscript' });
+    document.body.append(box); document.body.classList.add('ms-besides', 'ms-' + side);
+    var hd = document.getElementById('hd'); box.style.top = Math.round(hd ? hd.getBoundingClientRect().bottom : 0) + 'px';
+    BES = { paperId: paperId, sectionId: sectionId, box: box, p: page(box, paperId, sectionId, { beside: true, onSection: function (id) { BES && (BES.sectionId = id); } }) };
+    if (o && o.back) { try { var last = (lab().lastDoc && lab().lastDoc()) || null; App.go(last ? '#/doc/' + last : '#/portfolio'); } catch (e) {} }
+    requestAnimationFrame(function () { dispatchEvent(new Event('resize')); });
+    return BES;
+  };
+  MS.unbeside = function (quiet) {
+    if (!BES) return; var b = BES; BES = null;
+    b.p.unmount(); b.box.remove(); document.body.classList.remove('ms-besides', 'ms-left', 'ms-right');
+    if (!quiet) requestAnimationFrame(function () { dispatchEvent(new Event('resize')); });
+  };
+  MS.besideOpen = function () { return BES ? { paperId: BES.paperId, sectionId: BES.sectionId } : null; };
+
+  /** The paper's sections now (it is opened, and closed a minute later unless something else holds it). */
+  MS.sections = function (paperId) {
+    var p = open(paperId); hold(paperId);
+    return p.then(function (S) { return S.citesP.then(function () { return S; }, function () { return S; }); }).then(function (S) {
+      var out = sectionsOf(S).map(function (s) { return { id: s.id, label: s.label, status: s.status, words: s.words, lead: firstLines(S, s.map, 240) }; });
+      letGo(paperId);
+      return { title: ytext(S.st.titleY) || S.meta.title || '', sections: out };
+    });
+  };
+  MS.page = page; MS.open = open; MS.load = load; MS.cite = cite;
+  MS.sessions = function () { return Object.keys(MS.papers).map(function (k) { var E = MS.papers[k]; return { paperId: k, users: E.users, open: !!E.S, closing: !!E.closeT }; }); };
+})();

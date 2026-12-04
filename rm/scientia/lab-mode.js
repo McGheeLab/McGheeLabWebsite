@@ -2838,6 +2838,190 @@
       if (m && m.who && !reviewed().has(m.id)) sp.title = m.who + '’s version — review merged changes from the chip at the top';
     }, true);
   } catch (e) { warn('merged changes', e); }
+  /* ---- 20. Manuscripts: a paper you write in RM, written here too (V4.133, CodeLog/ClaudesPlan/V4.133_scientia_manuscript.md) ----
+     Phase 6 of the paper program (Alex, 2026-12-03: "one paper, two doors"). A paper you write in RM's paper builder is
+     already a project here (the hub's rmDraftId); its project gains Write, which opens a section as a page of its own
+     (#/manuscript/<paper>/<section>, lit under the Portfolio tab), with the paper's tools, comments and who else is in
+     it, and Beside a note, which puts that page in half the window with the note live in the other. The project's
+     pane lists the manuscript's sections from its latest saved version (one read, kept a minute). A section card
+     (+ Insert → Manuscript section…, or /manuscript) keeps a section in a note: its plain copy for search and the
+     installed app, Open and Beside. The editor itself is rm/scientia/manuscript.js with the paper core, loaded on first
+     use, on the website only; the installed app links to the lab site. Feature `manuscript` (Settings → Features).
+     Not in the simple notebook. */
+  try { if (!LAB.simple) (function () {
+    var DESK = !!window.SIS_DESKTOP, MS_V = '4.133';
+    var MSF = { v: {}, at: {}, ttl: 60 * 1000, last: null, page: null, p: null };
+    LAB.manuscripts = MSF;
+    function msOn() { try { return !FEAT || !FEAT.on || FEAT.on('manuscript'); } catch (e) { return true; } }
+    function route(paperId, sectionId) { return '#/manuscript/' + encodeURIComponent(paperId) + (sectionId ? '/' + encodeURIComponent(sectionId) : ''); }
+    function siteLink(paperId, sectionId) { return '/rm/pages/notebook.html?notebook=scientia&ms=' + encodeURIComponent(paperId) + (sectionId ? '/' + encodeURIComponent(sectionId) : ''); }
+    function stLabel(s) { return s === 'complete' ? 'complete' : s === 'needs_revision' ? 'needs revision' : 'draft'; }
+    function loadMs() {
+      if (window.SIS_MS) return Promise.resolve(window.SIS_MS);
+      if (MSF.p) return MSF.p;
+      MSF.p = new Promise(function (res, rej) {
+        var s = document.createElement('script'); s.src = '/rm/scientia/manuscript.js?v=' + MS_V;
+        s.onload = function () { if (window.SIS_MS) res(window.SIS_MS); else { MSF.p = null; rej(new Error('manuscript.js did not start')); } };
+        s.onerror = function () { MSF.p = null; rej(new Error('The manuscript editor did not load. Check the connection and try again.')); };
+        document.head.appendChild(s);
+      });
+      return MSF.p;
+    }
+    LAB.loadManuscript = loadMs;
+    /** The paper's latest saved version (papers/{id}/versions, newest): its title, words and sections. One read, kept a minute. */
+    function latest(paperId) {
+      var now = Date.now();
+      if (paperId in MSF.v && now - MSF.at[paperId] < MSF.ttl) return Promise.resolve(MSF.v[paperId]);
+      if (DESK || !window.firebase || !firebase.firestore || !window.__sisCloud) return Promise.resolve(null);
+      return Promise.resolve(__sisCloud.ready).then(function (u) {
+        if (!u) return null;
+        return firebase.firestore().collection('papers').doc(paperId).collection('versions').orderBy('n', 'desc').limit(1).get().then(function (q) {
+          var d = q.docs[0] ? q.docs[0].data() : null;
+          var v = d ? { n: d.n, atMs: d.atMs || 0, title: d.title || '', words: d.words || 0,
+            sections: (d.sections || []).map(function (s) { return { id: s.id, label: s.label || 'Section', status: s.status || 'draft', words: s.words || 0 }; }) } : null;
+          MSF.v[paperId] = v; MSF.at[paperId] = Date.now(); return v;
+        }, function (e) { warn('manuscript versions', e && e.message); MSF.v[paperId] = null; MSF.at[paperId] = Date.now(); return null; });
+      });
+    }
+    LAB.manuscriptLatest = latest;
+
+    /* the page: a route of its own */
+    function release() { MSF.tok = null; if (MSF.page) { try { MSF.page.unmount(); } catch (e) { warn('manuscript unmount', e); } MSF.page = null; } }
+    VIEWS.manuscript = {
+      title: true,
+      render: function (paperId, sectionId) {
+        release();
+        if (!paperId) { App.setTitle('Manuscript', null); return h('div.page', h('div.eyebrow', 'Manuscript'), h('p.stand', 'Open a manuscript from its project in the Portfolio: Write.')); }
+        if (DESK) {
+          App.setTitle('Manuscript', [h('span', 'on the lab site')]);
+          return h('div.page', h('div.eyebrow', 'The lab site'), h('h1.title', 'Manuscript'),
+            h('p.stand', 'A paper you write in RM opens on the lab site, in the Lab Notebook. This app shows each section card’s text, read only.'),
+            h('div.card.flat', h('div.row', btn('pri', 'Open on the lab site', function () { openRM(siteLink(paperId, sectionId)); }))));
+        }
+        if (!msOn()) { App.setTitle('Manuscript', null); return h('div.page', h('p.stand', 'Manuscripts are turned off in Settings → Features.')); }
+        var el = h('div.ms-host'), tok = MSF.tok = {};
+        App.setTitle('Manuscript', [h('span', 'opening…')]);
+        loadMs().then(function (MS) {
+          if (MSF.tok !== tok || App.route.name !== 'manuscript' || App.route.args[0] !== paperId) return;   // drawn again, or left, meanwhile
+          MSF.page = MS.page(el, paperId, sectionId, { onSection: function (id) {
+            if (id === sectionId) return;   // the first section, when the link named none: the address says which
+            try { history.replaceState(null, '', route(paperId, id)); App.route = App.parse(); } catch (e) {}
+          } });
+        }, function (e) { el.replaceChildren(h('div.ms-fail', h('b', 'The manuscript did not open.'), h('div', String(e.message || e)))); });
+        return el;
+      },
+      update: function () {}   // the same section: the page keeps itself up to date (a redraw would drop the caret)
+    };
+    TABOF.manuscript = 'portfolio';
+    addEventListener('hashchange', function () {
+      var r = App.parse();
+      if (r.name !== 'manuscript') release();
+      if (r.name === 'doc' && r.args[0]) MSF.last = r.args[0];
+    });
+    try { var r0 = App.parse(); if (r0.name === 'doc') MSF.last = r0.args[0]; } catch (e) {}
+    LAB.lastDoc = function () { return MSF.last && M.doc(MSF.last) ? MSF.last : null; };
+
+    /* the Portfolio: Write on a project that has a manuscript, and its sections in the project's pane */
+    var PVm = VIEWS.portfolio;
+    var oActs = PVm.actions;
+    PVm.actions = function (r) {
+      var out = oActs.apply(this, arguments), p = r && r.p;
+      if (p && p.rmDraftId && msOn() && !DESK) out.splice(1, 0, btn('xs pri', 'Write', function () { App.go(route(p.rmDraftId)); }, 'Its manuscript, here: a section as a page, beside a note too'));
+      return out;
+    };
+    var oDetail = PVm.detail;
+    PVm.detail = function (row) {
+      var body = oDetail.apply(this, arguments), p = row && row.p;
+      try {
+        if (p && p.rmDraftId && msOn() && !DESK && body && body.querySelector) {
+          var list = h('div.lab-ms-secs', h('div.tiny.muted', 'The manuscript’s sections…'));
+          var acts = body.querySelector('.pf-acts'); if (acts) acts.after(list); else body.append(list);
+          latest(p.rmDraftId).then(function (v) {
+            if (!v || !v.sections.length) { list.replaceChildren(h('div.tiny.muted', 'Its sections are listed here once the paper keeps a version; Write opens it now.')); return; }
+            list.replaceChildren(h('div.lab-ms-sh', h('span', 'Manuscript'), h('span.tiny.muted', plural(v.words, 'word') + ' · as kept ' + fmtDay(new Date(v.atMs || Date.now())))),
+              v.sections.map(function (s) {
+                return h('a.lab-ms-sr' + (s.status === 'complete' ? '.done' : ''), { href: route(p.rmDraftId, s.id), title: 'Open this section' },
+                  h('span', s.label), h('span.tiny.muted', stLabel(s.status) + ' · ' + plural(s.words, 'word')));
+              }));
+          });
+        }
+      } catch (e) { warn('manuscript detail', e); }
+      return body;
+    };
+
+    /* the section card */
+    function msCard(b) {
+      var m = b.ms || {}, meta = h('div.lab-ms-m', [m.status ? stLabel(m.status) : null, m.words != null ? plural(m.words, 'word') : null].filter(Boolean).join(' · '));
+      var acts = DESK ? [btn('xs pri', 'Open on the lab site', function () { openRM(siteLink(m.paperId, m.sectionId)); })]
+        : [btn('xs pri', 'Open', function () { App.go(route(m.paperId, m.sectionId)); }, 'The section as a page'),
+          btn('xs', 'Beside', function () { loadMs().then(function (MS) { MS.beside(m.paperId, m.sectionId); }, function (e) { toast(String(e.message || e), 5000); }); }, 'The section in half the window, this note in the other')];
+      var el = h('div.lab-ms', { 'data-paper': m.paperId || '', 'data-sec': m.sectionId || '' },   // the card's head names the section; the body, its paper
+        m.paper ? h('div.lab-ms-p', m.paper) : null, m.lead ? h('div.lab-ms-l', m.lead) : null, meta, h('div.row', acts));
+      var dry = false; try { dry = !!DocView.dry; } catch (e) {}
+      if (!DESK && !dry && m.paperId) latest(m.paperId).then(function (v) {
+        var s = v && v.sections.filter(function (x) { return x.id === m.sectionId; })[0];
+        if (s) meta.textContent = stLabel(s.status) + ' · ' + plural(s.words, 'word');
+      });
+      return el;
+    }
+    function placeSection(d, p, proj, title, s) {
+      var b = M.addBlock(d.id, null, { kind: 'rmms', label: s.label, x: Math.round(p.x / 14) * 14, y: Math.round(p.y / 14) * 14, w: 380 });
+      b.ms = { paperId: proj.rmDraftId, sectionId: s.id, paper: title || proj.name || '', label: s.label, status: s.status, words: s.words, lead: s.lead || '' };
+      b.body = { text: 'Manuscript: ' + (title || proj.name || '') + ' — ' + s.label + (s.lead ? '\n' + s.lead : ''), marks: [] };
+      DB.put('blocks', b); changed();
+      return b;
+    }
+    function pickSection(d, p) {
+      var ps = DB.all('projects').filter(function (x) { return x.rm && x.rmDraftId && x.rmAssigned !== false; });
+      if (!ps.length) { toast('No manuscript of yours in RM yet: a paper you write there shows in the Portfolio.', 5000); return null; }
+      var m = modal({ title: 'Place a manuscript section in this note', wide: true, actions: [{ label: 'Cancel' }],
+        body: optionPicker({ placeholder: 'Which paper…', sort: 'rm-ms',
+          items: function (q) { q = String(q || '').toLowerCase(); return ps.filter(function (x) { return !q || String(x.name || '').toLowerCase().indexOf(q) >= 0; }).map(function (x) { return { p: x, label: x.name || 'Untitled' }; }); },
+          render: function (x) { return h('div', h('b', x.label), h('span.s', ' ' + (KIND[x.p.rmKind] || 'Project'))); },
+          onPick: function (x) {
+            m.close(); toast('Opening the manuscript…');
+            loadMs().then(function (MS) { return MS.sections(x.p.rmDraftId); }).then(function (got) {
+              if (!got.sections.length) { toast('That manuscript has no sections yet: start it in the paper builder.', 5000); return; }
+              var m2 = modal({ title: 'Which section of ' + (got.title || x.label) + '?', wide: true, actions: [{ label: 'Cancel' }],
+                body: optionPicker({ placeholder: 'Section…', sort: 'rm-ms-sec',
+                  items: function (q) { q = String(q || '').toLowerCase(); return got.sections.filter(function (s) { return !q || s.label.toLowerCase().indexOf(q) >= 0; }).map(function (s) { return { s: s, label: s.label }; }); },
+                  render: function (y) { return h('div', h('b', y.label), h('span.s', ' ' + stLabel(y.s.status) + ' · ' + plural(y.s.words, 'word'))); },
+                  onPick: function (y) { m2.close(); placeSection(d, p, x.p, got.title, y.s); } }) });
+            }, function (e) { toast(String(e.message || e), 6000); });
+          } }) });
+      return m;
+    }
+    LAB.placeManuscriptSection = placeSection;
+    WIDGETS.rmms = { label: 'manuscript section', w: 380, icon: '§', body: msCard, menu: function (b) {
+      var m = b.ms || {};
+      return DESK ? [{ label: 'Open on the lab site', run: function () { openRM(siteLink(m.paperId, m.sectionId)); } }]
+        : [{ label: 'Open', sub: 'The section as a page', run: function () { App.go(route(m.paperId, m.sectionId)); } },
+          { label: 'Beside', sub: 'Half the window, this note in the other', run: function () { loadMs().then(function (MS) { MS.beside(m.paperId, m.sectionId); }); } },
+          { label: 'Open in the paper builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(m.paperId) + '&focus=' + encodeURIComponent(m.sectionId || '')); } }];
+    } };
+    INSERTS.push({ id: 'manuscript', group: 'Writing', icon: '§', label: 'Manuscript section…', sub: 'A section of a paper you write in RM: open it as a page, or beside this note',
+      when: function () { return !DESK && msOn(); }, run: function (d, p) { pickSection(d, p); } });
+    PILL_ICONS.newspaper = "<path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5M6 7.5h3v3H6v-3Z\"/>";
+    INS_PICS.manuscript = 'newspaper';
+
+    if (FEAT && FEAT.def) FEAT.def({ id: 'manuscript', group: 'structures', label: 'Manuscripts from RM', isNew: true, presets: { simple: false, standard: true },
+      desc: 'A paper you write in RM’s paper builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the paper’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. A section card (+ Insert → Manuscript section…, or /manuscript) keeps a section in a note. It is the same paper as RM’s: what you write here is there at once. On the website; the installed app shows a card’s text.',
+      tune: [{ key: 'side', label: 'Beside a note, on the', type: 'seg', def: 'right', opts: [['right', 'Right'], ['left', 'Left']] },
+        { key: 'view', label: 'Paragraphs open as', type: 'seg', def: 'mixed', opts: [['mixed', 'As last shown'], ['body', 'Prose'], ['skeleton', 'Outline']] }],
+      preview: function () {
+        return [h('div.lab-ms', h('div.lab-ms-k', 'Manuscript section'), h('div.lab-ms-t', 'Results'), h('div.lab-ms-p', 'Granular hydrogels for printed tissue'),
+          h('div.lab-ms-l', 'Gels reached 30 kPa after 10 min of exposure (Fig. 2a) [Smith 2024].'), h('div.lab-ms-m', 'draft · 412 words')),
+          h('div.fpv-cap', FEAT.tune('manuscript', 'side') === 'left' ? 'Beside a note, the page takes the left half.' : 'Beside a note, the page takes the right half.')];
+      } });
+
+    var st20 = document.getElementById('lab-mode-css');
+    if (st20) st20.textContent += '.lab-ms{display:flex;flex-direction:column;gap:4px;padding:6px 12px 10px}.fpv .lab-ms,.lab-ms.pv{padding:2px 0}.lab-ms-k{font:600 10px var(--f-m);letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}' +
+      '.lab-ms-t{font:600 15px/1.25 var(--f-d);color:var(--ink)}.lab-ms-p{font:12px/1.35 var(--f-d);color:var(--ink-3)}' +
+      '.lab-ms-l{font:13px/1.45 var(--f-b);color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.lab-ms-m{font:11px var(--f-m);color:var(--ink-3)}.lab-ms .row{gap:6px;margin-top:4px}' +
+      '.lab-ms-secs{margin:10px 0 4px;display:flex;flex-direction:column;gap:2px}.lab-ms-sh{display:flex;gap:8px;align-items:baseline;font:600 12px var(--f-d);color:var(--ink-2);margin-bottom:2px}' +
+      '.lab-ms-sr{display:flex;justify-content:space-between;gap:10px;padding:4px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font:13px var(--f-d)}.lab-ms-sr:hover{background:var(--surface-2)}.lab-ms-sr.done span:first-child::after{content:" \\2713";color:var(--ok)}';
+  })(); } catch (e) { warn('manuscripts', e); }
+
   /* ---- 19. The simple notebook (V3.983, CodeLog/ClaudesPlan/V3.983_lab_notebook_simple_or_scientia.md) ----
      Gabe: "Have the lab notebook in RM be two options: an empty note canvases that get created each week with minimal
      features: pills, image panels, PDFs, HTMLs, but no other tabs, terms, etc... The minimalist stable version are for people

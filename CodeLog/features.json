@@ -2168,6 +2168,30 @@
    "note": "The lab layer bridges Scientia to RM features (Phase 1 V3.869–874; Phase 2 V3.876+): it reads them through the hub or asks the Lab Notebook host to run their UI — it never re-implements them."
   },
   {
+   "id": "scientia.manuscript",
+   "name": "Manuscripts in the lab notebook (a paper you write in RM, written in Scientia too)",
+   "side": "shared",
+   "summary": "Phase 6 of the paper program (V4.133): one paper, two doors. A paper you write in RM's paper builder opens in the lab notebook as a page per section (#/manuscript/<paper>/<section>), with the paper core's toolbar, pickers, comments, presence and locks, citations from the lab library; beside a note in half the window; a section card in a note (+ Insert → Manuscript section…, /manuscript); the project's Portfolio pane lists its sections from the latest version. rm/scientia/manuscript.js loads the paper core into Scientia's document on first use, on the website only; lab-mode.js section 20 registers the route, the card, the Portfolio parts and the feature.",
+   "keywords": [
+    "manuscript",
+    "section page",
+    "write here",
+    "beside a note",
+    "section card",
+    "paper core host"
+   ],
+   "paths": [
+    "rm/scientia/manuscript.js",
+    "rm/scientia/manuscript.css"
+   ],
+   "extends": "rm.paper-builder",
+   "related": [
+    "scientia.cloud",
+    "scientia.portfolio"
+   ],
+   "note": "The editor is RM's paper core (rm/js/paper-core-*.js, rm/css/paper-core.css); nothing under scientia/src/ changes. The installed app shows a card's plain copy and links to the lab site."
+  },
+  {
    "id": "shared.recorder",
    "name": "The one recorder (voice · ink · marks · transcript)",
    "side": "shared",

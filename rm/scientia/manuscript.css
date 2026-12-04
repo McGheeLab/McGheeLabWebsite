@@ -1,0 +1,101 @@
+/* manuscript.css — V4.133 — a paper being written, in the lab notebook (rm/scientia/manuscript.js).
+ * Loaded with the paper core into Scientia's document on first use. Two jobs:
+ *   1. the paper's colours: the core's stylesheet (rm/css/paper-core.css) names every colour as a --pe-* variable on
+ *      the Tailwind scale it was drawn in; here each one is Scientia's own token, so the paper follows Scientia's
+ *      light and dark themes. Only the paper core reads --pe-*, so they are set on the frame's root.
+ *   2. the section page, the rail of sections, the comments pane and the page beside a note. */
+
+:root {
+  --pe-white: var(--surface);
+  --pe-gray-50: var(--surface); --pe-slate-100: var(--surface-2); --pe-gray-100: var(--surface-2);
+  --pe-gray-200: var(--rule); --pe-gray-300: var(--rule-2); --pe-slate-300: var(--rule-2);
+  --pe-gray-400: var(--ink-4); --pe-slate-400: var(--ink-4);
+  --pe-gray-500: var(--ink-3); --pe-gray-600: var(--ink-3); --pe-slate-600: var(--ink-3);
+  --pe-gray-700: var(--ink-2); --pe-gray-800: var(--ink); --pe-gray-900: var(--ink);
+  --pe-blue-50: var(--teal-soft); --pe-blue-100: var(--teal-soft);
+  --pe-blue-200: color-mix(in srgb, var(--teal) 25%, var(--surface)); --pe-blue-300: color-mix(in srgb, var(--teal) 40%, var(--surface));
+  --pe-blue-400: color-mix(in srgb, var(--teal) 65%, var(--surface));
+  --pe-blue-600: var(--teal); --pe-blue-700: var(--teal); --pe-blue-800: var(--teal); --pe-blue-900: var(--teal);
+  --pe-amber-50: var(--warn-soft); --pe-amber-100: var(--warn-soft);
+  --pe-amber-200: color-mix(in srgb, var(--warn) 25%, var(--surface)); --pe-amber-300: color-mix(in srgb, var(--warn) 40%, var(--surface));
+  --pe-amber-400: color-mix(in srgb, var(--warn) 60%, var(--surface)); --pe-amber-500: color-mix(in srgb, var(--warn) 80%, var(--surface));
+  --pe-amber-700: var(--warn); --pe-amber-800: var(--warn); --pe-amber-900: var(--warn);
+  --pe-emerald-50: var(--ok-soft); --pe-emerald-100: var(--ok-soft);
+  --pe-emerald-200: color-mix(in srgb, var(--ok) 25%, var(--surface)); --pe-emerald-300: color-mix(in srgb, var(--ok) 40%, var(--surface));
+  --pe-emerald-500: color-mix(in srgb, var(--ok) 80%, var(--surface));
+  --pe-emerald-700: var(--ok); --pe-emerald-800: var(--ok); --pe-green-800: var(--ok);
+  --pe-red-50: var(--bad-soft); --pe-red-100: var(--bad-soft); --pe-red-200: color-mix(in srgb, var(--bad) 25%, var(--surface));
+  --pe-red-700: var(--bad); --pe-red-800: var(--bad);
+  --pe-indigo-50: var(--mag-soft); --pe-indigo-100: var(--mag-soft); --pe-indigo-200: color-mix(in srgb, var(--mag) 25%, var(--surface));
+  --pe-indigo-300: color-mix(in srgb, var(--mag) 40%, var(--surface)); --pe-indigo-500: color-mix(in srgb, var(--mag) 80%, var(--surface)); --pe-indigo-800: var(--mag);
+  --pe-violet-50: var(--mag-soft); --pe-violet-100: var(--mag-soft); --pe-violet-200: color-mix(in srgb, var(--mag) 25%, var(--surface));
+  --pe-violet-300: color-mix(in srgb, var(--mag) 40%, var(--surface)); --pe-violet-700: var(--mag); --pe-violet-800: var(--mag);
+  --pe-c-fafafa: var(--surface); --pe-c-fafaf9: var(--surface); --pe-c-f6f7f9: var(--surface); --pe-c-eef0f3: var(--surface-2);
+  --pe-c-fffdf8: var(--surface); --pe-c-ece5d3: var(--surface-3); --pe-c-b6bcc6: var(--rule-2);
+}
+
+/* RM's icons (icons.js): its base rule for `.hi` is removed in this document (Scientia's lit rows are `.hi`), so the
+ * icons are sized here by their element. */
+svg.hi { width: 1em; height: 1em; display: inline-block; vertical-align: -0.125em; flex: none; fill: none; stroke: currentColor;
+  stroke-width: var(--hi-stroke, 1.5); stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+svg.hi.hi-solid { fill: currentColor; stroke: none; }
+
+/* ── the page ── */
+.ms-root { --ms-col: 760px; display: flex; flex-direction: column; min-height: 100%; color: var(--ink); }
+.ms-wait, .ms-fail { padding: 32px 24px; color: var(--ink-3); font: 14px/1.5 var(--f-d); }
+.ms-fail { display: flex; flex-direction: column; gap: 8px; max-width: 560px; }
+.ms-fail b { color: var(--ink); font-size: 15px; }
+.ms-fail .row { display: flex; gap: 8px; margin-top: 6px; }
+.ms-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 20px 8px; border-bottom: 1px solid var(--rule); }
+.ms-hl { min-width: 0; }
+.ms-crumb { display: flex; align-items: center; gap: 6px; font: 12px var(--f-m); color: var(--ink-3); }
+.ms-crumb a { color: var(--ink-3); text-decoration: none; } .ms-crumb a:hover { color: var(--ink); }
+.ms-sep { opacity: .6; }
+.ms-secsel { font: 12px var(--f-m); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 2px 6px; max-width: 280px; }
+.ms-title { font: 600 20px/1.25 var(--f-d); margin: 4px 0 2px; overflow-wrap: anywhere; }
+.ms-meta { display: flex; align-items: center; gap: 10px; font: 11.5px var(--f-m); color: var(--ink-3); }
+.ms-save.saving { color: var(--warn); } .ms-save.error { color: var(--bad); font-weight: 600; }
+.ms-who { display: inline-flex; gap: 3px; }
+.ms-dot { width: 18px; height: 18px; border-radius: 50%; color: #fff; font: 600 9px/18px var(--f-d); text-align: center; }
+.ms-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.ms-why { margin: 8px 20px 0; padding: 6px 10px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); font: 12.5px/1.4 var(--f-d); }
+.ms-tools { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 6px 20px; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.ms-bar { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.ms-seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; flex: none; }
+.ms-seg button { border: 0; background: var(--surface); color: var(--ink-3); font: 11.5px var(--f-d); padding: 4px 9px; cursor: pointer; }
+.ms-seg button + button { border-left: 1px solid var(--rule); }
+.ms-seg button.on { background: var(--teal-soft); color: var(--teal); font-weight: 600; }
+.ms-body { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0; flex: 1; }
+.ms-root.ms-side-on .ms-body { grid-template-columns: 190px minmax(0, 1fr) 320px; }
+.ms-rail { display: flex; flex-direction: column; gap: 1px; padding: 14px 8px; border-right: 1px solid var(--rule); font: 12.5px var(--f-d); }
+.ms-rs { display: flex; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 6px; color: var(--ink-2); text-decoration: none; cursor: pointer; }
+.ms-rs:hover { background: var(--surface-2); }
+.ms-rs.on { background: var(--teal-soft); color: var(--teal); font-weight: 600; }
+.ms-rs.done .ms-rl::after { content: ' \2713'; color: var(--ok); }
+.ms-rw { font: 11px var(--f-m); color: var(--ink-4); }
+.ms-colwrap { min-width: 0; padding: 18px 24px 40px; }
+.ms-paper { max-width: var(--ms-col); margin: 0 auto; background: transparent; }
+.ms-paper .pe-main { padding: 0; }
+.ms-foot { max-width: var(--ms-col); margin: 28px auto 0; display: flex; justify-content: space-between; gap: 12px; }
+.ms-side { border-left: 1px solid var(--rule); min-width: 0; }
+.ms-side .pe-comments-pane { position: sticky; top: 44px; max-height: calc(100vh - 140px); overflow: auto; display: flex; flex-direction: column; }
+.ms-side .pe-comments-composer textarea { width: 100%; box-sizing: border-box; font: inherit; }
+
+/* ── beside a note: the window in two, the header across both (Freewrite's arrangement) ── */
+.ms-beside { position: fixed; left: 50%; right: 0; bottom: 0; z-index: 40; overflow: auto; background: var(--paper);
+  border-left: 1px solid var(--rule); box-shadow: -6px 0 22px -14px rgba(0, 0, 0, .35); }
+body.ms-left .ms-beside { left: 0; right: 50%; border-left: 0; border-right: 1px solid var(--rule); }
+body.ms-besides #app { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+body.ms-besides #hd { grid-column: 1 / -1; }
+body.ms-besides.ms-right #view { grid-column: 1; grid-row: 2; }
+body.ms-besides.ms-left #view { grid-column: 2; grid-row: 2; }
+.ms-in-beside .ms-body, .ms-root.ms-in-beside.ms-side-on .ms-body { grid-template-columns: minmax(0, 1fr); }
+.ms-in-beside .ms-rail { display: none; }
+.ms-in-beside .ms-side { border-left: 0; border-top: 1px solid var(--rule); }
+.ms-in-beside .ms-colwrap { padding: 14px 18px 32px; }
+
+@media (max-width: 860px) {
+  .ms-body, .ms-root.ms-side-on .ms-body { grid-template-columns: minmax(0, 1fr); }
+  .ms-rail { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--rule); padding: 6px 8px; }
+  .ms-rs { white-space: nowrap; }
+}

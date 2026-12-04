@@ -64,12 +64,12 @@
     modeWrap.className = 'pe-mode-toggle';
     var skBtn = document.createElement('button');
     skBtn.type = 'button';
-    skBtn.textContent = 'Skeleton';
-    skBtn.title = 'Bullet/summary version';
+    skBtn.textContent = 'Outline';   // V4.133 — "Skeleton", renamed to match the lab notebook's words
+    skBtn.title = 'The paragraph as its outline: bullets and claims';
     var bdBtn = document.createElement('button');
     bdBtn.type = 'button';
-    bdBtn.textContent = 'Write';
-    bdBtn.title = 'Full prose';
+    bdBtn.textContent = 'Prose';     // V4.133 — "Write"
+    bdBtn.title = 'The paragraph as prose';
     modeWrap.appendChild(skBtn);
     modeWrap.appendChild(bdBtn);
     bar.appendChild(modeWrap);

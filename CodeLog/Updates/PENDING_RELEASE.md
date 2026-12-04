@@ -24,8 +24,9 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (236 changes — ready to push)
+## Pending (237 changes — ready to push)
 
+- **Lab Notebook: write your paper in the notebook (V4.133).** A paper you write in RM's paper builder shows in the notebook's **Portfolio** as before; its project now has **Write**, and lists the paper's sections. Write opens a section as a page of its own, with the paper's toolbar, citations from the lab library (Cmd+K in a paragraph), comments, and who else is writing. **Beside a note** puts the section in half the window with your note in the other half. **+ Insert → Manuscript section…** keeps a section on a note as a card. It is the same paper: what you write in the notebook is in the paper builder at once, and the other way round. Figures, tables, equations, values, export and compile stay in the paper builder (the page has a button for it). In the paper builder, a paragraph's two buttons now read **Outline** and **Prose** (they were Skeleton and Write). On the website; the installed app shows the card's text and a link.
 - **Papers: no more pop-up boxes when a tool has nowhere to insert (V4.131).** Pressing + Cite, + Eq, + Fig or another insert button with no paragraph to put it in used to stop the page with a browser box; it now says so in a message at the corner of the screen. Nothing else changes.
 - **Papers: a co-author's change no longer throws you out of your paragraph (V4.129).** When anyone added a paragraph, marked a section complete or edited a table, the whole paper was redrawn and you lost your place mid-sentence. Now only what changed is redrawn, and you keep writing where you were.
 - **Papers: your cursor stays where you are writing (V4.128).** When a co-author typed in the paragraph you were writing in, your cursor jumped to the start of it and your next letters went there. Now their words appear and your cursor stays put. Typing with a Japanese, Chinese or Korean keyboard, or accents that take two keys, is no longer broken by someone else's edit.
