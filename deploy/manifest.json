@@ -2954,9 +2954,9 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-03T21:11:41-07:00",
-   "sha256": "b3d97c6783005a0003fa875452a8c6bbc7926538c82b8b4d57abbaf9bb3662ba",
-   "size": 83,
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "bd420c132db4aa51ffa1ff7441f0b8854dd47bff745659847920e2a43baec786",
+   "size": 84,
    "via": "verify"
   },
   "rm/css/activity-overview.css": {
@@ -3146,9 +3146,9 @@
    "via": "verify"
   },
   "rm/css/paper-versions.css": {
-   "deployedAt": "2026-12-03T21:11:24-07:00",
-   "sha256": "62220449ba7759a6a966502c20bc4dde84623fd1cec7afcfb497a47f4d76991d",
-   "size": 8101,
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "b2392794011a0ddfdd98445288efc70ce9f79527883ae365f944f88799b1b838",
+   "size": 8966,
    "via": "verify"
   },
   "rm/css/procurement.css": {
@@ -4340,10 +4340,10 @@
    "via": "verify"
   },
   "rm/js/paper-builder.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "21b83ff9d32da4d03470b3551e9867eaac985157b8b8771894d67f0afec56435",
-   "size": 57259,
-   "via": "baseline"
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "4f5025b548cf764cd4290efcc84d0cc9bab2b31cd7f654f8355bc200ccf5d340",
+   "size": 57622,
+   "via": "verify"
   },
   "rm/js/paper-bullet-claims.js": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
@@ -4376,9 +4376,9 @@
    "via": "verify"
   },
   "rm/js/paper-editor.js": {
-   "deployedAt": "2026-12-03T21:11:41-07:00",
-   "sha256": "6b969b8e77f8f62025945665ab4a183c8fd8a450fde7a35665b270649e0b9c3d",
-   "size": 391414,
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "53824f85f1d6471ed3a8970a9de961e46012ed031cb0ad3bde283a4a1228e450",
+   "size": 392471,
    "via": "verify"
   },
   "rm/js/paper-equations.js": {
@@ -4394,9 +4394,9 @@
    "via": "verify"
   },
   "rm/js/paper-export-bundle.js": {
-   "deployedAt": "2026-10-23T10:34:36-07:00",
-   "sha256": "0b31f305aab44fd95ce8ffa60f7282d5913a462c5bc33e01528758616364ce96",
-   "size": 26006,
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "093b359d9f7f7f820af18bf4687aa50ae436bdbc8568d07e924a83f07c08e89e",
+   "size": 26432,
    "via": "verify"
   },
   "rm/js/paper-export-config.js": {
@@ -4466,9 +4466,9 @@
    "via": "verify"
   },
   "rm/js/paper-import-engine.js": {
-   "deployedAt": "2026-12-03T17:16:04-07:00",
-   "sha256": "505609011284bb8fbf97aa981d0ce73bad8677e17b169ac7c7654fa80c9085f4",
-   "size": 19706,
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "848efa746b0f0415aad9628cc8d576cbbba5695445487b6c067079da148c6eb7",
+   "size": 20858,
    "via": "verify"
   },
   "rm/js/paper-label-mode.js": {
@@ -4511,6 +4511,12 @@
    "deployedAt": "2026-10-26T08:26:51-07:00",
    "sha256": "b41ba29cc9cb5dd48603beb85682a710178f93e82f2182a23fb97dea7f6d2244",
    "size": 38823,
+   "via": "verify"
+  },
+  "rm/js/paper-restore.js": {
+   "deployedAt": "2026-12-03T22:52:11-07:00",
+   "sha256": "558cb8cda388b10cebbf87f4ade485e6e390ae45b0386836a8538369996dd153",
+   "size": 52171,
    "via": "verify"
   },
   "rm/js/paper-schemas.js": {
@@ -4568,9 +4574,9 @@
    "via": "verify"
   },
   "rm/js/paper-versions.js": {
-   "deployedAt": "2026-12-03T21:11:24-07:00",
-   "sha256": "130cda0f62419012be05f43373898360973e0e56878eb51ffca8aae5e162fa16",
-   "size": 36225,
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "6cbb8adb748f6f7e27156312bc97b0b1e41076e25fce755c925fa1fce602cce1",
+   "size": 47534,
    "via": "verify"
   },
   "rm/js/paper-writing-guide.js": {
@@ -4580,9 +4586,9 @@
    "via": "verify"
   },
   "rm/js/paper-yjs.js": {
-   "deployedAt": "2026-12-03T21:11:41-07:00",
-   "sha256": "aa3c19aedf392e0297789631e164d4394b21ef6789f3b4a1176f1395baf24d77",
-   "size": 55544,
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "2ca6dadd05f093094ebce36ccc35c0bf6d10c18736d3d46710e259be515a7572",
+   "size": 62207,
    "via": "verify"
   },
   "rm/js/pcard-helper.js": {
@@ -5630,9 +5636,9 @@
    "via": "baseline"
   },
   "rm/pages/paper-builder.html": {
-   "deployedAt": "2026-12-03T21:11:41-07:00",
-   "sha256": "3118a71b9e22a65cbcf1a0dae85a2dbfa3ed64588698c348675ed29ee18d5e59",
-   "size": 23843,
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "52817f04618d91eb9a9d6bc7482b6a02221960878f6c58963094a6bd7d59261a",
+   "size": 24052,
    "via": "verify"
   },
   "rm/pages/paper-editor.html": {
@@ -5876,9 +5882,9 @@
    "via": "baseline"
   },
   "rm/pages/training-paper-writing.html": {
-   "deployedAt": "2026-12-03T21:11:41-07:00",
-   "sha256": "2e08154d344b18f0df1b132c84a78df30191073abe96ae23ecad71509ef9cb19",
-   "size": 30671,
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "c3fb47647af1e4775836ca80a2859cce64d30a00f68980ff2b3a9ae5424c24de",
+   "size": 30755,
    "via": "verify"
   },
   "rm/pages/training-phd-triangle.html": {
@@ -6680,8 +6686,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-03T21:11:41-07:00",
-   "sha256": "924f53f1d380c9cba1d54c8a00f17471acd95524349ad51773da1e83e16ba68c",
+   "deployedAt": "2026-12-03T22:52:21-07:00",
+   "sha256": "b3ed17b915cf25fafb66b66b6300b8be0112e38596fd9ec8c748222a167c98a8",
    "size": 10270,
    "via": "verify"
   },
