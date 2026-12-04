@@ -2954,9 +2954,9 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-04T00:07:52-07:00",
-   "sha256": "6348dbb826700943edb7127a6b587dab63a05118c7cf56a4ae2171052601e5c4",
-   "size": 84,
+   "deployedAt": "2026-12-04T00:16:29-07:00",
+   "sha256": "39a3fb2a82bf6f832b9f92b8aa0a2b66147a8c5d6b9617755647ae639f5e383b",
+   "size": 83,
    "via": "verify"
   },
   "rm/css/activity-overview.css": {
@@ -4375,6 +4375,12 @@
    "size": 11601,
    "via": "baseline"
   },
+  "rm/js/paper-core-tokens.js": {
+   "deployedAt": "2026-12-04T00:16:29-07:00",
+   "sha256": "5312237886b7e3b00aa421544c3eca4b6914b129b4e3b64cb8fd0fed7fe5663e",
+   "size": 9567,
+   "via": "verify"
+  },
   "rm/js/paper-doc-view.js": {
    "deployedAt": "2026-10-26T11:38:39-07:00",
    "sha256": "ed54a34a85a360588c96aed89138daee4c396e6878891859f0ca07cbe7d03713",
@@ -4382,9 +4388,9 @@
    "via": "verify"
   },
   "rm/js/paper-editor.js": {
-   "deployedAt": "2026-12-04T00:07:52-07:00",
-   "sha256": "c701e105e2149fd0dd726a4fdfd695cbbfb8369ba510404e652889ce28c5f1a1",
-   "size": 411657,
+   "deployedAt": "2026-12-04T00:16:29-07:00",
+   "sha256": "a47d985efec95b8bf5dc2222795ca3337e4737c31f80f3da45598144742a4f85",
+   "size": 398576,
    "via": "verify"
   },
   "rm/js/paper-equations.js": {
@@ -5654,9 +5660,9 @@
    "via": "baseline"
   },
   "rm/pages/paper-builder.html": {
-   "deployedAt": "2026-12-04T00:07:52-07:00",
-   "sha256": "f5aa9300a56bef772f6039c9bcb035277fa269dce8740e0d503f3378ca9d7fac",
-   "size": 24546,
+   "deployedAt": "2026-12-04T00:16:29-07:00",
+   "sha256": "48cc8f90b6cec7e4f84b73f9d68e7446a23f6429aa3e75ae98daeecd9ac37a76",
+   "size": 24727,
    "via": "verify"
   },
   "rm/pages/paper-editor.html": {
@@ -6704,8 +6710,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-04T00:07:52-07:00",
-   "sha256": "3f8b451b9ea071e811fb0ddaf8d0a5197f3aa1669a7c788c14bc97f686c58895",
+   "deployedAt": "2026-12-04T00:16:29-07:00",
+   "sha256": "02c2bd871a5a94b0e368b31ecfd889a25a344bf5d6ade181f3f0633d841ef990",
    "size": 10270,
    "via": "verify"
   },
