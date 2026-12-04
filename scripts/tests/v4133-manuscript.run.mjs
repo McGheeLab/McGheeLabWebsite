@@ -20,7 +20,8 @@
  *   E. Cmd+K in a paragraph cites a paper of the lab library: its key read once, the chip in the paragraph, the token
  *      in the paper;
  *   F. beside a note: the window in two, the note live; Close puts it back;
- *   G. a section card in a note: its plain copy, Open goes to the section;
+ *   G. (V4.138) a manuscript card in a note: its sections; a section opens to its paragraphs; Pop out puts one beside
+ *      the card as its paragraph card; + Note… on that card connects a note (its card, wired); Open; Links names it;
  *   H. leaving: the page lets go, and a minute later (here, two seconds) the paper's connection closes and its
  *      presence goes;
  *   I. a mentor: the page reads, says why it is read only, and no paragraph can be written in;
@@ -69,12 +70,14 @@ function section(t) { console.log('\n── ' + t + ' ──'); }
 const STATE = { app: 'Scientia In Situ', sid: 'sidM', syncSeq: 5, savedAt: '2026-12-04T09:00:00',
   stores: {
     settings: [{ id: 'main', dataEpoch: 1, seeded: true }],
-    documents: [{ id: 'd1', type: 'note', title: 'Gel notes', blockIds: [], created: '2026-12-01T10:00:00', modified: '2026-12-01T10:00:00' }],
+    documents: [{ id: 'd1', type: 'note', title: 'Gel notes', blockIds: [], created: '2026-12-01T10:00:00', modified: '2026-12-01T10:00:00' },
+      { id: 'd2', type: 'note', title: 'Manuscript planning', blockIds: [], created: '2026-12-01T10:00:00', modified: '2026-12-01T10:00:00' },
+      { id: 'd3', type: 'note', title: 'Rheology run 3', blockIds: [], created: '2026-12-01T10:00:00', modified: '2026-12-01T10:00:00' }],
     projects: [{ id: 'rm-p-p1', name: 'Gel stiffness paper', rm: true, rmSource: 'project', rmId: 'p1', rmKind: 'paper', rmStatus: 'drafting', rmRole: 'lead',
       rmLine: 'For Soft Matter', rmParents: [], rmUrl: '/rm/pages/paper-builder.html?paper=p1', rmDraftId: 'p1', rmAssigned: true, created: '2026-12-01T10:00:00', modified: '2026-12-01T10:00:00' }],
     library: [{ id: 'item-lee', rm: true, rmId: 'item-lee', kind: 'paper', title: 'Traction forces in confined cells', authors: [{ family: 'Lee', given: 'B' }], container: 'Biophysical Journal', year: 2023,
       doi: '10.1000/lee2023', url: '', csl: { title: 'Traction forces in confined cells' }, added: '2026-10-05' }],
-  }, counts: { settings: 1, documents: 1, projects: 1, library: 1 } };
+  }, counts: { settings: 1, documents: 3, projects: 1, library: 1 } };
 const PRELUDE = '<script>(' + (function (STATE, PID) {
   window.__popups = []; window.__rej = []; window.__fn = [];
   ['prompt', 'alert', 'confirm'].forEach(function (k) { window[k] = function () { window.__popups.push(k); return false; }; });
@@ -261,11 +264,22 @@ if (R) {
   truthy('the window is in two: the section on one side, the note on the other', R.f && R.f.besides && R.f.pane && R.f.note, JSON.stringify(R.f));
   truthy('Close puts it back', R.fClosed && !R.fClosed.besides && !R.fClosed.pane, JSON.stringify(R.fClosed));
 
-  section('G. a section card in a note');
-  truthy('the card shows the section, its paper and its first lines', R.g && /Results/.test(R.g.text) && /Gel stiffness over time/.test(R.g.text) && /30 kPa/.test(R.g.text), R.g && R.g.text);
-  truthy('…read as a reader reads it: the citation by its label, no token', R.g && /\(Lee 2023\)/.test(R.g.text) && !/\[@/.test(R.g.text), R.g && R.g.text);
-  truthy('…its plain copy is in the note for search and the installed app', R.g && /Manuscript: Gel stiffness over time — Results/.test(R.g.copy || ''), R.g && R.g.copy);
-  eq('Open goes to the section', R.g && R.g.opened, '#/manuscript/p1/sec-res');
+  section('G. (V4.138) a manuscript card in a note');
+  truthy('+ Insert → Manuscript… asks only for the manuscript: the card is named by it', R.g && R.g.label === 'Gel stiffness over time' && /Gel stiffness over time/.test(R.g.text || ''), JSON.stringify(R.g && { label: R.g.label, err: R.g.err }));
+  eq('…and lists its sections', R.g && R.g.secs, ['Introduction', 'Results']);
+  truthy('…each with its state and words, and the whole\'s; no paragraph shown until a section is opened', R.g && /2 sections · \d+ words/.test(R.g.text || '') && /Results\s+draft · \d+ words/.test(R.g.text || '') && R.g.paras0 === 0, R.g && R.g.text);
+  truthy('…its plain copy is in the note for search and the installed app', R.g && /^Manuscript: Gel stiffness over time\nIntroduction · Results$/.test(R.g.copy || ''), R.g && JSON.stringify(R.g.copy));
+  truthy('a section opened: its paragraphs, numbered, read as a reader reads them, each with Pop out', R.g && R.g.paras && R.g.paras.length === 2 && /^¶1 Gels reached 30 kPa/.test(R.g.paras[0]) && /Pop out$/.test(R.g.paras[0]) && /^¶2 Cells spread within 4 h\. Pop out$/.test(R.g.paras[1]) && /\(Lee 2023\)/.test(R.g.paras.join(' ')) && !/\[@/.test(R.g.paras.join(' ')), JSON.stringify(R.g && R.g.paras));
+  truthy('Pop out: the paragraph\'s card is on this note, beside the manuscript card, named by its place', R.g && R.g.pop && R.g.pop.doc === 'd2' && R.g.pop.right && R.g.pop.label === 'Results, paragraph 2' && /Cells spread/.test(R.g.pop.copy || ''), JSON.stringify(R.g && R.g.pop));
+  truthy('…and the card\'s row says it is on this note', R.g && R.g.pop && R.g.pop.rowOn && /On this note$/.test(R.g.pop.row), JSON.stringify(R.g && R.g.pop));
+  truthy('+ Note… on the paragraph card opens the note picker', R.g && R.g.picker, JSON.stringify(R.g && R.g.picker));
+  truthy('…the note picked: its card beside the paragraph card, wired to it as supports', R.g && R.g.note && R.g.note.wires.length === 1 && R.g.note.wires[0].rel === 'supports' && R.g.note.wires[0].kind === 'noteref' && R.g.note.wires[0].ref === 'd3' && R.g.note.wires[0].doc === 'd2' && R.g.note.wires[0].right, JSON.stringify(R.g && R.g.note));
+  eq('…the paragraph card lists it', R.g && R.g.note && R.g.note.notes, ['Rheology run 3']);
+  truthy('…and the manuscript card\'s row counts it', R.g && R.g.note && /On this note · 1 note$/.test(R.g.note.row) && !R.g.note.overlay, JSON.stringify(R.g && R.g.note));
+  eq('the same note again is refused', R.g && R.g.again, 'refused');
+  eq('Open goes to the open section', R.g && R.g.opened, '#/manuscript/p1/sec-res');
+  truthy('a section card made by V4.133 draws as a manuscript card: its paper, and the sections of its latest version', R.g && R.g.old && R.g.old.paper === 'Gel stiffness over time' && JSON.stringify(R.g.old.secs) === JSON.stringify(['Introduction', 'Results']), JSON.stringify(R.g && R.g.old));
+  truthy('Links on the page names the note connected to the paragraph', R.g && /Paragraph 2/.test(R.g.links || '') && /On Manuscript planning/.test(R.g.links || '') && /supports/.test(R.g.links || '') && /Rheology run 3/.test(R.g.links || ''), R.g && R.g.links);
 
   section('K. (V4.134) Break out: a paragraph on the note, as a card');
   truthy('the card is on the note, live (the paragraph itself)', R.k && R.k.card && R.k.live >= 1, JSON.stringify(R.k));

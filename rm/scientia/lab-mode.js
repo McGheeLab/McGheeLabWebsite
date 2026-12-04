@@ -2843,13 +2843,13 @@
      already a project here (the hub's rmDraftId); its project gains Write, which opens a section as a page of its own
      (#/manuscript/<paper>/<section>, lit under the Portfolio tab), with the paper's tools, comments and who else is in
      it, and Beside a note, which puts that page in half the window with the note live in the other. The project's
-     pane lists the manuscript's sections from its latest saved version (one read, kept a minute). A section card
-     (+ Insert → Manuscript section…, or /manuscript) keeps a section in a note: its plain copy for search and the
-     installed app, Open and Beside. The editor itself is rm/scientia/manuscript.js with the paper core, loaded on first
+     pane lists the manuscript's sections from its latest saved version (one read, kept a minute). A manuscript card
+     (V4.138: + Insert → Manuscript…, or /manuscript) keeps the manuscript in a note with its sections; a section opens
+     to its paragraphs, and Pop out puts one beside the card as its paragraph card, to which notes are connected. The editor itself is rm/scientia/manuscript.js with the paper core, loaded on first
      use, on the website only; the installed app links to the lab site. Feature `manuscript` (Settings → Features).
      Not in the simple notebook. */
   try { if (!LAB.simple) (function () {
-    var DESK = !!window.SIS_DESKTOP, MS_V = '4.135';
+    var DESK = !!window.SIS_DESKTOP, MS_V = '4.138';
     var MSF = { v: {}, at: {}, ttl: 60 * 1000, last: null, page: null, p: null };
     LAB.manuscripts = MSF;
     function msOn() { try { return !FEAT || !FEAT.on || FEAT.on('manuscript'); } catch (e) { return true; } }
@@ -2895,7 +2895,7 @@
         if (DESK) {
           App.setTitle('Manuscript', [h('span', 'on the lab site')]);
           return h('div.page', h('div.eyebrow', 'The lab site'), h('h1.title', 'Manuscript'),
-            h('p.stand', 'A manuscript you write in RM opens on the lab site, in the Lab Notebook. This app shows each section card’s text, read only.'),
+            h('p.stand', 'A manuscript you write in RM opens on the lab site, in the Lab Notebook. This app shows each manuscript card’s sections and each paragraph card’s text, read only.'),
             h('div.card.flat', h('div.row', btn('pri', 'Open on the lab site', function () { openRM(siteLink(paperId, sectionId)); }))));
         }
         if (!msOn()) { App.setTitle('Manuscript', null); return h('div.page', h('p.stand', 'Manuscripts are turned off in Settings → Features.')); }
@@ -2949,49 +2949,144 @@
       return body;
     };
 
-    /* the section card */
-    function msCard(b) {
-      var m = b.ms || {}, meta = h('div.lab-ms-m', [m.status ? stLabel(m.status) : null, m.words != null ? plural(m.words, 'word') : null].filter(Boolean).join(' · '));
-      var acts = DESK ? [btn('xs pri', 'Open on the lab site', function () { openRM(siteLink(m.paperId, m.sectionId)); })]
-        : [btn('xs pri', 'Open', function () { App.go(route(m.paperId, m.sectionId)); }, 'The section as a page'),
-          btn('xs', 'Beside', function () { loadMs().then(function (MS) { MS.beside(m.paperId, m.sectionId); }, function (e) { toast(String(e.message || e), 5000); }); }, 'The section in half the window, this note in the other')];
-      var el = h('div.lab-ms', { 'data-paper': m.paperId || '', 'data-sec': m.sectionId || '' },   // the card's head names the section; the body, its paper
-        m.paper ? h('div.lab-ms-p', m.paper) : null, m.lead ? h('div.lab-ms-l', m.lead) : null, meta, h('div.row', acts));
-      var dry = false; try { dry = !!DocView.dry; } catch (e) {}
-      if (!DESK && !dry && m.paperId) latest(m.paperId).then(function (v) {
-        var s = v && v.sections.filter(function (x) { return x.id === m.sectionId; })[0];
-        if (s) meta.textContent = stLabel(s.status) + ' · ' + plural(s.words, 'word');
+    /* ---- the manuscript card (V4.138; Alex, 2026-12-04: "I dont want the option of the section instead, i want to just
+       choose the paper … this loads a card with sections and from this card we can pop out a new connection card for a
+       specific paragraph, we can associate notes to these connection cards") ----
+       + Insert → Manuscript… (or /manuscript) asks only which manuscript. The card lists its sections; a section opens to
+       its paragraphs, and Pop out on one puts its paragraph card (the connection card, below) beside this card. The
+       card keeps a copy of the sections (search, the installed app); it shows them as the paper has them now when the
+       paper is open here (nothing read), else as its latest saved version has them (one read, kept a minute). Opening
+       a section opens the paper (once a minute at most, and only on that click); a redraw of the note never does. A
+       card from V4.133 (one section) draws as a manuscript card with that section. */
+    var MSOPEN = {}, MSPARA = {}, MSPARAP = {};   // a card's open section; a section's paragraphs as last read; reads under way
+    function secsCopy(list) { return (list || []).map(function (s) { return { id: s.id, label: s.label || 'Section', status: s.status || 'draft', words: s.words || 0 }; }); }
+    function msText(title, secs) { return 'Manuscript: ' + (title || '') + (secs && secs.length ? '\n' + secs.map(function (s) { return s.label; }).join(' · ') : ''); }
+    function snap14(v) { return Math.round((v || 0) / 14) * 14; }
+    function boxH(id, def) { var el = document.querySelector('.box[data-id="' + id + '"]'); return (el && el.offsetHeight) || def; }
+    /* where a new card goes: a column to the right of `of`, below the cards already in that column */
+    function besideOf(of, w, others) {
+      var x = snap14((of.x || 0) + (of.w || 420) + 56), y = of.y || 0;
+      others.forEach(function (c) { if ((c.x || 0) >= x - 20 && (c.x || 0) < x + (w || 460)) y = Math.max(y, (c.y || 0) + boxH(c.id, 200) + 28); });
+      return { x: x, y: snap14(y) };
+    }
+    function paraKey(paperId, sectionId) { return paperId + '|' + sectionId; }
+    function readParas(paperId, sectionId) {
+      var k = paraKey(paperId, sectionId);
+      if (MSPARAP[k]) return MSPARAP[k];
+      MSPARAP[k] = loadMs().then(function (MS) { return MS.paragraphs(paperId, sectionId); }).then(function (got) {
+        delete MSPARAP[k]; MSPARA[k] = { at: Date.now(), got: got }; return got;
+      }, function (e) { delete MSPARAP[k]; throw e; });
+      return MSPARAP[k];
+    }
+    /* the card's copy of the sections, rewritten when the paper (read on a click) says something else */
+    function keepSecs(cardId, got) {
+      var bb = M.block(cardId); if (!bb || !bb.ms || !got) return;
+      var secs = secsCopy(got.sections), title = got.title || bb.ms.paper || '';
+      if (JSON.stringify(secs) === JSON.stringify(bb.ms.sections || null) && title === bb.ms.paper) return;
+      bb.ms.sections = secs; bb.ms.paper = title; bb.ms.at = Date.now(); if (title) bb.label = title;
+      bb.body = { text: msText(title, secs), marks: [] };
+      DB.put('blocks', bb); changed();
+    }
+    function popOut(cardId, x) {
+      var card = M.block(cardId); if (!card || !card.ms) return null;
+      var m = card.ms, have = cardsFor(m.paperId, x.blockId).filter(function (c) { return c.docId === card.docId; })[0];
+      if (have) { App.jump(have.id); return have; }
+      var at = besideOf(card, 460, cardsFor(m.paperId).filter(function (c) { return c.docId === card.docId; }));
+      var nb = placePara(card.docId, m.paperId, m.paper || card.label || '', x, '', at);
+      if (window.SIS_MS) SIS_MS.redecorate(m.paperId);
+      toast(paraLabel(x) + ' is on this note: write in it, and connect notes to it (+ Note…).', 4500);
+      return nb;
+    }
+    LAB.popOutParagraph = popOut;
+    function msCard(b, d, pane, ro) {
+      var m = b.ms || {}, dry = false; try { dry = !!DocView.dry; } catch (e) {}
+      var secs = m.sections || (m.sectionId ? [{ id: m.sectionId, label: m.label || 'Section', status: m.status || 'draft', words: m.words || 0 }] : []);
+      var now = !DESK && !dry && window.SIS_MS && SIS_MS.summaryNow ? SIS_MS.summaryNow(m.paperId) : null;
+      if (now) secs = now.sections;
+      var open = MSOPEN[b.id] || '', live = !DESK && !dry && !ro && msOn();
+      var meta = h('div.lab-ms-m');
+      var setMeta = function (list) { var w = 0; list.forEach(function (s) { w += s.words || 0; }); meta.textContent = plural(list.length, 'section') + ' · ' + plural(w, 'word'); };
+      setMeta(secs);
+      var list = h('div.lab-ms-list');
+      var el = h('div.lab-ms.lab-ms-card', { 'data-paper': m.paperId || '' }, m.paper && m.paper !== b.label ? h('div.lab-ms-p', m.paper) : null, meta, list);
+      var redraw = function () { var bb = M.block(b.id) || b, nu = msCard(bb, d, pane, ro); if (el.isConnected) el.replaceWith(nu); };
+      var drawRows = function (rows) {
+        list.replaceChildren.apply(list, rows.length ? rows.map(function (s) {
+          var isOpen = live && open === s.id;
+          var row = h('div.lab-ms-sec' + (isOpen ? '.open' : '') + (s.status === 'complete' ? '.done' : ''), { 'data-sec': s.id },
+            h('div.lab-ms-sh2',
+              live ? h('button.lab-ms-sb', { type: 'button', title: isOpen ? 'Close this section' : 'Its paragraphs: pop one out to connect notes to it',
+                on: { click: function (e) { e.stopPropagation(); MSOPEN[b.id] = isOpen ? '' : s.id; redraw(); } } },
+                h('span.lab-ms-car', isOpen ? '▾' : '▸'), h('span.lab-ms-sl', s.label))
+                : h('span.lab-ms-sb', h('span.lab-ms-sl', s.label)),
+              h('span.lab-ms-sm', stLabel(s.status) + ' · ' + plural(s.words, 'word')),
+              live ? h('button.btn.xs.ghost.lab-ms-pg', { type: 'button', title: 'This section as a page', on: { click: function (e) { e.stopPropagation(); App.go(route(m.paperId, s.id)); } } }, 'Page') : null));
+          if (isOpen) row.append(parasBox(s));
+          return row;
+        }) : [h('div.lab-ms-none', 'No sections yet: start the manuscript in the Manuscript Builder.')]);
+      };
+      function parasBox(s) {
+        var box = h('div.lab-ms-paras'), k = paraKey(m.paperId, s.id);
+        var got = (window.SIS_MS && SIS_MS.paragraphsNow && SIS_MS.paragraphsNow(m.paperId, s.id)) || (MSPARA[k] && MSPARA[k].got);
+        if (got) { fillParas(box, s, got.paras || []); return box; }
+        box.append(h('div.lab-ms-none', 'Opening the manuscript…'));
+        readParas(m.paperId, s.id).then(function (g) {
+          keepSecs(b.id, g);
+          if (box.isConnected) fillParas(box, s, g.paras || []);
+        }, function (e) { if (box.isConnected) box.replaceChildren(h('div.lab-ms-why', String((e && e.message) || e))); });
+        return box;
+      }
+      function fillParas(box, s, paras) {
+        if (!paras.some(function (x) { return x.kind === 'paragraph'; })) { box.replaceChildren(h('div.lab-ms-none', 'No paragraphs in this section yet.')); return; }
+        box.replaceChildren.apply(box, paras.map(function (x) {
+          if (x.kind === 'subheading') return h('div.lab-ms-ph', x.text);
+          var on = cardsFor(m.paperId, x.blockId).filter(function (c) { return c.docId === b.docId; })[0];
+          var nn = on ? notesOf(on.id).length : 0;
+          return h('div.lab-ms-pr' + (on ? '.on' : ''), { 'data-block': x.blockId },
+            h('span.lab-ms-pn', '¶' + x.paragraph),
+            h('span.lab-ms-pt', snippet(x.plain || '', 150) || '(empty)'),
+            on ? h('button.btn.xs.ghost.lab-ms-go', { type: 'button', title: 'Its card on this note' + (nn ? ', with ' + plural(nn, 'note') + ' connected' : ''), on: { click: function (e) { e.stopPropagation(); App.jump(on.id, e); } } }, nn ? 'On this note · ' + plural(nn, 'note') : 'On this note')
+              : h('button.btn.xs.lab-ms-out', { type: 'button', title: 'A connection card for this paragraph, beside this one: write in it, and connect notes to it', on: { click: function (e) { e.stopPropagation(); popOut(b.id, x); } } }, 'Pop out'));
+        }));
+      }
+      drawRows(secs);
+      if (dry) return el;
+      var first = function () { return open || (secs[0] && secs[0].id) || ''; };
+      var acts = DESK ? [btn('xs pri', 'Open on the lab site', function () { openRM(siteLink(m.paperId, first())); })]
+        : [btn('xs pri', 'Open', function () { App.go(route(m.paperId, first())); }, 'The manuscript as a page, at this section'),
+          btn('xs', 'Beside', function () { loadMs().then(function (MS) { MS.beside(m.paperId, first()); }, function (e) { toast(String(e.message || e), 5000); }); }, 'The manuscript in half the window, this note in the other')];
+      el.append(h('div.row', acts));
+      /* not open here: the latest saved version, if it is newer than the card's copy */
+      if (!DESK && !now && m.paperId) latest(m.paperId).then(function (v) {
+        if (!v || !v.sections.length || (m.at && v.atMs && v.atMs <= m.at) || !el.isConnected) return;
+        setMeta(v.sections); drawRows(v.sections);
       });
       return el;
     }
-    function placeSection(d, p, proj, title, s) {
-      var b = M.addBlock(d.id, null, { kind: 'rmms', label: s.label, x: Math.round(p.x / 14) * 14, y: Math.round(p.y / 14) * 14, w: 380 });
-      b.ms = { paperId: proj.rmDraftId, sectionId: s.id, paper: title || proj.name || '', label: s.label, status: s.status, words: s.words, lead: s.lead || '' };
-      b.body = { text: 'Manuscript: ' + (title || proj.name || '') + ' — ' + s.label + (s.lead ? '\n' + s.lead : ''), marks: [] };
+    function placeManuscript(d, p, proj, got) {
+      var title = (got && got.title) || proj.name || 'Manuscript', secs = secsCopy(got && got.sections);
+      var b = M.addBlock(d.id, null, { kind: 'rmms', label: title, x: snap14(p.x), y: snap14(p.y), w: 420 });
+      b.ms = { paperId: proj.rmDraftId, paper: title, sections: secs, at: Date.now() };
+      b.body = { text: msText(title, secs), marks: [] };
       DB.put('blocks', b); changed();
       return b;
     }
-    function pickSection(d, p) {
+    function pickManuscript(d, p) {
       var ps = DB.all('projects').filter(function (x) { return x.rm && x.rmDraftId && x.rmAssigned !== false; });
       if (!ps.length) { toast('No manuscript of yours in RM yet: a manuscript you write there shows in the Portfolio.', 5000); return null; }
-      var m = modal({ title: 'Place a manuscript section in this note', wide: true, actions: [{ label: 'Cancel' }],
+      var m = modal({ title: 'Put a manuscript in this note', wide: true, actions: [{ label: 'Cancel' }],
         body: optionPicker({ placeholder: 'Which manuscript…', sort: 'rm-ms',
           items: function (q) { q = String(q || '').toLowerCase(); return ps.filter(function (x) { return !q || String(x.name || '').toLowerCase().indexOf(q) >= 0; }).map(function (x) { return { p: x, label: x.name || 'Untitled' }; }); },
           render: function (x) { return h('div', h('b', x.label), h('span.s', ' ' + (KIND[x.p.rmKind] || 'Project'))); },
           onPick: function (x) {
             m.close(); toast('Opening the manuscript…');
             loadMs().then(function (MS) { return MS.sections(x.p.rmDraftId); }).then(function (got) {
-              if (!got.sections.length) { toast('That manuscript has no sections yet: start it in the Manuscript Builder.', 5000); return; }
-              var m2 = modal({ title: 'Which section of ' + (got.title || x.label) + '?', wide: true, actions: [{ label: 'Cancel' }],
-                body: optionPicker({ placeholder: 'Section…', sort: 'rm-ms-sec',
-                  items: function (q) { q = String(q || '').toLowerCase(); return got.sections.filter(function (s) { return !q || s.label.toLowerCase().indexOf(q) >= 0; }).map(function (s) { return { s: s, label: s.label }; }); },
-                  render: function (y) { return h('div', h('b', y.label), h('span.s', ' ' + stLabel(y.s.status) + ' · ' + plural(y.s.words, 'word'))); },
-                  onPick: function (y) { m2.close(); placeSection(d, p, x.p, got.title, y.s); } }) });
+              placeManuscript(d, p, x.p, got);
             }, function (e) { toast(String(e.message || e), 6000); });
           } }) });
       return m;
     }
-    LAB.placeManuscriptSection = placeSection;
+    LAB.placeManuscript = placeManuscript;
 
     /* ---- the paragraph card (V4.134): a paragraph of the paper on a note's canvas, and the same paragraph ----
        Break out, on a paragraph of the section page, puts it on the note you had open (beside a note: the note in the
@@ -3005,8 +3100,10 @@
     function cardsFor(paperId, blockId) {
       return DB.where('blocks', function (x) { return x.kind === 'rmpara' && x.status === 'live' && x.para && x.para.paperId === paperId && (!blockId || x.para.blockId === blockId); });
     }
-    function placePara(docId, paperId, paperTitle, w, mode) {
-      var b = M.addBlock(docId, null, { kind: 'rmpara', label: paraLabel(w), w: 460 });
+    function placePara(docId, paperId, paperTitle, w, mode, at) {
+      var init = { kind: 'rmpara', label: paraLabel(w), w: 460 };
+      if (at) { init.x = at.x; init.y = at.y; }   // V4.138: Pop out puts it beside the manuscript card
+      var b = M.addBlock(docId, null, init);
       b.para = { paperId: paperId, blockId: w.blockId, paper: paperTitle || '', sectionId: w.sectionId, sectionLabel: w.sectionLabel, paragraph: w.paragraph, index: w.index, src: w.src || '', mode: mode || '' };
       b.body = { text: w.plain || '', marks: [] };
       DB.put('blocks', b); changed();
@@ -3051,6 +3148,10 @@
           var d = M.doc(c.docId);
           var ws = DB.all('wires').filter(function (w) { return w.from === c.id || w.to === c.id; }).map(function (w) {
             var oid = w.from === c.id ? w.to : w.from, o = M.block(oid);
+            if (o && o.kind === 'noteref' && o.refDocId) {   // V4.138: a note connected to the card is that note
+              var nd = M.doc(o.refDocId);
+              return { rel: w.rel || 'related', out: w.from === c.id, id: oid, kind: 'note', docId: o.refDocId, label: (nd && nd.title) || 'a note' };
+            }
             return { rel: w.rel || 'related', out: w.from === c.id, id: oid, kind: o && o.kind, docId: o ? o.docId : c.docId,
               label: o ? (o.label || String((o.body && o.body.text) || '').slice(0, 60)) : 'a component' };
           });
@@ -3062,17 +3163,72 @@
     function hookMs(MS) { MS.hooks.decorate = decorate; MS.hooks.links = links; }
     if (window.SIS_MS) hookMs(window.SIS_MS);
 
+    /* ---- V4.138: notes connected to a paragraph card (the connection card). + Note… on the card picks a note; its
+       note card (Scientia's own, + Insert → A note…) goes beside the paragraph card, wired to it as "supports" (click the
+       wire to say how instead). So the note has a backlink, the Atlas an edge, and the page's Links names the note. A
+       component of another note wired to the card counts too. The card lists them; the list is part of the card's
+       shape, so a note connected or taken away draws the card again. ---- */
+    function notesOf(cardId) {
+      var card = M.block(cardId); if (!card) return [];
+      var seen = {}, out = [];
+      DB.all('wires').forEach(function (w) {
+        if (w.from !== cardId && w.to !== cardId) return;
+        var o = M.block(w.from === cardId ? w.to : w.from); if (!o || o.status !== 'live') return;
+        var nid = o.kind === 'noteref' ? o.refDocId : (o.docId !== card.docId ? o.docId : null), n = nid && M.doc(nid);
+        if (!n || n.deleted || seen[nid]) return;
+        seen[nid] = 1; out.push({ id: nid, title: n.title || 'Untitled', rel: w.rel || 'related', out: w.from === cardId, via: o.id });
+      });
+      return out;
+    }
+    function pickANote(title, notId) {
+      if (typeof MPANEL !== 'undefined' && MPANEL.note) return Promise.resolve(MPANEL.note({ title: title, exclude: [notId], refuse: 'That is the note this card is on: pick another note' }));
+      return new Promise(function (res) {
+        var done = false, m = modal({ title: title, wide: true, actions: [{ label: 'Cancel', run: function () { if (!done) { done = true; res(null); } } }],
+          body: optionPicker({ placeholder: 'Search notes…', sort: 'nrnote',
+            items: function (q) { q = String(q || '').toLowerCase(); return DB.where('documents', function (x) { return x.id !== notId && !x.deleted && (!q || String(x.title || '').toLowerCase().indexOf(q) >= 0); }); },
+            render: function (x) { return h('div', x.title || 'Untitled'); },
+            onPick: function (x) { done = true; m.close(); res(x); } }) });
+      });
+    }
+    function connectNote(cardId, n) {
+      var card = M.block(cardId); if (!card || !n) return null;
+      if (n.id === card.docId) { toast('That is the note this card is on: pick another note.', 4000); return null; }
+      if (notesOf(cardId).some(function (x) { return x.id === n.id; })) { toast('“' + snippet(n.title || 'Untitled', 40) + '” is connected to it already.', 3500); return null; }
+      var mine = DB.all('wires').filter(function (w) { return w.from === cardId || w.to === cardId; }).map(function (w) { return M.block(w.from === cardId ? w.to : w.from); })
+        .filter(function (o) { return o && o.kind === 'noteref' && o.docId === card.docId && o.status === 'live'; });
+      var at = besideOf(card, 320, mine);
+      var nr = M.addBlock(card.docId, null, { kind: 'noteref', label: '', refDocId: n.id, focusId: null, x: at.x, y: at.y, w: 320 });
+      nr.body = { text: n.title || '', marks: [] }; DB.put('blocks', nr);
+      M.wire(nr.id, cardId, 'supports');
+      if (window.SIS_MS && card.para) SIS_MS.redecorate(card.para.paperId);
+      toast('“' + snippet(n.title || 'Untitled', 40) + '” is connected to ' + (card.label || 'the paragraph') + ' (supports: click the wire to say how).', 4500);
+      return nr;
+    }
+    function addNote(cardId) {
+      var card = M.block(cardId); if (!card) return;
+      pickANote('Connect a note to ' + (card.label || 'this paragraph'), card.docId).then(function (n) { if (n) connectNote(cardId, n); });
+    }
+    LAB.connectNoteToParagraph = connectNote;
+    function notesLine(b) {
+      var ns = notesOf(b.id); if (!ns.length) return null;
+      return h('div.lab-para-notes', h('span.lab-para-nk', 'Notes'), ns.map(function (n) {
+        var r = typeof REL !== 'undefined' && REL[n.rel], how = r ? (n.out ? 'This paragraph ' + r.verb + ' it' : 'It ' + r.verb + ' this paragraph') : '';
+        return h('a.lab-para-note', { href: '#/doc/' + encodeURIComponent(n.id), title: (how ? how + ' · ' : '') + 'Open the note · Alt+click: beside',
+          on: { click: function (e) { e.preventDefault(); e.stopPropagation(); App.jump(n.id, e, true); } } }, n.title);
+      }));
+    }
     function paraCard(b, d, pane, ro) {
       var p = b.para || {}, dry = false; try { dry = !!DocView.dry; } catch (e) {}
       var live = h('div.lab-para-live', { title: DESK || ro ? '' : 'Click to write in it' }, h('div.lab-para-copy', (b.body && b.body.text) || ''));
-      var el = h('div.lab-para', { 'data-paper': p.paperId || '', 'data-block': p.blockId || '' }, h('div.lab-para-p', p.paper || 'Manuscript'), live);
+      var el = h('div.lab-para', { 'data-paper': p.paperId || '', 'data-block': p.blockId || '' }, h('div.lab-para-p', p.paper || 'Manuscript'), live, notesLine(b));
       if (dry) return el;   // the shape the note compares to keep the card (DocView.heavy): the record, not the live paragraph
       var acts = h('div.row.lab-para-acts'); el.append(acts);
-      if (DESK) { acts.append(btn('xs pri', 'Open on the lab site', function () { openRM(siteLink(p.paperId, p.sectionId)); })); return el; }
+      var noteBtn = function () { return btn('xs', '+ Note…', function () { addNote(b.id); }, 'Connect a note to this paragraph: its card beside this one, wired to it'); };
+      if (DESK) { acts.append(btn('xs pri', 'Open on the lab site', function () { openRM(siteLink(p.paperId, p.sectionId)); }), ro ? '' : noteBtn()); return el; }
       if (ro || !msOn()) return el;
       var one = null, gone = false;
       var pageBtns = function () {
-        acts.replaceChildren(btn('xs', 'Page', function () { App.go(route(p.paperId, p.sectionId)); }, 'Its section as a page'),
+        acts.replaceChildren(noteBtn(), btn('xs', 'Page', function () { App.go(route(p.paperId, p.sectionId)); }, 'Its section as a page'),
           btn('xs', 'Beside', function () { loadMs().then(function (MS) { MS.beside(p.paperId, p.sectionId); }); }, 'Its section in half the window, this note in the other'));
       };
       pageBtns();
@@ -3160,28 +3316,32 @@
       }
       return out;
     };
-    WIDGETS.rmms = { label: 'manuscript section', w: 380, icon: '§', body: msCard, menu: function (b) {
-      var m = b.ms || {};
-      return DESK ? [{ label: 'Open on the lab site', run: function () { openRM(siteLink(m.paperId, m.sectionId)); } }]
-        : [{ label: 'Open', sub: 'The section as a page', run: function () { App.go(route(m.paperId, m.sectionId)); } },
-          { label: 'Beside', sub: 'Half the window, this note in the other', run: function () { loadMs().then(function (MS) { MS.beside(m.paperId, m.sectionId); }); } },
-          { label: 'Open in the Manuscript Builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(m.paperId) + '&focus=' + encodeURIComponent(m.sectionId || '')); } }];
+    WIDGETS.rmms = { label: 'manuscript', w: 420, icon: '§', body: msCard, menu: function (b) {
+      var m = b.ms || {}, sec = MSOPEN[b.id] || m.sectionId || ((m.sections || [])[0] || {}).id || '';
+      return DESK ? [{ label: 'Open on the lab site', run: function () { openRM(siteLink(m.paperId, sec)); } }]
+        : [{ label: 'Open', sub: 'The manuscript as a page', run: function () { App.go(route(m.paperId, sec)); } },
+          { label: 'Beside', sub: 'Half the window, this note in the other', run: function () { loadMs().then(function (MS) { MS.beside(m.paperId, sec); }); } },
+          { label: 'Open in the Manuscript Builder', run: function () { openRM('/rm/pages/paper-builder.html?paper=' + encodeURIComponent(m.paperId) + (sec ? '&focus=' + encodeURIComponent(sec) : '')); } }];
     } };
-    INSERTS.push({ id: 'manuscript', group: 'Writing', icon: '§', label: 'Manuscript section…', sub: 'A section of a manuscript you write in RM: open it as a page, or beside this note',
-      when: function () { return !DESK && msOn(); }, run: function (d, p) { pickSection(d, p); } });
+    INSERTS.push({ id: 'manuscript', group: 'Writing', icon: '§', label: 'Manuscript…', sub: 'A manuscript you write in RM, as a card with its sections: pop a paragraph out of it and connect notes to it',
+      when: function () { return !DESK && msOn(); }, run: function (d, p) { pickManuscript(d, p); } });
     PILL_ICONS.newspaper = "<path stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5M6 7.5h3v3H6v-3Z\"/>";
     INS_PICS.manuscript = 'newspaper';
 
     function retuneMs() { if (window.SIS_MS && SIS_MS.retune) SIS_MS.retune(); }   // V4.135 — open pages follow a setting
     if (FEAT && FEAT.def) FEAT.def({ id: 'manuscript', group: 'structures', label: 'Manuscripts from RM', isNew: true, presets: { simple: false, standard: true },
-      desc: 'A manuscript you write in RM’s Manuscript Builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the manuscript’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. Break out, on a paragraph, puts it on a note as a card that is the paragraph: write in it there, wire it like any component; Links, on the page, lists what is wired. Typing / at the start of a word in a paragraph offers citations, footnotes, equations and references; hovering a paragraph says who last changed it. A section card (+ Insert → Manuscript section…, or /manuscript) keeps a section in a note. It is the same manuscript as RM’s: what you write here is there at once. On the website; the installed app shows a card’s text.',
+      desc: 'A manuscript you write in RM’s Manuscript Builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the manuscript’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. + Insert → Manuscript… (or /manuscript) puts the manuscript in a note as a card with its sections; open a section on the card and Pop out a paragraph: its card, beside the manuscript card, is the paragraph itself (write in it there) and the place to connect notes to it (+ Note… on the card puts the note’s card beside it, wired). Break out, on a paragraph of the page, does the same for the note you had open. Links, on the page, lists each paragraph’s cards and the notes and components connected to them. Typing / at the start of a word in a paragraph offers citations, footnotes, equations and references; hovering a paragraph says who last changed it. It is the same manuscript as RM’s: what you write here is there at once. On the website; the installed app shows a card’s text.',
       tune: [{ key: 'side', label: 'Beside a note, on the', type: 'seg', def: 'right', opts: [['right', 'Right'], ['left', 'Left']] },
         { key: 'view', label: 'Paragraphs open as', type: 'seg', def: 'mixed', opts: [['mixed', 'As last shown'], ['body', 'Prose'], ['skeleton', 'Outline']] },
         { key: 'width', label: 'The page’s column', type: 'seg', def: 'normal', opts: [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']], changed: retuneMs },
         { key: 'by', label: 'Who last changed a paragraph', type: 'seg', def: 'on', opts: [['on', 'On hover'], ['off', 'Hidden']], changed: retuneMs }],
       preview: function () {
-        return [h('div.lab-ms', h('div.lab-ms-k', 'Manuscript section'), h('div.lab-ms-t', 'Results'), h('div.lab-ms-p', 'Granular hydrogels for printed tissue'),
-          h('div.lab-ms-l', 'Gels reached 30 kPa after 10 min of exposure (Fig. 2a) [Smith 2024].'), h('div.lab-ms-m', 'draft · 412 words')),
+        var row = function (l, m, open) { return h('div.lab-ms-sec' + (open ? '.open' : ''), h('div.lab-ms-sh2', h('span.lab-ms-sb', h('span.lab-ms-car', open ? '\u25be' : '\u25b8'), h('span.lab-ms-sl', l)), h('span.lab-ms-sm', m))); };
+        var res = row('Results', 'draft · 412 words', true);
+        res.append(h('div.lab-ms-paras', h('div.lab-ms-pr', h('span.lab-ms-pn', '\u00b61'), h('span.lab-ms-pt', 'Gels reached 30 kPa after 10 min of exposure (Fig. 2a) (Smith 2024).'), h('span.btn.xs', 'Pop out')),
+          h('div.lab-ms-pr.on', h('span.lab-ms-pn', '\u00b62'), h('span.lab-ms-pt', 'Cells spread within 4 h on the stiffer gels.'), h('span.btn.xs.ghost', 'On this note · 2 notes'))));
+        return [h('div.lab-ms.lab-ms-card.pv', h('div.lab-ms-k', 'Manuscript'), h('div.lab-ms-t', 'Granular hydrogels for printed tissue'), h('div.lab-ms-m', '4 sections · 2,310 words'),
+          h('div.lab-ms-list', row('Introduction', 'complete · 640 words'), row('Methods', 'draft · 880 words'), res)),
           h('div.fpv-cap', FEAT.tune('manuscript', 'side') === 'left' ? 'Beside a note, the page takes the left half.' : 'Beside a note, the page takes the right half.')];
       } });
 
@@ -3209,7 +3369,18 @@
       '.lab-ms-t{font:600 15px/1.25 var(--f-d);color:var(--ink)}.lab-ms-p{font:12px/1.35 var(--f-d);color:var(--ink-3)}' +
       '.lab-ms-l{font:13px/1.45 var(--f-b);color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.lab-ms-m{font:11px var(--f-m);color:var(--ink-3)}.lab-ms .row{gap:6px;margin-top:4px}' +
       '.lab-ms-secs{margin:10px 0 4px;display:flex;flex-direction:column;gap:2px}.lab-ms-sh{display:flex;gap:8px;align-items:baseline;font:600 12px var(--f-d);color:var(--ink-2);margin-bottom:2px}' +
-      '.lab-ms-sr{display:flex;justify-content:space-between;gap:10px;padding:4px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font:13px var(--f-d)}.lab-ms-sr:hover{background:var(--surface-2)}.lab-ms-sr.done span:first-child::after{content:" \\2713";color:var(--ok)}';
+      '.lab-ms-sr{display:flex;justify-content:space-between;gap:10px;padding:4px 8px;border-radius:6px;color:var(--ink);text-decoration:none;font:13px var(--f-d)}.lab-ms-sr:hover{background:var(--surface-2)}.lab-ms-sr.done span:first-child::after{content:" \\2713";color:var(--ok)}' +
+      /* V4.138 — the manuscript card: its sections, a section's paragraphs, Pop out; the paragraph card's notes */
+      '.lab-ms-list{display:flex;flex-direction:column;gap:1px;margin:6px 0 2px;border-top:1px solid var(--rule)}.lab-ms-sec{border-bottom:1px solid var(--rule)}' +
+      '.lab-ms-sh2{display:flex;align-items:center;gap:8px;min-height:30px}.lab-ms-sb{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:none;border:0;padding:4px 0;font:500 13px var(--f-d);color:var(--ink);text-align:left;cursor:pointer}' +
+      'span.lab-ms-sb{cursor:default}.lab-ms-car{width:12px;color:var(--ink-3);font-size:11px}.lab-ms-sl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lab-ms-sec.done .lab-ms-sl::after{content:" \\2713";color:var(--ok)}' +
+      '.lab-ms-sm{font:11px var(--f-m);color:var(--ink-3);white-space:nowrap}.lab-ms-pg{padding:1px 6px}' +
+      '.lab-ms-paras{display:flex;flex-direction:column;gap:2px;padding:2px 0 8px 18px}.lab-ms-ph{font:600 11px var(--f-d);color:var(--ink-2);margin:6px 0 1px}' +
+      '.lab-ms-pr{display:flex;align-items:flex-start;gap:8px;padding:4px 6px;border-radius:6px}.lab-ms-pr:hover{background:var(--surface-2)}.lab-ms-pr.on{background:var(--teal-soft)}' +
+      '.lab-ms-pn{font:11px/18px var(--f-m);color:var(--ink-3);flex:none;width:22px}.lab-ms-pt{flex:1;min-width:0;font:12.5px/1.4 var(--f-b);color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}' +
+      '.lab-ms-pr .btn{flex:none;white-space:nowrap}.lab-ms-none{font:12px var(--f-d);color:var(--ink-3);padding:4px 0}.lab-ms-why{font:12px var(--f-d);color:var(--warn);padding:4px 0}' +
+      '.lab-para-notes{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.lab-para-nk{font:600 10px var(--f-m);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-right:2px}' +
+      '.lab-para-note{font:12px var(--f-d);color:var(--teal);background:var(--teal-soft);border-radius:4px;padding:1px 7px;text-decoration:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lab-para-note:hover{text-decoration:underline}';
   })(); } catch (e) { warn('manuscripts', e); }
 
   /* ---- 19. The simple notebook (V3.983, CodeLog/ClaudesPlan/V3.983_lab_notebook_simple_or_scientia.md) ----

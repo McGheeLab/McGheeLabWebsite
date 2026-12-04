@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (241 changes — ready to push)
+## Pending (242 changes — ready to push)
+- **A manuscript in your notebook (V4.138).** + Insert → Manuscript… now asks only which manuscript, and puts a card with its sections in the note. Open a section on the card and press **Pop out** on a paragraph: the paragraph gets its own card beside it, which you can write in. Press **+ Note…** on that card to connect a note to the paragraph; it shows on the card and in Links on the manuscript page.
 - **Papers are now Manuscripts (V4.137).** The page you write in is called the **Manuscript Builder**, and the menu says **Manuscripts**, so it is no longer confused with the library's papers or the paper reader. Links you saved still work.
 
 - **Papers, behind the scenes (V4.136).** Nothing changes on the page. Old pieces of the paper builder that nothing used any more are gone: an export dialog from before the Export page, an upload box for grant PDFs from before the Grant Docs page, and a button only an admin on a local server could see. Opening a paper no longer makes one request that could never succeed.

@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.138] — 2026-12-04 — A manuscript in a note: its sections, a paragraph popped out, notes connected (phase 7, part 3)
+
+Plan: [CodeLog/ClaudesPlan/V4.138_manuscript_card.md](../ClaudesPlan/V4.138_manuscript_card.md).
+Alex: choose the manuscript, not a section; a card with its sections; pop out a connection card for a paragraph; connect
+notes to it.
+
+### Changed
+- **+ Insert → Manuscript…** (was "Manuscript section…") asks only for the manuscript. The card lists its sections; a
+  section opens to its paragraphs; **Pop out** puts a paragraph's card beside the manuscript card, and the row then says
+  **On this note** with its number of notes.
+- **+ Note…** on a paragraph card connects a note: the note's card beside it, wired as *supports*. The paragraph card
+  lists its connected notes; the page's Links names them.
+- A V4.133 section card draws as a manuscript card.
+
+### Tests
+- `v4133-manuscript` section G rewritten (manuscript card, Pop out, + Note…, Links, an old card): 75 pass.
+
 ## [V4.137] — 2026-12-04 — "Manuscript" everywhere; the Manuscript Builder (phase 7, part 2)
 
 Plan: [CodeLog/ClaudesPlan/V4.137_manuscript_builder_name.md](../ClaudesPlan/V4.137_manuscript_builder_name.md).

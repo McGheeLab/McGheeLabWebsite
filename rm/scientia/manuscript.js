@@ -21,6 +21,9 @@
        where(paperId, blockId), putBack(paperId, sectionId, src, at), redecorate(paperId)   V4.134
        lastBy(paperId, blockId) → { names, at } | null       V4.135: who last changed a paragraph (the paper's last version)
        retune()                                              V4.135: a setting of the feature changed; the pages follow
+       summaryNow(paperId), paragraphsNow(paperId, sectionId)   V4.138: the title, sections and a section's paragraphs,
+                                                             when the paper is open here already (else null)
+       paragraphs(paperId, sectionId) → Promise              V4.138: the same, opening the paper (the manuscript card)
      }
 
    What the host gives the core here, in place of the RM page's: the frame's own Firebase (cloud-sync.js signs in),
@@ -32,7 +35,7 @@
 (function () {
   'use strict';
   if (window.SIS_MS) return;
-  var V = 'V4.135';
+  var V = 'V4.138';
   var CORE_JS = ['/rm/js/icons.js', '/rm/js/paper-layout-rules.js', '/rm/js/paper-schemas.js', '/rm/js/paper-review-core.js',
     '/rm/js/paper-core-tokens.js', '/rm/js/paper-tree-build.js', '/rm/js/paper-core-session.js', '/rm/js/paper-core-render.js',
     '/rm/js/paper-core-bind.js', '/rm/js/paper-core-mount.js', '/rm/js/paper-core-comments.js', '/rm/js/paper-core-pickers.js',
@@ -584,6 +587,42 @@
       return { title: ytext(S.st.titleY) || S.meta.title || '', sections: out };
     });
   };
+  /* ── V4.138: a section's paragraphs, for the manuscript card in a note (Pop out puts one on the note) ── */
+  function summaryOf(S) {
+    return { title: ytext(S.st.titleY) || S.meta.title || '',
+      sections: sectionsOf(S).map(function (s) { return { id: s.id, label: s.label, status: s.status, words: s.words }; }) };
+  }
+  /* each paragraph with its place (as placeOf gives it), and the subheadings that divide the section */
+  function parasOf(S, sectionId) {
+    var sec = sectionsOf(S).filter(function (x) { return x.id === sectionId; })[0]; if (!sec) return null;
+    var out = [], n = 0, kids = sec.map.get('children');
+    (kids && kids.toArray ? kids.toArray() : []).forEach(function (b, i) {
+      if (!b || !b.get) return;
+      var k = b.get('kind'), src = ytext(b.get('body'));
+      if (k === 'paragraph') { n++; out.push({ blockId: b.get('id'), kind: k, paragraph: n, index: i, sectionId: sec.id, sectionLabel: sec.label, src: src, plain: plainOf(S, src) }); }
+      else if (k === 'subheading' && src.trim()) out.push({ blockId: b.get('id'), kind: k, text: src.trim() });
+    });
+    return out;
+  }
+  /** The paper's title and sections, when it is open here already (nothing is read); else null. */
+  MS.summaryNow = function (paperId) { var E = MS.papers[paperId]; return E && E.S ? summaryOf(E.S) : null; };
+  /** A section's paragraphs, when the paper is open here already; else null. */
+  MS.paragraphsNow = function (paperId, sectionId) {
+    var E = MS.papers[paperId]; if (!E || !E.S) return null;
+    var p = parasOf(E.S, sectionId); if (!p) return null;
+    var o = summaryOf(E.S); o.paras = p; return o;
+  };
+  /** A section's paragraphs (the paper is opened, and closed a minute later unless something else holds it). */
+  MS.paragraphs = function (paperId, sectionId) {
+    var p = open(paperId); hold(paperId);
+    return p.then(function (S) { return S.citesP.then(function () { return S; }, function () { return S; }); }).then(function (S) {
+      letGo(paperId);
+      var o = summaryOf(S); o.paras = parasOf(S, sectionId);
+      if (!o.paras) throw new Error('That section is not in the manuscript any more.');
+      return o;
+    }, function (e) { letGo(paperId); throw e; });
+  };
+
   MS.page = page; MS.open = open; MS.load = load; MS.cite = cite;
   MS.sessions = function () { return Object.keys(MS.papers).map(function (k) { var E = MS.papers[k]; return { paperId: k, users: E.users, open: !!E.S, closing: !!E.closeT }; }); };
 })();

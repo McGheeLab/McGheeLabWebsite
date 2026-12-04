@@ -131,23 +131,77 @@ export default async function run(page) {
     out.fClosed = await main(page, () => ({ besides: document.body.classList.contains('ms-besides'), pane: !!document.querySelector('.ms-beside'), sessions: window.SIS_MS.sessions() }));
     save();
 
-    /* G. a section card, placed as + Insert → Manuscript section… places it */
+    /* G. (V4.138) a manuscript card, placed as + Insert → Manuscript… places it, on a note of its own (d2): its sections;
+     * Results opened to its paragraphs; Pop out on the second; + Note… on that card connects Rheology run 3 (d3) */
+    await main(page, () => App.go('#/doc/d2'));
+    await until(page, () => App.route.name === 'doc' && App.route.args[0] === 'd2', null, 10000);
     await main(page, () => {
       window.__g = null;
       window.SIS_MS.sections('p1').then((got) => {
-        const s = got.sections.filter((x) => x.id === 'sec-res')[0];
         const proj = DB.all('projects').filter((x) => x.rmDraftId === 'p1')[0];
-        const b = window.SIS_LAB.placeManuscriptSection(M.doc('d1'), { x: 560, y: 0 }, proj, got.title, s);
-        window.__g = { id: b.id, copy: (M.block(b.id).body || {}).text || '' };
+        const b = window.SIS_LAB.placeManuscript(M.doc('d2'), { x: 0, y: 0 }, proj, got);
+        window.__g = { id: b.id, copy: (M.block(b.id).body || {}).text || '', label: M.block(b.id).label };
       }, (e) => { window.__g = { err: String(e && e.message || e) }; });
     });
     out.g = (await until(page, () => window.__g, null, 30000)) || {};
-    await until(page, () => !!document.querySelector('.lab-ms[data-sec="sec-res"]'), null, 10000);
-    out.g.text = await page.evaluate(() => { const c = document.querySelector('.lab-ms[data-sec="sec-res"]'), box = c && c.closest('.box'); const lab = box && box.querySelector('.blab'); return ((lab && (lab.value || lab.textContent)) || '') + '\n' + ((box || c || {}).innerText || ''); });
-    await shot(page, 'g-card');
-    await page.locator('.lab-ms[data-sec="sec-res"] button', { hasText: /^Open$/ }).click();
+    const MSC = '.box .lab-ms-card[data-paper="p1"]';
+    await until(page, (sel) => !!document.querySelector(sel), MSC, 10000);
+    out.g.secs = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel + ' .lab-ms-sec .lab-ms-sl')).map((e) => e.textContent), MSC);
+    out.g.text = await page.evaluate((sel) => { const c = document.querySelector(sel), box = c && c.closest('.box'); const lab = box && box.querySelector('.blab'); return ((lab && (lab.value || lab.textContent)) || '') + '\n' + ((box || c || {}).innerText || ''); }, MSC);
+    out.g.paras0 = await page.evaluate((sel) => document.querySelectorAll(sel + ' .lab-ms-pr').length, MSC);
+    await page.locator(MSC + ' .lab-ms-sec[data-sec="sec-res"] button.lab-ms-sb').click();
+    await until(page, (sel) => document.querySelectorAll(sel + ' .lab-ms-pr').length >= 2, MSC, 20000);
+    out.g.paras = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel + ' .lab-ms-pr')).map((e) => e.innerText.replace(/\s+/g, ' ').trim()), MSC);
+    await shot(page, 'g-card-open');
+    await page.locator(MSC + ' .lab-ms-pr[data-block="blk-r2"] .lab-ms-out').click();
+    const PC = '.box .lab-para[data-block="blk-r2"]';
+    await until(page, (sel) => !!document.querySelector(sel), PC, 10000);
+    await page.waitForTimeout(300);
+    out.g.pop = await main(page, (a) => {
+      const el = document.querySelector(a.pc), box = el && el.closest('.box'), b = box && M.block(box.dataset.id), ms = M.block(a.id);
+      const row = document.querySelector(a.msc + ' .lab-ms-pr[data-block="blk-r2"]');
+      return { id: b && b.id, doc: b && b.docId, label: b && b.label, right: !!(b && ms && b.x >= (ms.x || 0) + (ms.w || 420)), copy: b && b.body && b.body.text,
+        row: row ? row.innerText.replace(/\s+/g, ' ').trim() : '', rowOn: !!(row && row.classList.contains('on')) };
+    }, { pc: PC, msc: MSC, id: out.g.id });
+    save();
+    /* + Note…: the note picker; Rheology picked */
+    await page.locator(PC + ' .lab-para-acts button', { hasText: /^\+ Note…$/ }).click();
+    const notePicker = await until(page, () => !!document.querySelector(".ovl .mp-q, .ovl .modal input"), null, 5000);
+    out.g.picker = !!notePicker;
+    if (notePicker) {
+      await page.keyboard.type('Rheology', { delay: 20 });
+      await page.waitForTimeout(200);
+      await page.keyboard.press('Enter');
+    }
+    await until(page, (sel) => !!document.querySelector(sel + ' .lab-para-notes'), PC, 8000);
+    await page.waitForTimeout(300);
+    out.g.note = await main(page, (a) => {
+      const card = M.block(a.card), el = document.querySelector(a.pc), row = document.querySelector(a.msc + ' .lab-ms-pr[data-block="blk-r2"]');
+      const ws = DB.all('wires').filter((w) => w.to === a.card || w.from === a.card).map((w) => { const o = M.block(w.from === a.card ? w.to : w.from); return { rel: w.rel, kind: o && o.kind, ref: o && o.refDocId, doc: o && o.docId, right: !!(o && card && o.x >= (card.x || 0) + (card.w || 460)) }; });
+      return { wires: ws, notes: el ? Array.from(el.querySelectorAll('.lab-para-note')).map((x) => x.textContent) : [], row: row ? row.innerText.replace(/\s+/g, ' ').trim() : '', overlay: !!document.querySelector('.ovl') };
+    }, { card: out.g.pop && out.g.pop.id, pc: PC, msc: MSC });
+    await shot(page, 'g-card-note');
+    /* the same note again is refused; Open goes to the open section, where Links names the note */
+    out.g.again = await main(page, (id) => { const n = window.SIS_LAB.connectNoteToParagraph(id, M.doc('d3')); return n ? 'placed' : 'refused'; }, out.g.pop && out.g.pop.id);
+    await page.locator(MSC + ' button', { hasText: /^Open$/ }).click();
     await until(page, (sel) => document.querySelectorAll(sel).length >= 2, para(''), 20000);
     out.g.opened = await page.evaluate(() => location.hash);
+    await page.locator('.ms-head button.ms-lbtn').click();
+    await until(page, () => !!document.querySelector('.ms-links .ms-link'), null, 5000);
+    out.g.links = await page.evaluate(() => (document.querySelector('.ms-links') || {}).innerText || '');
+    await page.locator('.ms-head button.ms-lbtn').click();
+    /* a section card made by V4.133 draws as a manuscript card with its section (then the paper's latest version) */
+    await main(page, () => App.go('#/doc/d3'));
+    await until(page, () => App.route.name === 'doc' && App.route.args[0] === 'd3', null, 10000);
+    await main(page, () => {
+      const b = M.addBlock('d3', null, { kind: 'rmms', label: 'Results', x: 0, y: 0, w: 380 });
+      b.ms = { paperId: 'p1', sectionId: 'sec-res', paper: 'Gel stiffness over time', label: 'Results', status: 'complete', words: 11, lead: 'Gels reached 30 kPa' };
+      b.body = { text: 'Manuscript: Gel stiffness over time — Results', marks: [] }; DB.put('blocks', b); changed(); window.__oldCard = b.id;
+    });
+    await until(page, () => !!document.querySelector('.box .lab-ms-card[data-paper="p1"] .lab-ms-sec'), null, 10000);
+    await page.waitForTimeout(800);
+    out.g.old = await page.evaluate(() => { const c = document.querySelector('.box .lab-ms-card[data-paper="p1"]'); return { secs: c ? Array.from(c.querySelectorAll('.lab-ms-sl')).map((e) => e.textContent) : [], paper: c ? ((c.querySelector('.lab-ms-p') || {}).textContent || '') : '' }; });
+    await main(page, () => { EDIT.deleteBlocks([window.__oldCard]); });
     save();
 
     /* K. (V4.134) Break out: the page beside the note, a paragraph put on the note as a card */
