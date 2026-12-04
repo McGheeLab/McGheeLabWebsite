@@ -99,6 +99,14 @@ printf '   %-44s %s\n' "paper-bundle-roundtrip.test.mjs" "$(echo "$out" | grep -
 echo "$out" | grep -E "^  FAIL " | sed 's/^/  /'
 record $rc "paper-bundle-roundtrip"
 
+# V4.119 — the paper map's top-level keys. Pins WHY the keys are fixed structs
+# (the old "create if missing" replaced a real paper in about half of 300 runs)
+# and that ensureStructure never does, on the Yjs the functions install.
+out=$(node scripts/tests/paper-structure.test.mjs 2>&1); rc=$?
+printf '   %-44s %s\n' "paper-structure.test.mjs" "$(echo "$out" | grep -E 'passed,' | tail -1)"
+echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+record $rc "paper-structure"
+
 # V3.717 — the focus pickers over that graph: Team Focus's grants-only semester
 # dropdown and My Week's grant → aim/output cascade. Caught the analysis rows
 # being built without their card's `links`, which dropped every analysis out of
@@ -183,6 +191,25 @@ if [ "${JV:-0}" -ge 21 ] 2>/dev/null; then
   echo "$out" | grep -E "  (HOLE|BREAK) " | sed 's/^/   /'
   record $rc "paper-checkout-rules"
 
+  # V4.119 — the seed claim (one client seeds a brand-new paper; an abandoned
+  # claim may be taken over after two minutes) and resolving a comment (any
+  # author of the paper; the body stays its writer's).
+  out=$(cd scripts/tests && firebase emulators:exec --only firestore \
+        --project demo-mcgheelab-paper "node paper-sync-rules.test.mjs" 2>&1); rc=$?
+  note "$(echo "$out" | grep -E '[0-9]+ ok, ' | tail -1)"
+  echo "$out" | grep -E "  (HOLE|BREAK) " | sed 's/^/   /'
+  record $rc "paper-sync-rules"
+
+  # V4.119 — rm/js/paper-yjs.js run verbatim against the emulator and these
+  # rules: a failed read stops the open, a late commit reaches everyone, a
+  # refused write is kept, presence stops when hidden, and a page on the old
+  # code works beside a new one.
+  out=$(cd scripts/tests && firebase emulators:exec --only firestore \
+        --project demo-mcgheelab-paper "node paper-sync-e2e.test.mjs" 2>&1); rc=$?
+  note "paper-sync-e2e: $(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
+  echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+  record $rc "paper-sync-e2e"
+
   # V3.743 — Lab Meetings remodel. The load-bearing cases: a GUEST can no
   # longer read or rewrite meetings (the old block was `request.auth != null`);
   # `presenters` and chore `completions` are maps keyed by uid so a member may
@@ -259,6 +286,17 @@ if [ -f "$BROWSER" ]; then
   done
   kill $SRV 2>/dev/null
   wait $SRV 2>/dev/null
+  # V4.119 — the REAL paper editor page against the Firestore and Auth
+  # emulators (its own two servers on 8777 and 8778, so after the one above is
+  # gone): a new paper seeded once, a co-author on a second device, a refused
+  # write, and the first open of a paper with the lab cloud unreachable — on
+  # this code and on the code before V4.119. About three minutes; needs a JDK
+  # 21+ like layer 4 and the network for the Firebase SDK.
+  out=$(cd scripts/tests && BROWSER_MJS="$BROWSER" firebase emulators:exec --only firestore,auth \
+        --project demo-mcgheelab-paper "node v4119-editor-boot.run.mjs" 2>&1); rc=$?
+  printf '   %-22s %s\n' "v4119-editor-boot" "$(echo "$out" | grep -E '[0-9]+ passed, ' | tail -1)"
+  echo "$out" | grep -E "^  FAIL " | sed 's/^/   /'
+  record $rc "v4119-editor-boot"
 else
   note "SKIP — browser-automation skill not found at $BROWSER"
 fi

@@ -3763,7 +3763,7 @@
   var _yjsModule = null;
   function _ensureYjs() {
     if (_yjsModule) return Promise.resolve(_yjsModule);
-    return import('https://cdn.jsdelivr.net/npm/yjs@13/+esm').then(function (mod) {
+    return import('https://cdn.jsdelivr.net/npm/yjs@13.6.33/+esm').then(function (mod) {   // V4.119 — pinned (the build yjs@13 was serving); the same address as paper-yjs.js and protocol-yjs.js
       _yjsModule = mod;
       return mod;
     });

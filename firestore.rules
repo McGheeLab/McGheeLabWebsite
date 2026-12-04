@@ -2801,6 +2801,28 @@ service cloud.firestore {
                     && (!isPaperCheckedOut(paperId) || isPaperCheckoutHolder(paperId));
       allow update, delete: if isAdmin();   // append-only for authors; compaction via admin
     }
+    // V4.119 — one-time claims on a paper's Yjs state. `seed` is created in a
+    // transaction by the ONE client that may fill a brand-new paper (template,
+    // import or legacy migration): two people opening a new paper together
+    // used to seed it twice, and an opener who had loaded nothing could seed
+    // over a real paper. A claim names its holder and the server's time, and
+    // only its holder may change it — except that a claim left unfinished for
+    // two minutes (its tab died) may be taken over by another author, who
+    // must again name themself and the server's time. Admin delete is the
+    // "Reset & re-import" path.
+    match /papers/{paperId}/yjs_control/{docId} {
+      allow read:   if isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId);
+      allow create: if (isAdmin() || isPaperAuthor(paperId))
+                    && request.resource.data.by == request.auth.uid
+                    && request.resource.data.at == request.time;
+      allow update: if (isAdmin() || isPaperAuthor(paperId))
+                    && request.resource.data.by == request.auth.uid
+                    && (resource.data.by == request.auth.uid
+                        || (resource.data.get('done', false) != true
+                            && request.time > resource.data.at + duration.value(2, 'm')
+                            && request.resource.data.at == request.time));
+      allow delete: if isAdmin();
+    }
     match /papers/{paperId}/presence/{uid} {
       allow read:           if isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId);
       // Each user writes only their own presence doc.
@@ -2843,9 +2865,19 @@ service cloud.firestore {
       allow read:   if isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId);
       allow create: if (isAdmin() || isPaperAuthor(paperId) || isPaperMentor(paperId))
                     && request.resource.data.authorUid == request.auth.uid;
-      allow update, delete: if request.auth != null
-                            && (resource.data.authorUid == request.auth.uid
-                                || isAdmin());
+      // V4.119 — any AUTHOR of the paper may resolve or reopen a comment (the
+      // button was always shown to them and the write was refused without a
+      // word). They change only the resolve fields; the body stays its
+      // writer's. Pages from before V4.119 write {resolved, modifiedAt}.
+      allow update: if request.auth != null
+                    && (resource.data.authorUid == request.auth.uid
+                        || isAdmin()
+                        || (isPaperAuthor(paperId)
+                            && request.resource.data.diff(resource.data).affectedKeys()
+                                 .hasOnly(['resolved', 'resolvedBy', 'resolvedAt', 'modifiedAt'])));
+      allow delete: if request.auth != null
+                    && (resource.data.authorUid == request.auth.uid
+                        || isAdmin());
     }
 
     // V3.609 — Figure board planning canvas (🧭 pill in the paper editor).

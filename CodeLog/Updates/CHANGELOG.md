@@ -4,6 +4,83 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.119] — 2026-12-03 — Paper builder: safe sync — a paper can no longer be replaced by an empty template, an edit that commits late still reaches everyone, a refused write is kept and reported, presence stops when the tab is hidden
+
+Plan: [CodeLog/ClaudesPlan/V4.119_paper_safe_sync.md](../ClaudesPlan/V4.119_paper_safe_sync.md). Phase 0 of the paper
+program Alex approved on 3 Dec (audit of the papers page, then versions and change tracking, then paper writing in
+Scientia). RM only.
+
+**Deploy still needed, by hand:** `firebase deploy --only firestore:rules,storage` (the deploy was not run from the
+session that wrote this). The page works on the rules live today: both suites below were also run against them.
+Then a phone build, since the app carries the old loader until rebuilt.
+
+### What was wrong (each reproduced first)
+- `PaperYjs.connect` went on with an EMPTY document when the saved state could not be read; the editor then created
+  the top-level keys and seeded the template, and those writes replaced the real paper about half the time (Yjs keeps
+  the key from the higher client id and deletes the other). In Yjs alone: 151 of 300 runs. On the real page in a
+  browser (papers list cached, this paper never opened on the device, the lab cloud unreachable): the old page showed
+  six template sections for a paper that has one and replaced it in four of six runs.
+- Edits were ordered by each writer's clock (`seq`). One that committed late with a lower `seq` never reached a live
+  co-author (who then saw none of that writer's later edits either), and one below the compactor's mark was never read
+  again by anyone.
+- A write the server refused was logged and dropped while the page said "Connected".
+- `disconnect()` did not wait for the last write (end of an import, a quick close).
+- The auth callback could start a second `connectAndRender`, so one page held two Yjs connections.
+- Presence wrote every 10 s from a hidden tab.
+
+### Changed
+- **`rm/js/paper-yjs.js`** (rewritten around the same surface).
+  - `connect()` rejects with `code: 'paper-yjs/load-failed' | 'paper-yjs/offline-not-loaded'` when the paper cannot be
+    read; nothing is written. The saved state is read through one `onSnapshot({includeMetadataChanges})`; the first
+    server answer is the load (a cached one only after `TIMING.snapshotWait`, 12 s), and later saved states are
+    applied to the open page.
+  - The whole edit log is read (pages of `TIMING.catchupPage`, 500, by document id). Applied: `seq >` the saved
+    state's, or `ts >` its `savedAt` − `TIMING.strayWindow` (10 min). Older edits below the mark are counted in
+    `conn.heldCount`, not applied.
+  - The live listener is `where('ts', '>', newest read − TIMING.listenOverlap).orderBy('ts')`.
+  - `seq` written = `max(Date.now(), highest seq seen + 1)`.
+  - A refused batch is kept and retried (`TIMING.retryBase` doubling × `retryMaxTries`; `permission-denied` /
+    `invalid-argument` every `refusedRetry`, doubling to `refusedRetryMax`, merged into one document). New on the
+    connection: `flush(ms)`, `onSaveState(cb)`, `getSaveState()` → `{state: 'saved'|'saving'|'error', message}`,
+    `serverConfirmed`, `hadHistory`, `heldCount`, `claimSeed(kind)`, `seedDone()`, `seedClaimMissing()`.
+    `disconnect()` returns a promise. Edits are flushed on `pagehide` and when the tab hides.
+  - `PaperYjs.STRUCTURE`, `structureUpdate(Y, spec)`, `missingStructure(conn|doc)`, `ensureStructure(conn, {persist})`,
+    `ensureStructureIn(Y, yDoc, persist)`: each top-level key is one fixed struct (client ids 1 to 6).
+  - Presence: `TIMING.heartbeat` 20 s, only while visible and touched within `presenceIdle` (5 min); hiding deletes
+    the record, releases the Web Lock and detaches the presence listener. Readers use `presenceStale` 45 s.
+  - Yjs pinned to `yjs@13.6.33/+esm` (what `yjs@13` was serving), same address in `protocol-yjs.js` and
+    `lab-notebook.js`; `PaperYjs.useYjs(Y)`, `PaperYjs.YJS_URL`, `PaperYjs.TIMING`; `connect(id, {timing})`.
+- **`rm/js/paper-editor.js`**: `state.connecting` (one connect at a time); structure through
+  `PaperYjs.ensureStructure`, written only on a confirmed open by someone who may edit a paper that is not checked
+  out; seeding only for a paper with no history, by the winner of `conn.claimSeed`; `maybeMigrateLegacy` split into
+  `probeLegacyTree()` / `migrateLegacyTree(tree)`; `hydrateFromImport` returns its promise; `_watchStructure(paperMap)`
+  / `_onStructureReplaced()` (reload once if a top-level key is replaced under the page); `_onSaveState(s)` and the
+  `.pe-notsaved-banner`; `renderLoadFailed()` with Try again; `_othersWritingIn` / `_refuseIfOthersIn` in
+  `moveBlockWithinSection`, `moveBlockToPosition`, `moveSection`, `deleteBlock`; Resolve writes `resolvedBy` /
+  `resolvedAt` and reports a refusal; `resetAndReimport` deletes `yjs_control/seed`.
+- **`rm/js/paper-tree-build.js`** `buildInto`: top-level keys through `PaperYjs.ensureStructureIn` when present.
+- **`rm/js/paper-import-engine.js`** `run`: stops when `conn.serverConfirmed === false`; `ensureStructure` before the
+  build; `claimSeed('import')` for a new paper; `await conn.disconnect()`.
+- **`rm/js/paper-figures.js`** `uploadImage`: a `put` refused because the file is already there counts as uploaded.
+- **`firestore.rules`**: `match /papers/{paperId}/yjs_control/{docId}`; comments `update` split from `delete`, with any
+  paper author allowed the four resolve fields.
+- **`storage.rules`**: `paper-figures/**` `allow create` (same size and type limits), `update, delete: if false`.
+- `sw.js` `CACHE_VERSION` 1092.
+
+### Bug Fixes
+- **`rm/js/paper-blocks.js`** `renderParagraph`: `renderHtml` was given twice in the binding's options and the older
+  `renderParagraphHtml` won, so `renderParagraphBodyHtml` (V3.649) was never used and a list in a paragraph laid out
+  only while the paragraph had focus.
+
+### Added
+- **`scripts/paper_stranded_edits.mjs`**: read-only count, per builder paper, of edits below the compaction mark
+  (`recent` = loaded by V4.119 pages; `held` = stranded by an earlier compaction). Run 3 Dec: 8 papers, 3 with a saved
+  state, 285 edits, none stranded.
+- **Tests** (`scripts/tests/`): `paper-structure.test.mjs` (16), `paper-sync-e2e.test.mjs` (40; `PAPER_YJS_SRC`,
+  `PAPER_RULES`, `YJS_PATH` point it at another module, rules file or Yjs), `paper-sync-rules.test.mjs` (31),
+  `v4119-editor-boot.run.mjs` + `.browser.mjs` (30: the real `paper-builder.html` in a browser against the Firestore
+  and Auth emulators, the old code on a second port). `run-all.sh` runs them.
+
 ## [V4.118] — 2026-12-03 — Firebase cost: a guide to keeping the bill bounded, a usage script, and the rules in CLAUDE.md
 
 Plan: [CodeLog/ClaudesPlan/V4.118_firebase_cost_guide.md](../ClaudesPlan/V4.118_firebase_cost_guide.md).

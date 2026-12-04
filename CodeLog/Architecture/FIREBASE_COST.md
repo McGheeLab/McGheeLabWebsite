@@ -470,11 +470,11 @@ not a problem.
 | Where | Interval | Notes |
 |---|---|---|
 | Chat presence, `rm/js/chat.js` | 2 min | only while the tab is visible |
-| Paper editor presence, `rm/js/paper-yjs.js` | 10 s | while a paper is open; one tab per person holds the lock |
+| Paper editor presence, `rm/js/paper-yjs.js` | 20 s | V4.119: only while the tab is visible and touched in the last 5 minutes; hiding the tab deletes the record and detaches the presence listener. One tab per person holds the lock. (20 s, not minutes, because tabs on older code treat 30 s of silence as gone; it slows once none are left.) |
 | Protocol editor presence, `rm/js/protocol-yjs.js` | 10 s | while a protocol is open |
 | Voice call participant, `rm/js/voice-call.js` | 5 s | during a call |
 
-Whether the two editor heartbeats stop when the tab is hidden was not checked (§13).
+The paper editor's stops when the tab is hidden since V4.119 (`scripts/tests/paper-sync-e2e.test.mjs`, case 9). The protocol editor's (`protocol-yjs.js`, the same code as the paper editor's before V4.119) does not: it has no visibility check (§13).
 
 ---
 
@@ -539,7 +539,7 @@ Not done as of 2026-12-03, in the order that saves the most.
 6. **A switch.** One field on a config document that turns the hub's background syncs off without a deploy.
 7. **Small fields on hub rows** (`kind`, `hasTask`) so that finding task components is a query, not a parse of every
    block.
-8. **Check the two 10-second editor heartbeats** stop when the tab is hidden.
+8. **The protocol editor's 10-second heartbeat** does not stop when the tab is hidden (`rm/js/protocol-yjs.js`). The paper editor's was fixed in V4.119; give the protocol editor the same change.
 
 ---
 

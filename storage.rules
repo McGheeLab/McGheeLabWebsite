@@ -131,11 +131,18 @@ service firebase.storage {
     // lab members can upload images (PNG/JPG/GIF/WebP/SVG) or rasterised
     // PDFs up to 15 MB. Path: paper-figures/{paperId}/{sha256Short}.{ext}
     match /paper-figures/{paperId}/{allPaths=**} {
-      allow read:  if request.auth != null;
-      allow write: if request.auth != null
-                   && request.resource.size < 15 * 1024 * 1024
-                   && (request.resource.contentType.matches('image/.*')
-                       || request.resource.contentType == 'application/pdf');
+      allow read:   if request.auth != null;
+      // V4.119 — write-once from the browser. A figure's file name is the hash
+      // of its bytes, so a file is only ever CREATED (rm/js/paper-figures.js
+      // looks for it first and uploads only when it is absent); nothing on the
+      // site replaces or deletes one. Removing a paper's figures is the Cloud
+      // Functions' job (delete-builder-paper.js, library.js: the Admin SDK,
+      // which these rules do not bind).
+      allow create: if request.auth != null
+                    && request.resource.size < 15 * 1024 * 1024
+                    && (request.resource.contentType.matches('image/.*')
+                        || request.resource.contentType == 'application/pdf');
+      allow update, delete: if false;
     }
 
     // V3.110 — Lab Notebook (ELN) attachment assets. Owner-only read AND

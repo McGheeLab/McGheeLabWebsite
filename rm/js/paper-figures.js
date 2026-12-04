@@ -85,14 +85,25 @@
     }
 
     if (!exists) {
-      await ref.put(blob, {
-        contentType: mime,
-        customMetadata: {
-          uploadedBy: user.email || user.uid,
-          fullHash: hashHex,
-          paperId: paperId,
-        },
-      });
+      try {
+        await ref.put(blob, {
+          contentType: mime,
+          customMetadata: {
+            uploadedBy: user.email || user.uid,
+            fullHash: hashHex,
+            paperId: paperId,
+          },
+        });
+      } catch (putErr) {
+        /* V4.119 — a stored figure can be created but not replaced (the
+         * Storage rule). If someone uploaded this same image between the
+         * check above and this put, the put is refused: it is there, which
+         * is all that was wanted. Anything else is a real failure. */
+        var there = false;
+        try { await ref.getMetadata(); there = true; } catch (e2) {}
+        if (!there) throw putErr;
+        exists = true;
+      }
     }
 
     var downloadUrl = await ref.getDownloadURL();

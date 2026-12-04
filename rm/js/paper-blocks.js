@@ -182,7 +182,10 @@
       /* V3.649 — and the Write view lays those lists out while you edit. */
       renderChipsHtml: window.PaperEditor.renderChipsOnlyBodyHtml,
       onLocalChange: function () { ctx.onFocusBlock && ctx.onFocusBlock(blockId); },
-      renderHtml: window.PaperEditor.renderParagraphHtml,
+      /* V4.119 — a second `renderHtml: renderParagraphHtml` stood here (left
+       * from before V3.649). A later key wins in an object literal, so the
+       * body renderer above was never used and a list in a paragraph only
+       * laid out while it had focus. */
       /* V3.216 — overlay anchored comment highlights after every full
        * render. Skipped while the element is focused (chip-mode is on
        * and the user is editing). */

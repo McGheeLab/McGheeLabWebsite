@@ -110,8 +110,15 @@
         return;
       }
       // Already connected? Don't re-connect on subsequent auth fires.
-      if (state.conn) return;
-      connectAndRender().catch(function (err) {
+      /* V4.119 — nor while a connect is still in flight. firebridge fires
+       * this callback again when the profile arrives, and a second
+       * connectAndRender then opened a SECOND Yjs connection on the same
+       * page; each seeded a new paper. The old code hid it (one copy of the
+       * top-level keys silently overwrote the other). */
+      if (state.conn || state.connecting) return;
+      state.connecting = true;
+      connectAndRender().then(function () { state.connecting = false; }, function (err) {
+        state.connecting = false;
         console.error('[paper-editor] connect failed:', err);
         var msg = err && err.message ? err.message : String(err);
         // Permission errors get a hint pointing at the rules workflow.
@@ -120,8 +127,15 @@
             'firestore.rules in the McGheeLabWebsite repo, then run ' +
             '`firebase deploy --only firestore:rules` and reload. ' +
             'Raw error: ' + msg);
+        } else if (/^paper-yjs\//.test(String((err && err.code) || ''))) {
+          // V4.119 — the paper could not be read. Nothing was written.
+          showReadonlyBanner(msg);
+          renderLoadFailed();
+          return;
         } else {
           showReadonlyBanner('Failed to load paper: ' + msg);
+          renderLoadFailed();
+          return;
         }
         renderPlaceholder();
       });
@@ -248,44 +262,28 @@
       catch (err) { console.warn('[paper-editor] PaperEquations.attach failed:', err); }
     }
 
-    // Initialize structure if empty. Attach-then-mutate pattern — Yjs
-    // shared types must be integrated into the doc before you can set
-    // nested shared types on them. Building unattached trees with
-    // `new Y.Map()` + `m.set('foo', new Y.Text())` works for prelim
-    // primitives but fails for nested-shared-type round-trips.
-    conn.yDoc.transact(function () {
-      if (!paperMap.has('meta')) {
-        paperMap.set('meta', new conn.Y.Map());
-        var metaMap = paperMap.get('meta');
-        metaMap.set('title', new conn.Y.Text(state.meta.title || ''));
+    /* V4.119 — the paper map's top-level keys (meta, sections and the four
+     * libraries). They used to be created right here with
+     * `paperMap.set(key, new Y.Array())` whenever a key was missing. On a
+     * page that had loaded nothing (a failed read, a first open offline) every
+     * key was "missing", and the fresh keys then competed with the real ones:
+     * about half the time the real paper lost and was deleted for everyone
+     * (scripts/tests/paper-structure.test.mjs counts it). PaperYjs now makes
+     * each key as the same fixed struct on every client, which cannot win
+     * against a key that already exists, and connect() refuses to open a
+     * paper it could not read. Keys are written only by someone who may edit,
+     * on an open the server confirmed; everyone else gets them in this page
+     * only (they are the same structs, so nothing diverges). */
+    var canWriteStructure = state.editable && !checkedOut && conn.serverConfirmed;
+    var missingKeys = window.PaperYjs.missingStructure(conn);
+    if (missingKeys.length) {
+      if (!conn.serverConfirmed && (missingKeys.indexOf('meta') >= 0 || missingKeys.indexOf('sections') >= 0)) {
+        try { conn.disconnect(); } catch (e) {}
+        state.conn = null;
+        throw new Error('the copy of this paper kept in this browser is incomplete and the lab cloud cannot be reached. Check the connection and reload.');
       }
-      if (!paperMap.has('sections')) {
-        paperMap.set('sections', new conn.Y.Array());
-      }
-      // V3.109 — paper-level equation library (inline equations only;
-      // numbered/display equations remain block kind in sections.children).
-      // Idempotent: only created on first connect after V3.109 deploy.
-      if (!paperMap.has('equation_library')) {
-        paperMap.set('equation_library', new conn.Y.Array());
-      }
-      // V3.132 — paper-level figure / table libraries for items authored in
-      // the panel before being placed in the doc. The same Y.Map shape as
-      // a section.children figure/table block; placement happens via
-      // placeUnplacedAt() which moves the snapshot into a section.
-      if (!paperMap.has('figure_unplaced')) {
-        paperMap.set('figure_unplaced', new conn.Y.Array());
-      }
-      if (!paperMap.has('table_unplaced')) {
-        paperMap.set('table_unplaced', new conn.Y.Array());
-      }
-      /* V3.645 — per-paper value keys ([!val:KEY] / [@item:KEY]). Same
-       * idempotent create as equation_library above: only materializes
-       * on the first connect after the V3.645 deploy, so existing
-       * papers pick it up without a migration. */
-      if (!paperMap.has('value_library')) {
-        paperMap.set('value_library', new conn.Y.Array());
-      }
-    }, 'init');
+      window.PaperYjs.ensureStructure(conn, { persist: canWriteStructure });
+    }
 
     /* V3.389 — re-run the citation-style init now that the paper is
      * connected, THEN force a full re-render once the family resolves. The
@@ -313,27 +311,55 @@
       conn.yDoc.transact(function () {
         metaY.set('title', new conn.Y.Text(''));
         if (s) metaY.get('title').insert(0, s);
-      }, 'coerce-title');
+      }, canWriteStructure ? 'coerce-title' : 'remote');   // V4.119 — 'remote' = this page only
       titleY = metaY.get('title');
     }
     state.titleY = titleY;
     state.sectionsArr = paperMap.get('sections');
 
     // Always run — probes for the import file (sets hasImportFile for the
-    // Reset button) AND migrates if Yjs is currently empty.
-    await maybeMigrateLegacy();
-    // If still empty (no legacy + first visit) and user can edit, seed the
-    // structure. V3.472 — a paper created by the grant importer carries
-    // `import_seed`; hydrate the prepared section tree from its bundle
-    // instead of the template's empty starter sections. Falls back to the
-    // template if the bundle can't be fetched.
-    if (state.sectionsArr.length === 0 && state.editable) {
-      if (state.meta && state.meta.import_seed) {
-        hydrateFromImport(state.meta.import_seed);
-      } else {
-        seedFromTemplate();
+    // Reset button). V4.119: it only LOOKS; what it finds is seeded below.
+    var legacyTree = await probeLegacyTree();
+    /* V4.119 — seeding (the template's starter sections, a prepared import
+     * bundle — V3.472 `import_seed` — or a legacy tree). It used to run
+     * whenever the sections were empty, which was also true of a paper that
+     * had failed to load, and of the second of two people opening a new paper
+     * together. Now: only a paper with NO history (no saved state, no edit),
+     * on an open the server confirmed, by the ONE client that wins the seed
+     * claim (papers/{id}/yjs_control/seed, a transaction). A paper its author
+     * emptied has history, so it stays empty. */
+    if (state.sectionsArr.length === 0 && canWriteStructure && !conn.hadHistory) {
+      var seedKind = legacyTree ? 'migrate' : ((state.meta && state.meta.import_seed) ? 'import' : 'template');
+      if (await conn.claimSeed(seedKind)) {
+        try {
+          if (legacyTree) {
+            setSaveStatus('Importing from .tex…', 'saving');
+            migrateLegacyTree(legacyTree);
+          } else if (state.meta && state.meta.import_seed) {
+            await hydrateFromImport(state.meta.import_seed);
+          } else {
+            seedFromTemplate();
+          }
+          // The paper's title used to be written when `meta` was created.
+          if (!titleY.toString() && state.meta && state.meta.title) titleY.insert(0, state.meta.title);
+          await conn.flush(15000);
+          await conn.seedDone();
+        } catch (seedErr) {
+          console.warn('[paper-editor] seeding did not finish:', seedErr);
+        }
       }
     }
+
+    /* V4.119 — if a top-level key is ever REPLACED under this page (a tab
+     * still running old code can still do it), everything typed afterwards
+     * would go into an array that no longer exists. Stop and reload onto the
+     * paper as it now is. */
+    _watchStructure(paperMap);
+
+    /* V4.119 — say when the paper is not saved. A write the lab cloud refuses
+     * used to be dropped with a line in the console while the page said
+     * "Connected"; PaperYjs now keeps it, retries, and reports here. */
+    if (conn.onSaveState) conn.onSaveState(_onSaveState);
 
     // Bind the title input to titleY.
     bindYTextToInput(titleY, titleInput, {
@@ -384,13 +410,28 @@
   function renderPlaceholder() {
     contentEl.innerHTML = '<div class="empty-state">Sign in to load this paper.</div>';
   }
+  /* V4.119 — the paper could not be read (see PaperYjs.connect). The page
+   * stays empty on purpose: an empty document that LOOKS loaded is what let a
+   * template be seeded over a real paper. */
+  function renderLoadFailed() {
+    setSaveStatus('Not loaded', 'err');
+    if (addSectionBtn) addSectionBtn.disabled = true;
+    if (appendixBtn) appendixBtn.hidden = true;
+    contentEl.innerHTML = '<div class="empty-state">This paper could not be loaded, so nothing is shown and nothing was changed. ' +
+      '<button type="button" class="btn btn-sm" id="pe-load-retry">Try again</button></div>';
+    var b = document.getElementById('pe-load-retry');
+    if (b) b.addEventListener('click', function () { window.location.reload(); });
+  }
 
   /* ── Migration (Phase A → Yjs) ── */
 
-  async function maybeMigrateLegacy() {
+  /* V4.119 — split in two. This half only LOOKS: it sets hasImportFile (for
+   * the "Reset & re-import" button) and returns the tree to migrate, or null.
+   * connectAndRender decides whether it may be written (the seed claim). */
+  async function probeLegacyTree() {
     if (!firebridge.isAdmin() && !firebridge.isLeadAuthor(state.meta)) {
       // Non-admin coauthors wait for the lead author's migration to propagate.
-      return;
+      return null;
     }
 
     // Always check for an import file from scripts/import_tex_paper.py —
@@ -420,25 +461,24 @@
 
     // Source 2: the import file we just probed.
     if (!legacy || !legacy.tree || !Array.isArray(legacy.tree.sections) || !legacy.tree.sections.length) {
-      if (hasImportFile) {
-        legacy = { tree: importDoc.tree };
-        setSaveStatus('Importing from .tex…', 'saving');
-      }
+      if (hasImportFile) legacy = { tree: importDoc.tree };
     }
 
     if (!legacy || !legacy.tree || !Array.isArray(legacy.tree.sections) || !legacy.tree.sections.length) {
-      return;
+      return null;
     }
-    // Don't overwrite an already-populated Yjs doc — the Reset button is
-    // the only path that should clear and re-import.
-    if (state.sectionsArr.length > 0) {
-      return;
-    }
+    return legacy.tree;
+  }
+
+  /* The half that writes. Never overwrites a populated doc — the Reset button
+   * is the only path that clears and re-imports. */
+  function migrateLegacyTree(tree) {
+    if (state.sectionsArr.length > 0) return;
     state.conn.yDoc.transact(function () {
-      if (!state.titleY.toString() && legacy.tree.meta && legacy.tree.meta.title) {
-        state.titleY.insert(0, legacy.tree.meta.title);
+      if (!state.titleY.toString() && tree.meta && tree.meta.title) {
+        state.titleY.insert(0, tree.meta.title);
       }
-      legacy.tree.sections.forEach(function (sec) {
+      tree.sections.forEach(function (sec) {
         appendSectionFromTree(state.sectionsArr, sec);
       });
     }, 'migrate-from-phaseA');
@@ -585,8 +625,8 @@
    * This is the reusable paper-import seam (the GELS NSF CAREER bundle is
    * the first user; general markdown/JSON import-export builds on it). */
   function hydrateFromImport(importId) {
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(String(importId || ''))) { seedFromTemplate(); return; }
-    _loadImportPackage(importId)
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(String(importId || ''))) { seedFromTemplate(); return Promise.resolve(); }
+    return _loadImportPackage(importId)
       .then(function (pkg) { return _hydrateBundle(pkg); })
       .catch(function (e) {
         console.warn('[paper-editor] import hydrate failed (' + (e && e.message) + '); using template.');
@@ -1714,6 +1754,7 @@
   function deleteBlock(sectionId, blockId) {
     var hit = findSection(sectionId);
     if (!hit) return;
+    if (_refuseIfOthersIn([blockId], 'this paragraph', 'deleted')) return;   // V4.119
     var children = hit.map.get('children');
     state.conn.yDoc.transact(function () {
       var arr = children.toArray();
@@ -1848,6 +1889,34 @@
     parent.set(key, snap);
   }
 
+  /* V4.119 — a move deletes the paragraph and re-creates it (Yjs 13 has no
+   * move), so whatever a co-author types into it at that moment is lost, and
+   * two people moving one paragraph leave it in the paper twice. Until moves
+   * are done another way, a paragraph or section someone ELSE is writing in
+   * stays where it is, and the page says who. */
+  function _othersWritingIn(blockIds) {
+    var names = [];
+    (state.presenceList || []).forEach(function (p) {
+      if (p.isSelf || !p.focusBlockId) return;
+      var n = p.name || 'Someone';
+      if (blockIds.indexOf(p.focusBlockId) >= 0 && names.indexOf(n) < 0) names.push(n);
+    });
+    return names;
+  }
+  function _refuseIfOthersIn(blockIds, what, verb) {
+    var names = _othersWritingIn(blockIds);
+    if (!names.length) return false;
+    var msg = names.join(' and ') + (names.length > 1 ? ' are' : ' is') + ' writing in ' + what +
+      '. It cannot be ' + verb + ' until they have finished: what they are typing would be lost.';
+    if (window.TOAST && window.TOAST.info) window.TOAST.info(msg);
+    else setSaveStatus(msg, 'err');
+    return true;
+  }
+  function _blockIdsOf(secMap) {
+    var ch = secMap && secMap.get('children');
+    return ch ? ch.toArray().map(function (b) { return b.get('id'); }) : [];
+  }
+
   function moveBlockWithinSection(sectionId, blockId, targetIdx) {
     var hit = findSection(sectionId);
     if (!hit) return;
@@ -1857,6 +1926,7 @@
     if (targetIdx < 0) targetIdx = 0;
     if (targetIdx > children.length) targetIdx = children.length;
     if (targetIdx === idx || targetIdx === idx + 1) return;
+    if (_refuseIfOthersIn([blockId], 'this paragraph', 'moved')) return;
     var Y = state.Y;
     state.conn.yDoc.transact(function () {
       var srcMap = children.get(idx);
@@ -2145,6 +2215,7 @@
     if (srcIdx < 0) return false;
     if (dstIdx < 0) dstIdx = 0;
     if (dstIdx > dstChildren.length) dstIdx = dstChildren.length;
+    if (_refuseIfOthersIn([blockId], 'this paragraph', 'moved')) return false;
     var Y = state.Y;
     state.conn.yDoc.transact(function () {
       var snapshot = _snapshotBlockMap(srcChildren.get(srcIdx));
@@ -2219,6 +2290,7 @@
     var idx = hit.idx;
     var target = idx + delta;
     if (target < 0 || target >= state.sectionsArr.length) return;
+    if (_refuseIfOthersIn(_blockIdsOf(hit.map), 'this section', 'moved')) return;
     state.conn.yDoc.transact(function () {
       // Snapshot the moving section into a plain JS tree, delete the old
       // Y.Map, then re-insert at target via attach-then-mutate.
@@ -2651,6 +2723,80 @@
     } catch (err) {
       console.warn('[paper-editor] Title sync to papers.json failed:', err.message);
     }
+  }
+
+  /* V4.119 — what PaperYjs reports about writing. Quiet while all is well:
+   * "Saving…" shows only when a write has been pending for a while (a slow or
+   * absent connection) and "Saved" only after that or after a refusal. "Not
+   * saved" shows at once, with the reason under the top bar, and stays until
+   * the edits are written. */
+  var _saveShown = '';
+  var _savingTimer = null;
+  var _notSavedEl = null;
+  function _onSaveState(s) {
+    if (_savingTimer) { clearTimeout(_savingTimer); _savingTimer = null; }
+    if (s.state === 'error') {
+      _saveShown = 'error';
+      setSaveStatus('Not saved', 'err');
+      if (saveStateEl) saveStateEl.title = s.message || '';
+      if (!_notSavedEl && readonlyBanner && readonlyBanner.parentNode) {
+        _notSavedEl = document.createElement('div');
+        _notSavedEl.className = 'pe-readonly-banner pe-notsaved-banner';
+        _notSavedEl.setAttribute('role', 'alert');
+        readonlyBanner.parentNode.insertBefore(_notSavedEl, readonlyBanner.nextSibling);
+      }
+      if (_notSavedEl) { _notSavedEl.textContent = 'Not saved: ' + (s.message || ''); _notSavedEl.hidden = false; }
+      return;
+    }
+    if (s.state === 'saving') {
+      _savingTimer = setTimeout(function () {
+        _savingTimer = null;
+        _saveShown = 'saving';
+        setSaveStatus('Saving…', 'saving');
+      }, 1500);
+      return;
+    }
+    if (_notSavedEl) _notSavedEl.hidden = true;
+    if (saveStateEl) saveStateEl.title = '';
+    if (_saveShown) { _saveShown = ''; setSaveStatus('Saved', 'saved'); }
+  }
+
+  /* V4.119 — the paper map's top-level keys must stay the objects this page
+   * bound to. If one is replaced (a tab on code from before V4.119 can still
+   * do that to a paper it failed to load), what is typed here afterwards
+   * would land in an array that is no longer part of the paper. Hand over
+   * what is pending and reload onto the paper as it now is; if that happens
+   * twice within a minute, stop and say so. */
+  var _structReplaced = false;
+  function _watchStructure(paperMap) {
+    var held = {};
+    window.PaperYjs.STRUCTURE.forEach(function (sp) { held[sp.key] = paperMap.get(sp.key); });
+    paperMap.observe(function (ev) {
+      var replaced = false;
+      ev.keysChanged.forEach(function (k) {
+        if (!Object.prototype.hasOwnProperty.call(held, k)) return;
+        var now = paperMap.get(k);
+        if (held[k] && now !== held[k]) replaced = true;
+        if (!held[k]) held[k] = now;
+      });
+      if (replaced) _onStructureReplaced();
+    });
+  }
+  function _onStructureReplaced() {
+    if (_structReplaced) return;
+    _structReplaced = true;
+    var key = 'pe-struct-reload:' + state.paperId;
+    var last = 0;
+    try { last = parseInt(sessionStorage.getItem(key) || '0', 10) || 0; } catch (e) {}
+    if (Date.now() - last < 60000) {
+      showReadonlyBanner('This paper was replaced underneath this page a second time. Do not write here: reload the page, and tell Alex.');
+      return;
+    }
+    showReadonlyBanner('This paper was changed underneath this page on another device. Reloading to show it as it is now…');
+    try { sessionStorage.setItem(key, String(Date.now())); } catch (e) {}
+    var go = function () { window.location.reload(); };
+    try { Promise.resolve(state.conn && state.conn.flush ? state.conn.flush(3000) : null).then(go, go); }
+    catch (e) { go(); }
   }
 
   /* ── Save status (Yjs auto-syncs; we just surface "connected/error") ── */
@@ -3805,9 +3951,27 @@
     resolveBtn.className = 'pe-comment-action';
     resolveBtn.textContent = c.resolved ? 'Reopen' : 'Resolve';
     resolveBtn.addEventListener('click', function () {
+      /* V4.119 — any author of the paper may resolve or reopen (the rule was
+       * the comment's writer or an admin only, and a refusal showed nothing). */
+      var me = firebridge.getUser();
+      var patch = { resolved: !c.resolved, modifiedAt: firebase.firestore.FieldValue.serverTimestamp() };
+      if (!c.resolved) {
+        patch.resolvedBy = (me && me.uid) || '';
+        patch.resolvedAt = firebase.firestore.FieldValue.serverTimestamp();
+      }
+      resolveBtn.disabled = true;
       firebridge.db().collection('papers').doc(state.paperId)
         .collection('comments').doc(c.id)
-        .update({ resolved: !c.resolved, modifiedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        .update(patch)
+        .catch(function (err) {
+          resolveBtn.disabled = false;
+          var why = (err && err.code === 'permission-denied')
+            ? 'only an author of the paper, the comment\'s writer or an admin can do that'
+            : ((err && err.message) || 'unknown error');
+          setSaveStatus('Comment not ' + (c.resolved ? 'reopened' : 'resolved'), 'err');
+          if (saveStateEl) saveStateEl.title = why;
+          if (window.TOAST && window.TOAST.error) window.TOAST.error('Could not ' + (c.resolved ? 'reopen' : 'resolve') + ' the comment', { detail: why });
+        });
     });
     actions.appendChild(resolveBtn);
     var user = firebridge.getUser();
@@ -4474,6 +4638,9 @@
       }
       // 2. Delete the snapshot doc.
       await paperRef.collection('yjs_snapshot').doc('state').delete().catch(function () {});
+      // 2b. V4.119 — and the seed claim: with it in place the reload would
+      // find "already seeded" and leave the paper empty.
+      await paperRef.collection('yjs_control').doc('seed').delete().catch(function () {});
       // 3. Clear our own presence (others will time out via stale check).
       var uid = firebridge.getUser().uid;
       await paperRef.collection('presence').doc(uid).delete().catch(function () {});

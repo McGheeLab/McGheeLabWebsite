@@ -1,0 +1,105 @@
+/* V4.119 — rules for the seed claim and for resolving a comment.
+ *
+ *   papers/{id}/yjs_control/seed   the ONE client that may seed a brand-new
+ *                                  paper; taken in a transaction by an author
+ *   papers/{id}/comments/{c}       any AUTHOR of the paper may resolve or
+ *                                  reopen; the body stays its writer's
+ *
+ * Setup + run (same harness as paper-checkout-rules.test.mjs):
+ *   cd scripts/tests
+ *   JAVA_HOME=/opt/homebrew/opt/openjdk@21 PATH=$JAVA_HOME/bin:$PATH \
+ *     firebase emulators:exec --only firestore --project demo-mcgheelab-paper \
+ *     "node paper-sync-rules.test.mjs"
+ *
+ * Output marks: ok / HOLE (allowed, should deny) / BREAK (denied, should allow).
+ */
+import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { readFileSync } from 'node:fs';
+import { doc, setDoc, updateDoc, deleteDoc, getDoc, serverTimestamp, Timestamp, setLogLevel } from 'firebase/firestore';
+
+setLogLevel('silent');
+
+const RULES = new URL('../../firestore.rules', import.meta.url).pathname;
+const env = await initializeTestEnvironment({
+  projectId: 'demo-mcgheelab-paper',
+  firestore: { rules: readFileSync(RULES, 'utf8'), host: '127.0.0.1', port: 8199 }
+});
+
+let ok = 0, holes = 0, breaks = 0;
+async function mustAllow(name, fn) {
+  try { await fn(); console.log('  ok    ' + name); ok++; }
+  catch (e) { console.log('  BREAK ' + name + '  — ' + (e.code || e.message)); breaks++; }
+}
+async function mustDeny(name, fn) {
+  try { await fn(); console.log('  HOLE  ' + name); holes++; }
+  catch (e) { console.log('  ok    ' + name); ok++; }
+}
+
+const lead   = env.authenticatedContext('lead').firestore();
+const coau   = env.authenticatedContext('coau').firestore();
+const mentor = env.authenticatedContext('mentor').firestore();
+const admin  = env.authenticatedContext('admin').firestore();
+const other  = env.authenticatedContext('other').firestore();   // lab member, not on the paper
+const anon   = env.unauthenticatedContext().firestore();
+
+const PAPER = 'granule-coating';
+const seedDoc = (db) => doc(db, `papers/${PAPER}/yjs_control/seed`);
+const comment = (db, id) => doc(db, `papers/${PAPER}/comments/${id}`);
+async function raw(fn) { await env.withSecurityRulesDisabled(async (ctx) => { await fn(ctx.firestore()); }); }
+
+await raw(async (d) => {
+  for (const u of ['lead', 'coau', 'mentor', 'other']) await setDoc(doc(d, 'users/' + u), { role: 'editor' });
+  await setDoc(doc(d, 'users/admin'), { role: 'admin' });
+  await setDoc(doc(d, `papers/${PAPER}`), { authorUids: ['lead', 'coau'], mentorUids: ['mentor'], title: 'Granule coating', status: 'drafting', checkedOutByUid: null });
+});
+const claim = (uid) => ({ by: uid, at: serverTimestamp(), kind: 'template', done: false });
+
+console.log('\n── the seed claim: who may take it ──');
+await mustDeny ('a mentor takes it',                         () => setDoc(seedDoc(mentor), claim('mentor')));
+await mustDeny ('a lab member not on the paper takes it',    () => setDoc(seedDoc(other), claim('other')));
+await mustDeny ('signed out',                                () => setDoc(seedDoc(anon), claim('x')));
+await mustDeny ('an author takes it in someone else\'s name', () => setDoc(seedDoc(coau), claim('lead')));
+await mustDeny ('an author takes it with a time of their own', () => setDoc(seedDoc(coau), { by: 'coau', at: Timestamp.fromMillis(Date.now() - 3600000), kind: 'template', done: false }));
+await mustAllow('an author takes it',                        () => setDoc(seedDoc(lead), claim('lead')));
+await mustAllow('a mentor reads it',                         () => getDoc(seedDoc(mentor)));
+await mustDeny ('a lab member not on the paper reads it',    () => getDoc(seedDoc(other)));
+
+console.log('\n── while it is fresh, only its holder writes it ──');
+await mustDeny ('a co-author takes a fresh claim over',      () => setDoc(seedDoc(coau), claim('coau')));
+await mustDeny ('a co-author marks it done',                 () => updateDoc(seedDoc(coau), { done: true }));
+await mustDeny ('the holder hands it to someone else',       () => updateDoc(seedDoc(lead), { by: 'coau' }));
+await mustAllow('the holder marks it done',                  () => setDoc(seedDoc(lead), { done: true, doneAt: serverTimestamp() }, { merge: true }));
+await mustDeny ('an author deletes it',                      () => deleteDoc(seedDoc(lead)));
+
+console.log('\n── a finished claim is final; an abandoned one may be taken over ──');
+await raw(async (d) => { await setDoc(seedDoc(d), { by: 'lead', at: Timestamp.fromMillis(Date.now() - 10 * 60000), kind: 'template', done: true }); });
+await mustDeny ('a co-author takes over a FINISHED claim, however old', () => setDoc(seedDoc(coau), claim('coau')));
+await raw(async (d) => { await setDoc(seedDoc(d), { by: 'lead', at: Timestamp.fromMillis(Date.now() - 60000), kind: 'template', done: false }); });
+await mustDeny ('a co-author takes over an unfinished claim one minute old', () => setDoc(seedDoc(coau), claim('coau')));
+await raw(async (d) => { await setDoc(seedDoc(d), { by: 'lead', at: Timestamp.fromMillis(Date.now() - 3 * 60000), kind: 'template', done: false }); });
+await mustDeny ('a mentor takes over an abandoned claim',    () => setDoc(seedDoc(mentor), claim('mentor')));
+await mustDeny ('a co-author takes it over in the old holder\'s name', () => setDoc(seedDoc(coau), claim('lead')));
+await mustAllow('a co-author takes over an unfinished claim three minutes old', () => setDoc(seedDoc(coau), claim('coau')));
+await mustAllow('an admin deletes it (Reset & re-import)',   () => deleteDoc(seedDoc(admin)));
+
+console.log('\n── comments: any author resolves; the body stays its writer\'s ──');
+await raw(async (d) => {
+  await setDoc(comment(d, 'c-mentor'), { blockId: 'b1', body: 'Tighten this.', authorUid: 'mentor', authorName: 'M', resolved: false, createdAt: Timestamp.now(), modifiedAt: Timestamp.now() });
+  await setDoc(comment(d, 'c-lead'),   { blockId: 'b1', body: 'Cite here.',    authorUid: 'lead',   authorName: 'L', resolved: false, createdAt: Timestamp.now(), modifiedAt: Timestamp.now() });
+});
+await mustAllow('a co-author resolves the mentor\'s comment (as V4.119 writes it)', () => updateDoc(comment(coau, 'c-mentor'), { resolved: true, resolvedBy: 'coau', resolvedAt: serverTimestamp(), modifiedAt: serverTimestamp() }));
+await mustAllow('a co-author reopens it (as a page from before V4.119 writes it)',   () => updateDoc(comment(coau, 'c-mentor'), { resolved: false, modifiedAt: serverTimestamp() }));
+await mustDeny ('a co-author rewrites the mentor\'s words',     () => updateDoc(comment(coau, 'c-mentor'), { body: 'Looks fine.' }));
+await mustDeny ('a co-author resolves AND rewrites in one write', () => updateDoc(comment(coau, 'c-mentor'), { resolved: true, body: 'Looks fine.' }));
+await mustDeny ('a co-author takes the comment as their own',   () => updateDoc(comment(coau, 'c-mentor'), { authorUid: 'coau' }));
+await mustDeny ('a co-author deletes the mentor\'s comment',    () => deleteDoc(comment(coau, 'c-mentor')));
+await mustDeny ('a mentor resolves an author\'s comment',       () => updateDoc(comment(mentor, 'c-lead'), { resolved: true, modifiedAt: serverTimestamp() }));
+await mustAllow('a mentor resolves their own',                  () => updateDoc(comment(mentor, 'c-mentor'), { resolved: true, modifiedAt: serverTimestamp() }));
+await mustAllow('a mentor edits their own words',               () => updateDoc(comment(mentor, 'c-mentor'), { body: 'Tighten this, please.' }));
+await mustDeny ('a lab member not on the paper resolves',       () => updateDoc(comment(other, 'c-lead'), { resolved: true, modifiedAt: serverTimestamp() }));
+await mustAllow('an admin edits any comment',                   () => updateDoc(comment(admin, 'c-lead'), { body: 'Cite here (see Fig. 2).' }));
+await mustAllow('its writer deletes their own',                 () => deleteDoc(comment(lead, 'c-lead')));
+
+console.log(`\n${ok} ok, ${holes} holes, ${breaks} breaks`);
+await env.cleanup();
+process.exit(holes || breaks ? 1 : 0);

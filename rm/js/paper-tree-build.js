@@ -194,15 +194,25 @@
     opts = opts || {};
     var filter = opts.sectionFilter || function () { return true; };
 
-    if (!paperMap.has('meta')) {
-      paperMap.set('meta', new Y.Map());
-      paperMap.get('meta').set('title', new Y.Text(''));
+    /* V4.119 — the top-level keys. In the browser they are PaperYjs's fixed
+     * structs (see paper-yjs.js: two clients that each `set` a fresh array
+     * for the same key delete one another's). The plain `set` below remains
+     * for a bare Y.Doc with no provider around it (the Node round-trip tests,
+     * a throwaway document). */
+    var PY = (typeof window !== 'undefined') ? window.PaperYjs : null;
+    if (PY && PY.ensureStructureIn && paperMap.doc) {
+      PY.ensureStructureIn(Y, paperMap.doc, true);
+    } else {
+      if (!paperMap.has('meta')) {
+        paperMap.set('meta', new Y.Map());
+        paperMap.get('meta').set('title', new Y.Text(''));
+      }
+      if (!paperMap.has('sections')) paperMap.set('sections', new Y.Array());
+      if (!paperMap.has('equation_library')) paperMap.set('equation_library', new Y.Array());
+      if (!paperMap.has('figure_unplaced')) paperMap.set('figure_unplaced', new Y.Array());
+      if (!paperMap.has('table_unplaced')) paperMap.set('table_unplaced', new Y.Array());
+      if (!paperMap.has('value_library')) paperMap.set('value_library', new Y.Array());   // V3.742
     }
-    if (!paperMap.has('sections')) paperMap.set('sections', new Y.Array());
-    if (!paperMap.has('equation_library')) paperMap.set('equation_library', new Y.Array());
-    if (!paperMap.has('figure_unplaced')) paperMap.set('figure_unplaced', new Y.Array());
-    if (!paperMap.has('table_unplaced')) paperMap.set('table_unplaced', new Y.Array());
-    if (!paperMap.has('value_library')) paperMap.set('value_library', new Y.Array());   // V3.742
 
     var titleStr = (bundle.tree && bundle.tree.meta && bundle.tree.meta.title) ||
       (bundle.paper && bundle.paper.title) || (bundle.title) || '';

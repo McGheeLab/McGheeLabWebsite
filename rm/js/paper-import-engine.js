@@ -185,6 +185,18 @@
       await conn.ready;
       var Y = conn.Y, paperMap = conn.yDoc.getMap('paper');
 
+      /* V4.119 — an import rebuilds the paper, so it must start from what the
+       * server holds, not from this browser's cached copy; the top-level keys
+       * are made before the build (never inside it); and a NEW paper's import
+       * takes the seed claim, so an editor page opened at the same moment
+       * does not seed the template beside it. */
+      if (conn.serverConfirmed === false) {
+        throw new Error('The import needs the lab cloud, and it cannot be reached. Reconnect and import again.');
+      }
+      if (window.PaperYjs.ensureStructure) window.PaperYjs.ensureStructure(conn, { persist: true });
+      var seedClaimed = false;
+      if (!isUpdate && conn.claimSeed && conn.hadHistory === false) seedClaimed = await conn.claimSeed('import');
+
       // 1. Sections (narrative + references; grant-doc kinds filtered out).
       report('sections', 0, 1, isUpdate ? 'Replacing sections…' : 'Building sections…');
       conn.yDoc.transact(function () {
@@ -199,6 +211,7 @@
         });
       }, 'import-build');
       report('sections', 1, 1, isUpdate ? 'Sections replaced' : 'Sections built');
+      if (seedClaimed) { await conn.flush(15000); await conn.seedDone(); }
 
       var part = _partition(manifest);
 
@@ -300,8 +313,10 @@
       report('done', 1, 1, 'Import complete');
       return { ok: true, figures: Object.keys(remap).length, grantDocs: grantEntries.length, refItemIds: refItemIds };
     } finally {
-      // Flush pending Yjs updates to Firestore, then close.
-      try { conn.disconnect(); } catch (e) { /* ignore */ }
+      // Flush pending Yjs updates to Firestore, then close. V4.119 —
+      // disconnect() resolves when the last edit is written; it used to be
+      // fired and forgotten, so the tail of an import could be lost.
+      try { await conn.disconnect(); } catch (e) { /* ignore */ }
     }
   }
 
