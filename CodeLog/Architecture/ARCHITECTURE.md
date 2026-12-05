@@ -1,6 +1,8 @@
 # Architecture
 
-**Version:** V4.151 (Workflows are pages with tabs: new `rm/pages/workflow.html` + `rm/js/workflow-page.js` (`WORKFLOW_PAGE`) and `rm/js/frame-host.js` (`FRAME_HOST`, the framed-tab rules shared with Lab Management). nav.js `NAV_WF`; one list of seeds, `_WF_DEFAULT_SEEDS`, which page-registry.js reads; optional `tabs` / `home` / `gate` / `retired` on a workflow; `wf:` pins on the bar. Chip mode and the workflow shell are retired (`workflow-shell.html` redirects). No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
+**Version:** V4.152 (The Student research workflow; new `rm/pages/outcomes.html` + `rm/js/outcomes.js` (`OUTCOMES`): one person's My Week items for a week by outcome, `?who&week&view=week`, one `dayPlans` query. pmr.js `?uid=`, team-focus.js `?view=`. No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
+
+**Prior:** V4.151 (Workflows are pages with tabs: new `rm/pages/workflow.html` + `rm/js/workflow-page.js` (`WORKFLOW_PAGE`) and `rm/js/frame-host.js` (`FRAME_HOST`, the framed-tab rules shared with Lab Management). nav.js `NAV_WF`; one list of seeds, `_WF_DEFAULT_SEEDS`, which page-registry.js reads; optional `tabs` / `home` / `gate` / `retired` on a workflow; `wf:` pins on the bar. Chip mode and the workflow shell are retired (`workflow-shell.html` redirects). No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
 
 **Prior:** V4.150 (Feeder grants: `links.feeds_grant_ids[]` on a grant card, the larger grant's feeders derived (`RESEARCH_DATA.feedsInto` / `feedersOf`); `rm/js/lab-grants.js` shows "Feeds into" / "Feeder grant" on the Grants rows and in the grant review's Funding & compliance, and sets it under Details. New `scripts/seed_grant_card.js` (run by Alex) puts a grant on the map from a card file kept beside the proposal in the Writing repository (first use: the submitted UACC IPA, a feeder of the CRC R01). No rules change. Plan: [V4.150_feeder_grants.md](../ClaudesPlan/V4.150_feeder_grants.md))
 
@@ -1248,6 +1250,11 @@ on workflow.html; every other page clears it. Events: `rm:wf:state-change` (over
 **Person picker.** Admin: `users` minus guests, alumni and self; a mentor: `users` where `mentor_uids` array-contains
 them; cached 10 minutes in sessionStorage `rm.wf.roster.v1`. The parameter per page: team-focus `uid`, pmr `uid`,
 outcomes `who`; my-week becomes `outcomes.html?view=week&who=`. Other pages carry a note that they show your own.
+
+**Outcomes (V4.152).** [rm/js/outcomes.js](../../rm/js/outcomes.js) (`OUTCOMES`) reads one person's
+`userData/{uid}/dayPlans` for a week (one `date` range query, the same read as `pmr-week-assemble.js`) and groups the
+items by outcome: Result, Barrier, No result, No outcome yet. Read-only. pmr.js opens `?uid=` through `switchToUser`
+when `canViewUid`; team-focus.js takes `?view=semester|week|month`.
 
 ## Navigation: one bar everywhere (V3.809)
 

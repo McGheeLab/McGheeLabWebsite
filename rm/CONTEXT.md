@@ -193,6 +193,10 @@
 - **What it is** — "Viewing" at the top of a workflow page, for admins (every lab member) and mentors (their mentees): the tabs that can show another person's work show it; the others say they show your own.
 - **Avoid** — "impersonate", "view as" (nothing is done as that person; the reads are the ones the rules already allow).
 
+### Outcomes (V4.152)
+- **What it is** — `rm/pages/outcomes.html`: one person's My Week items for a week, grouped by what came of them (Result, Barrier, No result, No outcome yet). The Results step of Student research. Read-only; outcomes are recorded in My Week.
+- **Avoid** — "results page" (results also means a My Week outcome kind), "PMR" (the PMR is the synthesis written from them).
+
 ---
 
 ## Multi-tenant gating

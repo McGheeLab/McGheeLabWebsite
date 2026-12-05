@@ -236,7 +236,7 @@
    "id": "rm.my-week",
    "name": "My Week",
    "side": "rm",
-   "summary": "Plan the week once: focus, protocol, equipment and tasks combine into steps that fan out to huddle, bookings, notebook and tracker; outcomes are required.",
+   "summary": "Plan the week once: focus, protocol, equipment and tasks combine into steps that fan out to huddle, bookings, notebook and tracker; outcomes are required. V4.152: Outcomes (outcomes.html) shows one person's items for a week by what came of them, read-only; the Results step of the Student research workflow.",
    "keywords": [
     "week",
     "plan",
@@ -247,7 +247,9 @@
     "day",
     "weekly",
     "did-it",
-    "skipped"
+    "skipped",
+    "outcomes",
+    "results logged"
    ],
    "paths": [
     "rm/js/my-week.js",
@@ -256,7 +258,11 @@
     "rm/js/draft-focus-bridge.js",
     "rm/pages/my-week.html",
     "rm/pages/my-day.html",
-    "rm/css/my-week.css"
+    "rm/css/my-week.css",
+    "rm/pages/outcomes.html",
+    "rm/js/outcomes.js",
+    "rm/css/outcomes.css",
+    "scripts/tests/outcomes.*.mjs"
    ],
    "related": [
     "rm.pmr",

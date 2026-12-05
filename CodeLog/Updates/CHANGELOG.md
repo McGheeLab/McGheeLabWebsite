@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.152] — 2026-12-05 — Student research, and Outcomes
+
+Plan: [CodeLog/ClaudesPlan/V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md).
+Alex: "I ask students to use the lab foci as a reference point to plan my week, then they get together in the huddle …
+then they do the experiments and their results should be logged, these results should go into the PMR as a synthesis
+of their work"; "lab vision can be to the left of a students semester". No rules change.
+
+### Added
+- Workflow **Student research** (opens on My Week): Lab vision · Semester · Week (My Week, Weekly focus, Tasks) ·
+  Huddle (Huddle, Calendar, Scheduler, Meetings) · Results (Outcomes, My actions, Tracker) · PMR · Lab progress. Lab
+  vision and Lab progress are Lab Management's Vision & semester, split (`part=vision`, `part=progress`). The seed is in
+  nav.js (committed with V4.151).
+- `rm/pages/outcomes.html`, `rm/js/outcomes.js` (`OUTCOMES`), `rm/css/outcomes.css`: one person's My Week items for a
+  week, grouped by what came of them (Result, Barrier, No result, No outcome yet), with the cards and notebook entries
+  each outcome links. `?who=<uid>&week=<any day>`; `&view=week` shows the week by day, read-only (the workflow page's
+  My Week for another person). On your own week an item with no outcome links to My Week. One `dayPlans` query per
+  week shown, under the existing rule (owner, mentors, admin).
+
+### Changed
+- `rm/js/pmr.js`: `?uid=` opens that person's PMR when you may view it. `rm/js/team-focus.js`: `?view=semester|week|month`.
+
+### Tests
+- New `scripts/tests/outcomes.test.mjs` (30 checks: week range, grouping, sorting, in a vm) and
+  `outcomes.run.mjs` / `outcomes.browser.mjs` (24 checks: the page over a stub, your own week and another person's).
+
 ## [V4.151] — 2026-12-05 — A workflow is a page with tabs
 
 Plan: [CodeLog/ClaudesPlan/V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md) (one plan for V4.151–V4.153).

@@ -5278,6 +5278,11 @@
       // appears in the "📥 Assigned by teammates" group within seconds,
       // not on next 30-min cache TTL.
       attachAssignedTasksLiveSync();
+      // V4.152 — ?uid= opens that person's PMR (the workflow page's person
+      // picker). Only someone you may view (admin, or their mentor); else
+      // your own stays. switchToUser re-renders the rail and the live sync.
+      const askedUid = new URLSearchParams(location.search).get('uid');
+      if (askedUid && askedUid !== state.user.uid && canViewUid(askedUid)) await switchToUser(askedUid);
     } catch (err) {
       console.error('[pmr] boot failed:', err);
       showBootError('boot', err);

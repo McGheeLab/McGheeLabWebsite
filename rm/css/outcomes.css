@@ -1,0 +1,115 @@
+/* outcomes.css — V4.152: the Outcomes page (rm/js/outcomes.js). Tokens only,
+ * so light and dark both follow tokens.css. One column under 640px. */
+
+#outcomes-root { max-width: 900px; margin: 0 auto; }
+
+/* ── header: whose week, the week picker, the view toggle ───────── */
+.oc-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.oc-who { font-weight: 600; font-size: var(--fs-lg, 17px); color: var(--text); margin-right: auto; }
+.oc-weekbar { display: inline-flex; align-items: center; gap: var(--sp-1, 4px); }
+.oc-week { font-size: var(--fs-sm, 13px); color: var(--text); min-width: 9.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.oc-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text);
+  padding: 4px 10px; font-size: var(--fs-sm, 13px); cursor: pointer;
+  min-height: var(--tap-min-compact, 32px);
+}
+.oc-btn:hover { border-color: var(--primary); color: var(--primary); }
+.oc-btn.oc-icon { padding: 4px 6px; }
+.oc-btn .hi { font-size: 16px; }
+
+.oc-views {
+  display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden;
+  background: var(--surface);
+}
+.oc-view {
+  border: 0; background: transparent; color: var(--text-muted);
+  padding: 4px 14px; font-size: var(--fs-sm, 13px); font-weight: 500; cursor: pointer;
+  min-height: var(--tap-min-compact, 32px);
+}
+.oc-view.active { background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary); }
+
+/* ── states ─────────────────────────────────────────────────────── */
+.oc-loading, .oc-empty, .oc-day-empty { color: var(--text-muted); font-size: var(--fs-sm, 13px); padding: var(--sp-3) 0; }
+.oc-day-empty { padding: var(--sp-1, 4px) 0; }
+.oc-error {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border); border-radius: 10px; padding: var(--sp-2) var(--sp-3);
+  background: color-mix(in srgb, var(--amber, #d97706) 9%, var(--surface));
+  color: var(--text); font-size: var(--fs-sm, 13px);
+}
+
+/* ── tallies ───────────────────────────────────────────────────── */
+.oc-tallies { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.oc-tally {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--border); border-radius: 999px; padding: 3px 12px;
+  background: var(--surface); color: var(--text-muted); font-size: var(--fs-sm, 13px);
+}
+.oc-tally b { color: var(--text); font-weight: 600; }
+.oc-tally .hi { font-size: 15px; }
+
+/* Outcome colours: a result is good news, a barrier a warning, the rest muted. */
+.oc-k-result   { --oc-tone: var(--green, #16a34a); }
+.oc-k-barrier  { --oc-tone: var(--amber, #d97706); }
+.oc-k-no_result{ --oc-tone: var(--text-muted); }
+.oc-k-waiting  { --oc-tone: var(--text-muted); }
+.oc-tally .hi, .oc-group-title .hi, .oc-mark .hi { color: var(--oc-tone); }
+
+/* ── groups and items ──────────────────────────────────────────── */
+.oc-group { margin-bottom: var(--sp-4, 20px); }
+.oc-group-title, .oc-day-title {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 0 var(--sp-2); font-size: var(--fs-sm, 13px); font-weight: 600;
+  text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted);
+}
+.oc-count {
+  font-size: var(--fs-xs, 12px); font-weight: 600; letter-spacing: 0;
+  border-radius: 999px; padding: 0 7px; background: color-mix(in srgb, var(--oc-tone) 14%, transparent); color: var(--text);
+}
+.oc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.oc-item {
+  display: flex; align-items: flex-start; gap: var(--sp-2);
+  border: 1px solid var(--border); border-left: 3px solid var(--oc-tone);
+  border-radius: 10px; padding: var(--sp-2) var(--sp-3);
+  background: var(--surface);
+}
+.oc-type { flex: none; color: var(--text-muted); padding-top: 2px; }
+.oc-type .hi { font-size: 16px; }
+.oc-body { flex: 1 1 auto; min-width: 0; }
+.oc-title { display: flex; align-items: center; gap: 6px; font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+.oc-mark { display: inline-flex; flex: none; }
+.oc-mark .hi { font-size: 15px; }
+.oc-meta { font-size: var(--fs-xs, 12px); color: var(--text-muted); margin-top: 2px; }
+.oc-summary { font-size: var(--fs-sm, 13px); color: var(--text); margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.oc-lead { font-weight: 600; }
+.oc-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.oc-link {
+  display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px;
+  font-size: var(--fs-xs, 12px); color: var(--primary); text-decoration: none; max-width: 100%;
+}
+.oc-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-link:hover { border-color: var(--primary); }
+.oc-link .hi { font-size: 13px; flex: none; }
+.oc-record { display: inline-block; margin-top: 6px; font-size: var(--fs-sm, 13px); color: var(--primary); font-weight: 600; }
+.oc-thumb { flex: none; }
+.oc-thumb img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); display: block; }
+
+/* ── the week by day ───────────────────────────────────────────── */
+.oc-days { display: flex; flex-direction: column; gap: var(--sp-3); }
+.oc-day.oc-today .oc-day-title { color: var(--primary); }
+.oc-today-tag {
+  font-size: var(--fs-xs, 12px); text-transform: none; letter-spacing: 0;
+  border-radius: 999px; padding: 0 8px; background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+@media (max-width: 640px) {
+  .oc-who { flex-basis: 100%; }
+  .oc-week { min-width: 0; }
+  .oc-thumb img { width: 56px; height: 56px; }
+}

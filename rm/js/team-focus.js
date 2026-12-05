@@ -1153,6 +1153,10 @@
     var wanted = params.get('uid');
     state.viewUid = (wanted && state.people.some(function (p) { return p.uid === wanted; })) ? wanted
       : (mentees.length ? mentees[0].uid : self.uid);
+    // V4.152 — ?view= opens a horizon tab (the Student research workflow's
+    // Semester and Weekly focus tabs).
+    var wantedView = params.get('view');
+    if (['semester', 'week', 'month'].indexOf(wantedView) >= 0) state.view = wantedView;
 
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
