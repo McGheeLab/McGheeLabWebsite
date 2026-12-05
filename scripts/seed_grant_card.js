@@ -20,13 +20,15 @@
  *   --feeds=<cardId>  the grant it feeds, when the card file's feeds_match
  *                     rules do not name exactly one grant (the grants are listed)
  *   --draft=<paperId> the builder draft, when the title search finds none or several
+ *   --grant=<cardId>  the grant card to fill, when more than one could be it
  *   --no-draft        make the card without a draft link
  *
  * The card file ({ kind: 'rm-grant-card', version: 1 }):
  *   id, title, abbr, one_liner, status (a grant status), answers { aims_sketch,
  *   significance, innovation, agency_fit }, grant_meta { … }, aims [{ id, title,
  *   abbr, one_liner, answers { target_result, how_we_know, feeds, risks } }],
- *   draft_title (the builder draft to link, found by this exact title),
+ *   draft_id (the builder draft's id, when known: rm_bundle.py --into writes
+ *   it), draft_title (else the draft is found by this exact title),
  *   feeds_match [[regex, …], …] (rules over a grant card's id, title, abbr,
  *   one-liner, funder and mechanism; the first rule that every word of
  *   matches exactly one grant wins), concepts_from_feeds (take the concepts of
@@ -36,8 +38,15 @@
  *   researchFoci/<id>, researchFoci/<aim ids>   created; never overwritten
  *   projects/<draft>.status                     set to draft_status (merge)
  * The grant it feeds is NOT written: its feeder list is derived
- * (RESEARCH_DATA.feedersOf). If the grant card exists, only a missing feeds
- * link and draft link are added to it.
+ * (RESEARCH_DATA.feedersOf).
+ *
+ * A grant card that is already there is FILLED, not duplicated: the card the
+ * draft links to (+ New grant makes a card and its draft together), else a
+ * grant card with the same title, else the card file's id. Only what it
+ * leaves blank is written (abbr, one-liner, the prompts' answers, grant_meta
+ * fields, the draft and feeds links, concepts, colour); its status moves only
+ * from in_preparation; a description written by hand is kept. Its aims are
+ * made only if it has none of its own.
  *
  * Credentials: scripts/service-account.json (gitignored) or
  * GOOGLE_APPLICATION_CREDENTIALS. With FIRESTORE_EMULATOR_HOST set it talks
@@ -54,7 +63,7 @@ function arg(name) {
   const a = process.argv.find(x => x.startsWith('--' + name + '='));
   return a ? a.slice(name.length + 3).trim() : null;
 }
-const CARD_ARG = arg('card'), FEEDS_ARG = arg('feeds'), DRAFT_ARG = arg('draft');
+const CARD_ARG = arg('card'), FEEDS_ARG = arg('feeds'), DRAFT_ARG = arg('draft'), GRANT_ARG = arg('grant');
 
 // research-composer.js TEMPLATES.grant / .aim, in order: the card opens in
 // the guided editor with every prompt answered.
@@ -98,6 +107,7 @@ function readCard(p) {
     Object.keys(m.answers || {}).forEach((k) => { if (!AIM_TEMPLATE.some(([t]) => t === k)) errs.push('aims[' + i + '].answers.' + k + ': not an aim prompt'); });
   });
   if (c.draft_title != null && !str(c.draft_title, 300)) errs.push('draft_title');
+  if (c.draft_id != null && !(typeof c.draft_id === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,150}$/.test(c.draft_id))) errs.push('draft_id: a builder paper id');
   if (c.draft_status != null && ['drafting', 'submitted', 'revising', 'rejected', 'published'].indexOf(c.draft_status) === -1) errs.push('draft_status');
   if (c.feeds_match != null) {
     if (!Array.isArray(c.feeds_match) || !c.feeds_match.every((r) => Array.isArray(r) && r.length && r.every((x) => typeof x === 'string'))) errs.push('feeds_match: [[regex, …], …]');
@@ -132,6 +142,15 @@ function initFirestore() {
   return { db: admin.firestore(), where: 'production' };
 }
 
+// Unset, empty, or the composer's placeholder: what a fill may write over.
+function blank(v) {
+  return v == null || (typeof v === 'string' && (v.trim() === '' || v.trim() === 'TBD')) || (Array.isArray(v) && v.length === 0);
+}
+function linksDraft(c, id) {
+  return c.source_draft_id === id || (c.grant_meta || {}).promoted_draft_id === id ||
+    ((c.links || {}).draft_refs || []).some(r => r && r.id === id);
+}
+
 function hay(g) {
   const gm = g.grant_meta || {};
   return [g.id, g.title, g.abbr, g.one_liner, gm.agency, gm.mechanism].filter(Boolean).join(' ');
@@ -159,27 +178,14 @@ function findFeeds(rules, grants) {
   console.log('Card     : ' + card.id + ' — "' + card.title + '"');
 
   const all = (await coll.get()).docs.map(d => Object.assign({ id: d.id }, d.data()));
-  const grants = all.filter(c => c.level === 'grant' && c.id !== card.id);
 
-  // the grant it feeds
-  let feeds = null;
-  if (card.feeds_match || FEEDS_ARG) {
-    const r = findFeeds(card.feeds_match || [], grants);
-    if (!r.card) {
-      console.log('\nWhich grant does it feed? ' + r.why + '. The grant cards:');
-      grants.forEach(g => console.log('  ' + g.id.padEnd(40) + ' ' + String(g.status || '').padEnd(15) + ' ' + (g.title || '')));
-      fail('\nRe-run with --feeds=<card id>.');
-    }
-    feeds = r.card;
-    console.log('Feeds    : ' + feeds.id + ' — "' + (feeds.title || '') + '" (' + r.why + ')');
-  }
-
-  // its grant-writing document
+  // its grant-writing document: --draft, else the card file's draft_id, else its draft_title
   let draft = null;
-  if (!NO_DRAFT && (card.draft_title || DRAFT_ARG)) {
-    if (DRAFT_ARG) {
-      const s = await db.collection('projects').doc(DRAFT_ARG).get();
-      if (!s.exists) fail('\nNo builder draft has the id "' + DRAFT_ARG + '".');
+  const draftId = DRAFT_ARG || card.draft_id || null;
+  if (!NO_DRAFT && (draftId || card.draft_title)) {
+    if (draftId) {
+      const s = await db.collection('projects').doc(draftId).get();
+      if (!s.exists) fail('\nNo builder draft has the id "' + draftId + '"' + (DRAFT_ARG ? '.' : ' (the card file\'s draft_id). Pass --draft=<id>.'));
       draft = Object.assign({ id: s.id }, s.data());
     } else {
       const snap = await db.collection('projects').where('title', '==', card.draft_title).get();
@@ -196,6 +202,46 @@ function findFeeds(rules, grants) {
     console.log('Draft    : none');
   }
 
+  // the grant card to fill, if there is one: the draft's, else one with this title, else the card file's id
+  let target = null, how = '';
+  if (GRANT_ARG) {
+    target = all.find(c => c.id === GRANT_ARG && c.level === 'grant') || null;
+    if (!target) fail('\nNo grant card has the id "' + GRANT_ARG + '".');
+    how = '--grant';
+  } else {
+    const title = card.title.trim().toLowerCase();
+    const rules = [
+      ['the card its draft links to', c => c.level === 'grant' && draft && linksDraft(c, draft.id)],
+      ['the same title', c => c.level === 'grant' && String(c.title || '').trim().toLowerCase() === title],
+      ['the card file\'s id', c => c.id === card.id],
+    ];
+    for (const [why, test] of rules) {
+      const hits = all.filter(test);
+      if (hits.length > 1) {
+        console.log('\n' + hits.length + ' grant cards could be this one (' + why + '):');
+        hits.forEach(g => console.log('  ' + g.id.padEnd(40) + ' ' + String(g.status || '').padEnd(15) + ' ' + (g.title || '')));
+        fail('\nRe-run with --grant=<card id>.');
+      }
+      if (hits.length === 1) { target = hits[0]; how = why; break; }
+    }
+    if (target && target.level !== 'grant') fail('\n"' + target.id + '" is a ' + target.level + ' card, not a grant. Give the card file another id.');
+  }
+  const gid = target ? target.id : card.id;
+  const grants = all.filter(c => c.level === 'grant' && c.id !== gid);
+
+  // the grant it feeds
+  let feeds = null;
+  if (card.feeds_match || FEEDS_ARG) {
+    const r = findFeeds(card.feeds_match || [], grants);
+    if (!r.card) {
+      console.log('\nWhich grant does it feed? ' + r.why + '. The grant cards:');
+      grants.forEach(g => console.log('  ' + g.id.padEnd(40) + ' ' + String(g.status || '').padEnd(15) + ' ' + (g.title || '')));
+      fail('\nRe-run with --feeds=<card id>.');
+    }
+    feeds = r.card;
+    console.log('Feeds    : ' + feeds.id + ' — "' + (feeds.title || '') + '" (' + r.why + ')');
+  }
+
   // the PI: whoever made the grant it feeds, else the first admin
   let author = feeds ? (feeds.created_by || null) : null;
   if (!author) {
@@ -208,6 +254,7 @@ function findFeeds(rules, grants) {
   const answers = card.answers || {};
   const members = author ? [author] : [], roles = author ? { [author]: 'lead' } : {};
   const color = feeds ? (feeds.color || '') : '';
+  const themeId = feeds ? ((feeds.links || {}).theme_id || null) : null;
 
   const grantDoc = Object.assign({
     level: 'grant', title: card.title, abbr: card.abbr || '', icon: '', color: color, one_liner: card.one_liner,
@@ -220,7 +267,7 @@ function findFeeds(rules, grants) {
     ref_source: draft ? { kind: 'draft_citations', draft_id: draft.id } : null,
     links: {
       specialty_ids: [], concept_ids: conceptIds, grant_ids: [], aim_ids: [], output_ids: [],
-      theme_id: feeds ? ((feeds.links || {}).theme_id || null) : null,
+      theme_id: themeId,
       draft_refs: draftRef ? [draftRef] : [], patents: [], training_slugs: [], compliance_ids: [],
       feeds_grant_ids: feeds ? [feeds.id] : [],
     },
@@ -228,46 +275,93 @@ function findFeeds(rules, grants) {
     media: [], overview_blocks: [], published: false, published_at: null, order: 0,
   }, stamp);
 
-  const aimDocs = (card.aims || []).map((a, i) => ({ id: a.id, body: Object.assign({
+  /* A card that is there already: write only what it leaves blank. */
+  function fillPatch(ex) {
+    const p = {}, said = [];
+    const set = (k, v, label) => { p[k] = v; said.push(label || k); };
+    const exLinks = ex.links || {};
+    if (blank(ex.abbr) && card.abbr) set('abbr', card.abbr);
+    if (blank(ex.one_liner)) set('one_liner', card.one_liner, 'one-liner');
+    if ((blank(ex.status) || ex.status === 'in_preparation') && ex.status !== card.status) {
+      set('status', card.status, 'status ' + (ex.status || 'none') + ' → ' + card.status);
+      p.status_source = 'manual';
+    }
+    const tf = (ex.template_fields && typeof ex.template_fields === 'object') ? ex.template_fields : null;
+    const exA = (tf && tf.answers) || {}, merged = Object.assign({}, exA), filled = [];
+    GRANT_TEMPLATE.forEach(([k]) => { if (blank(exA[k]) && !blank(answers[k])) { merged[k] = answers[k]; filled.push(k); } });
+    if (filled.length) {
+      if (tf) p['template_fields.answers'] = merged; else p.template_fields = { template_version: 1, answers: merged };
+      said.push('answers: ' + filled.join(', '));
+      if (!blank(ex.description_html) && ex.description_html !== compile(GRANT_TEMPLATE, exA)) said.push('(its description, written by hand, is kept)');
+      else set('description_html', compile(GRANT_TEMPLATE, merged), 'description');
+    }
+    const gmIn = Object.assign({}, card.grant_meta || {}, draft ? { promoted_draft_id: draft.id } : {});
+    if (ex.grant_meta && typeof ex.grant_meta === 'object') {
+      const keys = Object.keys(gmIn).filter(k => blank(ex.grant_meta[k]) && !blank(gmIn[k]));
+      keys.forEach(k => { p['grant_meta.' + k] = gmIn[k]; });
+      if (keys.length) said.push('grant_meta: ' + keys.join(', '));
+    } else {
+      set('grant_meta', Object.assign({ target_deadline: 'TBD', scope_html: '', award_number: '', period_start: '', period_end: '' }, gmIn));
+    }
+    if (draft) {
+      if (blank(ex.source_draft_id)) set('source_draft_id', draft.id);
+      if (!(exLinks.draft_refs || []).some(r => r && r.id === draft.id)) set('links.draft_refs', admin.firestore.FieldValue.arrayUnion(draftRef), 'draft link');
+      if (!ex.ref_source) set('ref_source', { kind: 'draft_citations', draft_id: draft.id }, 'bibliography source');
+    }
+    if (feeds && (exLinks.feeds_grant_ids || []).indexOf(feeds.id) === -1) set('links.feeds_grant_ids', admin.firestore.FieldValue.arrayUnion(feeds.id), 'feeds ' + feeds.id);
+    if (conceptIds.length && blank(exLinks.concept_ids)) set('links.concept_ids', conceptIds, 'concepts ' + JSON.stringify(conceptIds));
+    if (themeId && blank(exLinks.theme_id)) set('links.theme_id', themeId, 'theme');
+    if (blank(ex.color) && color) set('color', color, 'colour');
+    if (blank(ex.member_uids) && author) { set('member_uids', [author], 'lead ' + author); p.member_roles = { [author]: 'lead' }; }
+    return { patch: p, said: said };
+  }
+
+  // its aims: under the card that is filled (the card file's aim ids follow it), and only if it has none of its own
+  const aimId = (id) => (gid !== card.id && id.indexOf(card.id + '-') === 0) ? gid + id.slice(card.id.length) : id;
+  const aimDocs = (card.aims || []).map((a, i) => ({ id: aimId(a.id), body: Object.assign({
     level: 'aim', title: a.title, abbr: a.abbr || '', icon: '', color: color, one_liner: a.one_liner || '',
     status: 'planning', status_source: 'manual',
     template_fields: { template_version: 1, answers: a.answers || {} },
     description_html: compile(AIM_TEMPLATE, a.answers || {}),
     grant_meta: null, source_draft_id: null,
-    links: { specialty_ids: [], concept_ids: [], grant_ids: [card.id], aim_ids: [], output_ids: [],
+    links: { specialty_ids: [], concept_ids: [], grant_ids: [gid], aim_ids: [], output_ids: [],
       theme_id: null, draft_refs: [], patents: [], training_slugs: [] },
     member_uids: members.slice(), member_roles: Object.assign({}, roles),
     media: [], overview_blocks: [], published: false, published_at: null, order: (i + 1) * 10,
   }, stamp) }));
+  const mine = aimDocs.map(a => a.id);
+  const ownAims = all.filter(c => c.level === 'aim' && ((c.links || {}).grant_ids || []).indexOf(gid) !== -1 && mine.indexOf(c.id) === -1);
 
-  const existing = all.find(c => c.id === card.id) || null;
-  console.log('\n' + (existing ? 'Exists   : ' : 'Create   : ') + card.id + '  grant  status=' + card.status +
-    '  concepts=' + JSON.stringify(conceptIds) + (feeds ? '  feeds=' + feeds.id : ''));
-  aimDocs.forEach(a => console.log((all.some(c => c.id === a.id) ? 'Exists   : ' : 'Create   : ') + a.id + '  aim → ' + card.id));
+  const fill = target ? fillPatch(target) : null;
+  if (target) {
+    console.log('\nExists   : ' + gid + ' — "' + (target.title || '') + '" (' + how + '); filled, never overwritten');
+    console.log('Fill     : ' + (fill.said.length ? fill.said.join('; ') : 'nothing'));
+  } else {
+    console.log('\nCreate   : ' + card.id + '  grant  status=' + card.status +
+      '  concepts=' + JSON.stringify(conceptIds) + (feeds ? '  feeds=' + feeds.id : ''));
+  }
+  if (ownAims.length) console.log('Aims     : ' + gid + ' has ' + ownAims.length + ' aim' + (ownAims.length === 1 ? '' : 's') + ' of its own, so the card file\'s are not added');
+  else aimDocs.forEach(a => console.log((all.some(c => c.id === a.id) ? 'Exists   : ' : 'Create   : ') + a.id + '  aim → ' + gid));
   if (draft && card.draft_status && draft.status !== card.draft_status) console.log('Update   : projects/' + draft.id + '  status ' + (draft.status || '?') + ' → ' + card.draft_status);
-  if (card.concepts_from_feeds && feeds && !conceptIds.length) console.log('Note     : ' + feeds.id + ' names no concept, so the new card is under none; link one on the map.');
+  if (card.concepts_from_feeds && feeds && !conceptIds.length) console.log('Note     : ' + feeds.id + ' names no concept, so the card is under none; link one on the map.');
 
   if (!COMMIT) { console.log('\nDry run — nothing written. Re-run with --commit.'); process.exit(0); }
 
-  if (!existing) {
+  if (!target) {
     await coll.doc(card.id).set(grantDoc);
     console.log('\ncreate ' + card.id);
+  } else if (fill.said.length) {
+    await coll.doc(gid).update(Object.assign({ updated_by: author, updated_at: now }, fill.patch));
+    console.log('\nupdate ' + gid + ': ' + fill.said.join('; '));
   } else {
-    const patch = { updated_by: author, updated_at: now };
-    if (feeds) patch['links.feeds_grant_ids'] = admin.firestore.FieldValue.arrayUnion(feeds.id);
-    if (draft && !existing.source_draft_id) {
-      patch.source_draft_id = draft.id;
-      patch['links.draft_refs'] = admin.firestore.FieldValue.arrayUnion(draftRef);
-      patch['grant_meta.promoted_draft_id'] = draft.id;
-      if (!existing.ref_source) patch.ref_source = { kind: 'draft_citations', draft_id: draft.id };
-    }
-    await coll.doc(card.id).update(patch);
-    console.log('\nupdate ' + card.id + ' (it existed)' + (feeds ? ': feeds ' + feeds.id : '') + (patch.source_draft_id ? ', draft ' + draft.id : ''));
+    console.log('\nkeep   ' + gid + ' (nothing blank to fill)');
   }
-  for (const a of aimDocs) {
-    if ((await coll.doc(a.id).get()).exists) { console.log('skip   ' + a.id + ' (exists)'); continue; }
-    await coll.doc(a.id).set(a.body);
-    console.log('create ' + a.id);
+  if (!ownAims.length) {
+    for (const a of aimDocs) {
+      if ((await coll.doc(a.id).get()).exists) { console.log('skip   ' + a.id + ' (exists)'); continue; }
+      await coll.doc(a.id).set(a.body);
+      console.log('create ' + a.id);
+    }
   }
   if (draft && card.draft_status && draft.status !== card.draft_status) {
     await db.collection('projects').doc(draft.id).set({ status: card.draft_status, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
