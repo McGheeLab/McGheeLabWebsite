@@ -28,6 +28,7 @@ import argparse
 import json
 import os
 import re
+from pathlib import Path
 import sys
 import zipfile
 
@@ -51,9 +52,14 @@ GRANT_ATTACHED_KINDS = {
 }
 BLOCK_KINDS = {"paragraph", "subheading", "equation", "figure", "table", "list"}
 PAPER_TYPES = {"journal", "grant", "editorial", "book-chapter"}
-TEMPLATE_IDS = {
-    "mebp-journal", "nih-r01", "nih-r21", "nsf-standard", "nsf-career", "blank",
-}
+# The templates the site has: rm/data/paper-templates/<id>.json, less the rm-* documents that are not paper
+# templates. Read from the repo when it is here; the list below is the set as of V4.150. (It once named nih-r01,
+# nih-r21, nsf-standard and blank, which the site never had: a paper set to one has no Document view or export.)
+_TPL_DIR = Path(__file__).resolve().parents[4] / "rm" / "data" / "paper-templates"
+TEMPLATE_IDS = ({f.stem for f in _TPL_DIR.glob("*.json") if not f.stem.startswith("rm-")} if _TPL_DIR.is_dir() else {
+    "mebp-journal", "nature", "science", "plos", "elsevier", "ieee", "acs", "pnas-new", "aps-revtex",
+    "preprint-numeric", "preprint-authoryear", "nsf-career",
+})
 NUMERIC_MARKER = re.compile(r"\[(\s*\d[\d\s,–-]*)\]")
 
 errors = []    # hard problems — always block the build
@@ -198,7 +204,7 @@ def validate_manifest(m, workdir):
     else:
         tid = cfg.get("templateId")
         if tid and tid not in TEMPLATE_IDS:
-            warn(f"config.templateId '{tid}' is not a known built-in template ({sorted(TEMPLATE_IDS)}); the compiler may fall back.")
+            warn(f"config.templateId '{tid}' is not a template the site has ({sorted(TEMPLATE_IDS)}); the paper would have no Document view or export until one is chosen.")
         if cfg.get("paperType") and cfg["paperType"] not in PAPER_TYPES:
             warn(f"config.paperType '{cfg['paperType']}' is invalid; coerced to 'journal'.")
 

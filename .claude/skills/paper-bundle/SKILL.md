@@ -70,9 +70,10 @@ If the user instead wants **annotations on an already-imported paper**, that's
 2. **Title** — from the source heading/filename; confirm if ambiguous.
 3. **Paper type** — `journal` (default), `grant`, `editorial`, or
    `book-chapter`. Grants change which template + sections apply.
-4. **Template** — the compile template. Default `mebp-journal` for journals;
-   for grants pick `nih-r01`, `nih-r21`, `nsf-standard`, or `nsf-career`.
-   `blank` = no assumptions.
+4. **Template** — the compile template: one of the files in
+   `rm/data/paper-templates/` (not the `rm-*` ones). Default `mebp-journal` for
+   journals; for grants `nsf-career`, the only grant template the site has. An
+   id the site lacks leaves the paper with no Document view or export.
 
 ## Source-format support
 
@@ -160,7 +161,7 @@ object to accept `mebp-journal` defaults.
 
 ```jsonc
 "config": {
-  "templateId": "mebp-journal",   // mebp-journal|nih-r01|nih-r21|nsf-standard|nsf-career|blank
+  "templateId": "mebp-journal",   // a file in rm/data/paper-templates/: mebp-journal, nature, science, plos, elsevier, ieee, acs, pnas-new, aps-revtex, preprint-numeric, preprint-authoryear, nsf-career
   "paperType": "journal",
   "addons": [], "overrides": {},
   "authors": [ { "name": "Alex McGhee", "affiliationIdx": [0], "corresponding": true, "email": "…" } ],
