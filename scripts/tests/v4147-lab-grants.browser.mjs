@@ -46,7 +46,7 @@ export default async function run(page) {
     check('A the tab and sub-tab are active, the title says so', await page.evaluate(() =>
       document.querySelector('[data-lm-tab].active').getAttribute('data-lm-tab') === 'grants' &&
       document.querySelector('[data-lm-subtab].active').getAttribute('data-lm-subtab') === 'grants' && /^Grants · Grant writing/.test(document.title)));
-    check('A the sub-tabs: Grants, Current & pending, Biosketches, Facilities', JSON.stringify(await texts('[data-lm-subtab]')) === '["Grants","Current & pending","Biosketches","Facilities"]', await texts('[data-lm-subtab]'));
+    check('A the sub-tabs: Grants, Current & pending, Funding (V4.149), Biosketches, Facilities', JSON.stringify(await texts('[data-lm-subtab]')) === '["Grants","Current & pending","Funding","Biosketches","Facilities"]', await texts('[data-lm-subtab]'));
     const order = await groupOrder();
     check('A the groups, in order', JSON.stringify(order) === '["proposed","in_preparation","submitted","awarded","completed"]', order);
     const prep = await rowsIn('in_preparation');

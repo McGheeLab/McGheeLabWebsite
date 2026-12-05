@@ -73,7 +73,7 @@ const CASES = [
   ['/rm/pages/grant-builder.html',              P + '?tab=grants&sub=grants'],
   ['/rm/pages/grant-builder.html?new=1',        '/rm/pages/paper-builder.html?new=1&type=grant'],
   ['/rm/pages/grants.html',                     P + '?tab=grants&sub=grants'],
-  ['/rm/pages/funding.html',                    P + '?tab=grants&sub=grants'],
+  ['/rm/pages/funding.html',                    P + '?tab=grants&sub=funding'],
   ['/rm/pages/grant-biosketch.html',            P + '?tab=grants&sub=biosketches'],
   ['/rm/pages/grant-facilities.html',           P + '?tab=grants&sub=facilities'],
   ['/rm/pages/projects-grants.html',            P + '?tab=finances&sub=accounts'],
@@ -123,6 +123,13 @@ eq(R.build('vision', null, { sem: 'sem-2027-spring' }), P + '?sem=sem-2027-sprin
 eq(R.build('grants', 'biosketches'), P + '?tab=grants&sub=biosketches', 'build a sub');
 eq(R.build('grants', 'support'), P + '?tab=grants&sub=support', 'V4.147: Current & pending is a sub of Grant writing');
 eq(R.build('grants', 'receipts'), P + '?tab=grants', 'a sub of another tab is dropped');
+eq(R.build('grants', 'funding'), P + '?tab=grants&sub=funding', 'V4.149: Funding is a sub of Grant writing');
+eq(R.build('grants', 'funding', { concept: 'k-1' }), P + '?tab=grants&sub=funding&concept=k-1', 'V4.149: a concept passes to Funding');
+eq(R.tabFor(P + '?tab=grants&sub=funding&concept=k1', ORIGIN + '/'), { tab: 'grants', sub: 'funding', params: { concept: 'k1' } }, 'V4.149: …and is read back');
+eq(R.tab('grants').pass, ['concept'], 'V4.149: Grant writing passes only the concept');
+eq(R.tab('map').pass.indexOf('concept'), -1, '…the map does not');
+eq(R.tab('grants').subs.map(s => s.key), ['grants', 'support', 'funding', 'biosketches', 'facilities'], 'V4.149: Funding sits after Current & pending');
+ok(R.sub('grants', 'funding').native && !R.sub('grants', 'funding').src && !R.sub('grants', 'funding').admin, 'V4.149: Funding is native, for every lab member');
 eq(R.build('tools', null, { item: 'i 1', bogus: 'x' }), P + '?tab=tools&item=i+1', 'build keeps only known keys');
 
 /* ── 3. the redirect stub, in a browser ──────────────────────── */

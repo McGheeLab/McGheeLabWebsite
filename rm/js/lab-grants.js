@@ -779,7 +779,11 @@
     else renderAll();
   }
 
-  async function newGrant() {
+  /* seed (V4.149): the composer's pre-fill — Funding's Start a grant names the concept, funder and mechanism.
+   * onDone(card) runs once the card (and, for the admin, its draft) is made. Callable before this tab was shown. */
+  async function newGrant(seed, onDone) {
+    start();
+    if (!state.map && window.RESEARCH_MAP) state.map = window.RESEARCH_MAP;
     if (!window.RESEARCH_COMPOSER || !state.map) return;
     var before = {};
     (state.map.all || []).forEach(function (c) { before[c.id] = 1; });
@@ -789,10 +793,12 @@
       var made = (state.map.all || []).filter(function (c) {
         return c.level === 'grant' && !before[c.id] && (!c.created_by || c.created_by === state.me.uid);
       })[0];
-      if (!made || !window.RESEARCH_CREATE) return;
-      var row = await RESEARCH_CREATE.promoteGrantIdea(made, null, { quiet: true });
-      if (row) await reloadMap();
-    }, null, state.map.all);
+      if (made && window.RESEARCH_CREATE) {
+        var row = await RESEARCH_CREATE.promoteGrantIdea(made, null, { quiet: true });
+        if (row) await reloadMap();
+      }
+      if (typeof onDone === 'function') onDone(made || null);
+    }, seed || null, state.map.all);
   }
 
   async function startDraft(id) {
@@ -829,7 +835,7 @@
     }
     var act = b.getAttribute('data-lg-act'), id = b.getAttribute('data-id');
     if (act === 'details') openDetails(id);
-    else if (act === 'new') newGrant();
+    else if (act === 'new') newGrant(null);
     else if (act === 'propose' && window.RESEARCH_COMPOSER && state.map) RESEARCH_COMPOSER.openCreate('grant', reloadMap, null, state.map.all);
     else if (act === 'start-draft') startDraft(id);
     else if (act === 'copy-all') copy(cpText(state.person || state.me.uid), 'Copied the whole list');
@@ -923,11 +929,12 @@
     state.map = e.detail || window.RESEARCH_MAP;
     if (!state.started) return;
     renderAll();
-    ensureData();
+    if (state.shown.grants || state.shown.support) ensureData();   // V4.149: Funding and the map's Start a grant start this module too
   });
 
   window.LAB_GRANTS = {
     state: state,
+    newGrant: newGrant,   // V4.149 — Funding's Start a grant
     fillReview: fillReview,
     openDetails: openDetails,
     cpText: cpText,

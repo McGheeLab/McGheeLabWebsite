@@ -37,7 +37,8 @@ ok('TBD, a proposal, a completed grant and a made-up semester give no date', !al
 ok('a grant date links to its card; a funding date to Grant writing › Funding for the concept',
   all.find((x) => x.card_id === 'due').url === '/rm/pages/research.html?id=due' &&
   all.find((x) => x.kind === 'funding-due').url === '/rm/pages/research.html?tab=grants&sub=funding&concept=k1');
-ok('labels', all.find((x) => x.card_id === 'aw').label === 'Award ends' && all.find((x) => x.card_id === 'due').label === 'Grant due');
+ok('labels', all.find((x) => x.card_id === 'aw').label === 'Award ends' && all.find((x) => x.card_id === 'due').label === 'Grant due' &&
+  all.find((x) => x.kind === 'funding-due').label === 'Call closes');   // V4.149: the funder's close date, not the lab's
 ok('a submitted grant keeps its status', all.find((x) => x.card_id === 'sub').status === 'submitted');
 
 const a = LD.fromCards(CARDS, SEMS, { uid: 'stuA', isAdmin: false });

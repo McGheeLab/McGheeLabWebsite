@@ -7,7 +7,7 @@
  *                   ?outputs=1 the "All outputs" table under it, without naming the tab,
  *                   so every card link stored before V4.146 still opens the map
  *   ?tab=grants     Grant writing — &sub=grants (default) | support (Current & pending, V4.147)
- *                   | biosketches | facilities
+ *                   | funding (V4.149; &concept=<card> shows that concept's matches) | biosketches | facilities
  *   ?tab=topics     Topics        — &theme=<id> passes through
  *   ?tab=tools      Tools         — &item=<id> passes through
  *   ?tab=finances   Finances      — &sub=accounts | budget | analytics | receipts
@@ -46,9 +46,10 @@
   var TABS = [
     { key: 'vision', label: 'Vision & semester', icon: 'flag', native: true, pass: ['sem'] },
     { key: 'map', label: 'Research map', icon: 'compass', native: true, pass: ['id', 'outputs'] },
-    { key: 'grants', label: 'Grant writing', icon: 'banknotes', subs: [
+    { key: 'grants', label: 'Grant writing', icon: 'banknotes', pass: ['concept'], subs: [
       { key: 'grants', label: 'Grants', icon: 'banknotes', native: true },
       { key: 'support', label: 'Current & pending', icon: 'clipboard-document-list', native: true },
+      { key: 'funding', label: 'Funding', icon: 'light-bulb', native: true },   // V4.149, lab-funding.js
       { key: 'biosketches', label: 'Biosketches', icon: 'identification', src: '/rm/pages/grant-biosketch.html' },
       { key: 'facilities', label: 'Facilities', icon: 'building-office', src: '/rm/pages/grant-facilities.html' },
     ] },
@@ -65,7 +66,7 @@
   TABS.forEach(function (t) { TAB_BY_KEY[t.key] = t; });
 
   /* Lab Management's own query keys, in the order build() writes them. */
-  var PARAM_KEYS = ['id', 'outputs', 'item', 'theme', 'sem'];
+  var PARAM_KEYS = ['id', 'outputs', 'item', 'theme', 'sem', 'concept'];
   var DEFAULT_TAB = TABS[0].key;
 
   /* A card (?id) or All outputs (?outputs=1) is on the map whatever the tab
@@ -85,7 +86,7 @@
                                          when: function (q) { return !q.get('grant'); },
                                          to: function (q) { return q.get('new') ? '/rm/pages/paper-builder.html?new=1&type=grant' : null; } },
     '/rm/pages/grants.html':           { tab: 'grants', sub: 'grants' },
-    '/rm/pages/funding.html':          { tab: 'grants', sub: 'grants' },
+    '/rm/pages/funding.html':          { tab: 'grants', sub: 'funding' },   // V4.149: the funding list is back
     '/rm/pages/grant-biosketch.html':  { tab: 'grants', sub: 'biosketches' },
     '/rm/pages/grant-facilities.html': { tab: 'grants', sub: 'facilities' },
     '/rm/pages/projects-grants.html':  { tab: 'finances', sub: 'accounts' },

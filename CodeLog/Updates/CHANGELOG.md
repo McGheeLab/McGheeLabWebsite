@@ -4,6 +4,57 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.149] — 2026-12-05 — Lab Management: funding opportunities from Grant Explorer (phase 5)
+
+Plan: [CodeLog/ClaudesPlan/V4.149_lab_funding.md](../ClaudesPlan/V4.149_lab_funding.md) (phase 5, the last, of
+[V4.145_lab_management.md](../ClaudesPlan/V4.145_lab_management.md)). Alex: "finish out all the phases". No rules
+change. The export it imports is Grant Explorer's `npx grantx export:rm` (Writing repository,
+`tools/Grant Explorer/src/core/exportRm.ts`).
+
+### Added
+- **Grant writing › Funding** (new `rm/js/lab-funding.js`, `window.LAB_FUNDING`; `rm/css/lab-funding.css`), for every
+  lab member: the lab's funding catalog, ordered by the date each call closes (undated ones by name, with their
+  deadline pattern), filtered by who it is for (the viewer's career stage by default: Faculty for the admin, PhD
+  students for a grad student), funder, a search, and concept (`&concept=<id>`, kept in the address). A concept shows
+  its matches in rank order for every career stage, and names its whole-program matches. Each entry opens to why it
+  fits, purpose, eligibility, budget, deadlines, the lab's fit notes and the funder's page.
+- **Import from Grant Explorer** (admin): `funding_rm.json` is checked strictly (every key, no others, the exporter's
+  limits, dates, urls, rows that name a catalog entry); a refused file writes nothing and says why. The catalog goes
+  to `labPlan/fundingCatalog` (lab-member read, admin write; parts `-2`, `-3`… under 600 KB each when it outgrows one
+  document, stale parts deleted). Each concept's matches go on its card as `funding_matches[]` — name, funder,
+  mechanism, url, the next call-close date, why it fits, rank, when matched — so the card draws them with no catalog
+  read. A concept is found by its id, else by grantx's lowercased `_` form when that names one card; one the map lacks
+  is named in the summary.
+- **Copy concepts for matching** (admin): downloads `rm_concepts.json` (the approved concepts, their one-liners and
+  specialties), the `--concepts` file `grantx export:rm` reads, and shows the steps.
+- **A concept card's Funding matches** (`research.js` sidebar): the matches, the call-close date, why each fits, All →
+  (Funding on that concept, in place) and, for the admin, **Start a grant**: the composer pre-filled — title
+  "<mechanism> — <concept>", the concept ticked, agency, mechanism, where to submit, submission URL,
+  `grant_meta.funding_catalog_id` — and the draft made as + New grant makes it. The target date stays TBD: the
+  export's dates are the funder's announcement close dates, not the lab's.
+
+### Changed
+- `rm/js/lm-routes.js`: Grant writing's `funding` sub (native, after Current & pending); Grant writing passes
+  `concept`; the old `funding.html` stub now moves to Funding (it went to Grants). `rm/pages/funding.html` likewise.
+- `rm/js/lab-management.js`: `LAB_MANAGEMENT.setParams()` — a native tab updates its URL params without a repaint.
+- `rm/js/lab-grants.js`: `newGrant(seed, onDone)` takes a pre-fill, can run before Grant writing was shown, and is
+  exported; grant data (compliance, money) loads only when Grants or Current & pending is shown.
+- `rm/js/lab-deadlines.js`: a matched opportunity's date is labelled "Call closes" (was "Funding deadline").
+- `rm/js/research.js`, `rm/pages/research.html`. `sw.js` 1120.
+
+### Tests
+- New `scripts/tests/lab-funding.test.mjs` (39, node): the contract (20 ways a file is refused), the storage split by
+  UTF-8 size, a card's rows, finding the card, and Grant Explorer's real export when it sits beside the repo (pass or
+  fail only; nothing from it is printed).
+- New `scripts/tests/v4149-lab-funding.run.mjs` + `.browser.mjs` (67, the real page modules over the fake Firestore):
+  the empty state and its one read, the concepts file, refused files write nothing, the import (3 writes, the cards'
+  other fields kept, grantx's lowercased id found), the list's order and filters, Start a grant from the list and
+  from the card, the card's section with no read, All → in place, a student, a guest, a two-part catalog read whole
+  and shrunk by a new import, 390 px.
+- New `scripts/tests/lab-funding-rules.test.mjs` (Firestore emulator, 19; no rule changed).
+- `lm-routes.test.mjs` (123), `lab-deadlines.test.mjs`, `v4145-lab-management` and `v4147-lab-grants` updated for the
+  new sub-tab and label.
+
 ## [V4.148] — 2026-12-05 — Lab Management: resources on specialty cards, the lab's dates in the Calendar and My Week, the CV from Lab Management (phase 4)
 
 Plan: [CodeLog/ClaudesPlan/V4.148_lab_card_resources.md](../ClaudesPlan/V4.148_lab_card_resources.md) (phase 4 of

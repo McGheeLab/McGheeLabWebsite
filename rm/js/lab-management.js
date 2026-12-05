@@ -10,7 +10,8 @@
  *   - native: Vision & semester (#lm-vision-root, lab-vision.js), the
  *     research map (#research-root, research.js), and Grant writing ›
  *     Grants (#lm-grants-root) and › Current & pending
- *     (#lm-grants-support-root), lab-grants.js (V4.147). Each paint
+ *     (#lm-grants-support-root), lab-grants.js (V4.147), and › Funding
+ *     (#lm-grants-funding-root), lab-funding.js (V4.149). Each paint
  *     dispatches `lm:show` { tab, sub, params } on document, so a native
  *     tab loads when it is first shown, not when the page opens.
  *   - framed: an old page in a same-origin frame in embed mode. Tools and
@@ -48,7 +49,7 @@
   var state = {
     tab: R.DEFAULT_TAB,
     sub: {},          // tab key → chosen sub key
-    params: {},       // id, outputs, item, theme
+    params: {},       // id, outputs, item, theme, sem, concept
     last: {},         // tab key → the params it last showed (the tab bar returns to them)
     mapId: '',        // the card research.js drew (?id at load; it reads it once)
     ready: false,     // auth resolved: admin known, frames may load
@@ -499,6 +500,12 @@
 
   window.LAB_MANAGEMENT = {
     select: function (tab, sub, params) { select(tab, sub, params || {}, { history: 'push' }); },
+    // V4.149 — a native tab changes its own URL params (Funding's concept filter) without a repaint.
+    setParams: function (params) {
+      state.params = paramsFor(state.tab, Object.assign({}, state.params, params || {}));
+      state.last[state.tab] = state.params;
+      writeUrl('replace');
+    },
     go: go,
     state: state,
     _hosts: hosts,                         // the self-test reads frame state

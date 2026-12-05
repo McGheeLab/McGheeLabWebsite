@@ -6,7 +6,8 @@
  *   grant-due     an in-preparation (or submitted) grant's grant_meta.target_deadline ('TBD' is no date)
  *   award-end     an awarded grant's grant_meta.period_end
  *   semester-start / semester-end   labConfig/semesters (settings/semesters.json); never a made-up ("computed") term
- *   funding-due   (V4.149) the next deadline of a funding opportunity matched to a concept card
+ *   funding-due   (V4.149) the date the call closes for a funding opportunity matched to a concept card — the
+ *                 funder's announcement close date from Grant Explorer, not a submission date the lab chose
  * The admin sees every approved grant; anyone else sees the grants they are on (member_uids, member_effort, or the
  * card's creator). A proposal (approval.status proposed / declined) is nobody's date yet.
  *
@@ -14,7 +15,7 @@
  *   fromCards(cards, semesters, who, range) → [{ date, kind, label, title, url, card_id }]   pure; sorted
  *       cards: researchFoci docs (or FOCUS_AREAS picker rows, which carry the same fields since V4.148)
  *       who: { uid, isAdmin }   range: { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' } (both inclusive; either optional)
- *   load(range)   the Calendar's source: one researchFoci query (level == 'grant'; V4.149 adds 'concept') and the
+ *   load(range)   the Calendar's source: one researchFoci query (level in grant, concept: a concept carries its funding matches) and the
  *                 cached semesters route, kept 10 minutes per tab in sessionStorage. A denied or failed read → [].
  *   KINDS         kind → { label, icon }
  * }
@@ -28,7 +29,7 @@
     'award-end':      { label: 'Award ends', icon: 'banknotes' },
     'semester-start': { label: 'Semester starts', icon: 'academic-cap' },
     'semester-end':   { label: 'Semester ends', icon: 'academic-cap' },
-    'funding-due':    { label: 'Funding deadline', icon: 'light-bulb' },
+    'funding-due':    { label: 'Call closes', icon: 'light-bulb' },
   };
   var CACHE_MS = 10 * 60 * 1000;
   var LEVELS = ['grant', 'concept'];

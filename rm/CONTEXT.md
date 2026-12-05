@@ -154,15 +154,19 @@
 - **Avoid** — "equipment" for an inventory consumable, "project" for a tool (the Tools tab's items are both; say "tool"), storing a tool's id on the card (it changes when the tool is renamed).
 
 ### Lab dates (V4.148)
-- **What it is** — The dates Lab Management knows (`rm/js/lab-deadlines.js`): an in-preparation or submitted grant's deadline, an awarded grant's end, a configured semester's start and end, and (V4.149) the admin's matched funding deadlines. Shown in Calendar › Upcoming Events and My Week; never written to anyone's calendar.
+- **What it is** — The dates Lab Management knows (`rm/js/lab-deadlines.js`): an in-preparation or submitted grant's deadline, an awarded grant's end, a configured semester's start and end, and (V4.149, the admin's only) the date the call closes for each funding opportunity matched to a concept ("Call closes"). Shown in Calendar › Upcoming Events and My Week; never written to anyone's calendar.
 - **Avoid** — "events" (they are not calendar events and are not synced to Google or Outlook), "deadlines" for award ends.
+
+### Funding (V4.149)
+- **What it is** — Grant writing › Funding (`rm/js/lab-funding.js`): the lab's funding catalog from Grant Explorer (`Writing/tools/Grant Explorer`, `npx grantx export:rm`), stored at `labPlan/fundingCatalog` (and `-2`, `-3`… when it outgrows one document), and each concept card's **funding matches** (`funding_matches`, rows drawn without the catalog). Every lab member sees the list; the admin imports, copies the concepts for matching, and starts a grant from a match. An entry's dates are when the funder's call closes, not a date the lab chose.
+- **Avoid** — "deadline" for a call-close date (a grant card's `target_deadline` is the lab's own), "Pivot" (nothing from Pivot-RP is exported or stored), "opportunity" for a program-profile match (it is a funder's program as a whole, with no entry behind it).
 
 ### Folded page
 - **What it is** — One of the eleven old pages that became a tab. Its file still exists: opened on its own it moves to its tab; inside a frame it is how the tab shows it. Its old page id is read as the tab's (`firebridge.canonicalPageId`).
 - **Avoid** — "retired page", "deprecated page" (it is still served, and still the code behind its tab).
 
 ### Framed tab
-- **What it is** — A tab that shows a folded page in a same-origin frame in embed mode (`window.name` `rm-embed-lm-<tab>[-<sub>]`), because the page's script is global and cannot share a document. Native tabs (Vision & semester, the map, Grant writing › Grants and › Current & pending) are drawn in the page itself.
+- **What it is** — A tab that shows a folded page in a same-origin frame in embed mode (`window.name` `rm-embed-lm-<tab>[-<sub>]`), because the page's script is global and cannot share a document. Native tabs (Vision & semester, the map, Grant writing › Grants, › Current & pending and › Funding) are drawn in the page itself.
 - **Avoid** — "iframe page", "embedded page" (Split View and the workflow shell also embed pages; say *framed tab* for Lab Management's).
 
 ---

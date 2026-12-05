@@ -606,6 +606,39 @@
    ]
   },
   {
+   "id": "rm.lab-funding",
+   "name": "Funding opportunities",
+   "side": "rm",
+   "summary": "V4.149: Lab Management phase 5. Grant writing › Funding (lab-funding.js) lists the lab's Grant Explorer funding catalog for every lab member, by the date each call closes, filtered by career stage, funder, text and concept. The admin imports Grant Explorer's funding_rm.json (strictly checked) into labPlan/fundingCatalog and puts each concept's matches on its card (funding_matches); a concept card lists its matches, and Start a grant opens the composer pre-filled. Copy concepts for matching writes the rm_concepts.json grantx needs.",
+   "keywords": [
+    "funding",
+    "opportunities",
+    "grant explorer",
+    "grantx",
+    "catalog",
+    "matches",
+    "concept",
+    "call closes",
+    "fellowship",
+    "start a grant"
+   ],
+   "paths": [
+    "rm/js/lab-funding.js",
+    "rm/css/lab-funding.css",
+    "rm/pages/funding.html",
+    "scripts/tests/v4149-*.mjs",
+    "scripts/tests/lab-funding.test.mjs",
+    "scripts/tests/lab-funding-rules.test.mjs"
+   ],
+   "extends": "rm.lab-management",
+   "related": [
+    "rm.lab-grants",
+    "rm.research",
+    "rm.lab-card-resources",
+    "rm.calendar"
+   ]
+  },
+  {
    "id": "rm.outputs",
    "name": "Outputs",
    "side": "rm",
