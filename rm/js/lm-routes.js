@@ -2,8 +2,10 @@
  *
  * Lab Management (rm/pages/research.html) is one page with tabs:
  *
- *   (no tab)        Research map — the research foci hub; ?id=<card> opens a card,
- *                   ?outputs=1 opens the "All outputs" table under it
+ *   (no tab)        Vision & semester (V4.146) — &sem=<semesterId> picks a semester
+ *   ?tab=map        Research map — the research foci hub. ?id=<card> opens a card and
+ *                   ?outputs=1 the "All outputs" table under it, without naming the tab,
+ *                   so every card link stored before V4.146 still opens the map
  *   ?tab=grants     Grant writing — &sub=grants (default) | biosketches | facilities
  *   ?tab=topics     Topics        — &theme=<id> passes through
  *   ?tab=tools      Tools         — &item=<id> passes through
@@ -38,10 +40,11 @@
   /* The tabs, in order. `src` is the page a frame shows (an embedded old
    * page); `pass` the query keys that page needs from the outer URL; `admin`
    * marks a sub-tab only admins see (the finance records are per-user, so
-   * this is presentation, not a boundary). Vision & semester joins in
-   * phase 2 (CodeLog/ClaudesPlan/V4.145_lab_management.md). */
+   * this is presentation, not a boundary). The first tab is the default:
+   * the page with no ?tab= (CodeLog/ClaudesPlan/V4.146_lab_vision_semester.md). */
   var TABS = [
-    { key: 'map', label: 'Research map', icon: 'compass', native: true },
+    { key: 'vision', label: 'Vision & semester', icon: 'flag', native: true, pass: ['sem'] },
+    { key: 'map', label: 'Research map', icon: 'compass', native: true, pass: ['id', 'outputs'] },
     { key: 'grants', label: 'Grant writing', icon: 'banknotes', subs: [
       { key: 'grants', label: 'Grants', icon: 'banknotes', native: true },
       { key: 'biosketches', label: 'Biosketches', icon: 'identification', src: '/rm/pages/grant-biosketch.html' },
@@ -60,7 +63,12 @@
   TABS.forEach(function (t) { TAB_BY_KEY[t.key] = t; });
 
   /* Lab Management's own query keys, in the order build() writes them. */
-  var PARAM_KEYS = ['id', 'outputs', 'item', 'theme'];
+  var PARAM_KEYS = ['id', 'outputs', 'item', 'theme', 'sem'];
+  var DEFAULT_TAB = TABS[0].key;
+
+  /* A card (?id) or All outputs (?outputs=1) is on the map whatever the tab
+   * param says is missing: those URLs predate the map being a named tab. */
+  function impliesMap(get) { return !!(get('id') || get('outputs')); }
 
   /* Old page → where it lives now. `when` narrows a page that only partly
    * moved (the Library keeps Papers and Comments); `keep` lists the query
@@ -102,13 +110,16 @@
     return null;
   }
 
-  /** Lab Management URL for a tab. `map` writes no tab param, so a card
-   * link (research.html?id=…) and the map tab are one URL shape. */
+  /** Lab Management URL for a tab. The default tab writes no tab param;
+   * nor does the map when a card or All outputs names it, so a card link
+   * stays research.html?id=…. */
   function build(tab, sub, params) {
     var q = new URLSearchParams();
-    if (tab && tab !== 'map' && TAB_BY_KEY[tab]) q.set('tab', tab);
-    if (sub && subOf(tab, sub)) q.set('sub', sub);
     params = params || {};
+    var named = tab && TAB_BY_KEY[tab] && tab !== DEFAULT_TAB &&
+      !(tab === 'map' && impliesMap(function (k) { return params[k]; }));
+    if (named) q.set('tab', tab);
+    if (sub && subOf(tab, sub)) q.set('sub', sub);
     PARAM_KEYS.forEach(function (k) {
       if (params[k] != null && params[k] !== '') q.set(k, String(params[k]));
     });
@@ -123,7 +134,8 @@
     var q = u.searchParams;
     var params = {};
     if (u.pathname === PAGE) {
-      var tab = TAB_BY_KEY[q.get('tab')] ? q.get('tab') : 'map';
+      var tab = TAB_BY_KEY[q.get('tab')] ? q.get('tab')
+        : (impliesMap(function (k) { return q.get(k); }) ? 'map' : DEFAULT_TAB);
       var sub = subOf(tab, q.get('sub')) ? q.get('sub') : null;
       PARAM_KEYS.forEach(function (k) { if (q.get(k)) params[k] = q.get(k); });
       return { tab: tab, sub: sub, params: params };
@@ -165,6 +177,7 @@
   var api = {
     PAGE: PAGE,
     TABS: TABS,
+    DEFAULT_TAB: DEFAULT_TAB,
     OLD_PATHS: Object.keys(OLD),
     tab: function (key) { return TAB_BY_KEY[key] || null; },
     sub: subOf,

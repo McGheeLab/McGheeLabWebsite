@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/rm/css/style.css">
   <link rel="stylesheet" href="/rm/css/research.css">
   <link rel="stylesheet" href="/rm/css/lab-management.css">
+  <link rel="stylesheet" href="/rm/css/lab-vision.css">
   <!-- V4.145 — Lab Management: the tab table, shared with the eleven pages
        that became its tabs (each loads this file first and moves itself). -->
   <script src="/rm/js/lm-routes.js"></script>
@@ -62,6 +63,8 @@
 
   <!-- V3.544+ — Research Foci program -->
   <script src="/rm/js/focus-areas.js"></script>
+  <!-- V4.146 — the Vision tab's semester picker (after focus-areas: weekRange uses it). -->
+  <script src="/rm/js/semesters.js"></script>
   <script src="/rm/js/icon-picker.js"></script>
   <script src="/rm/js/research-data.js"></script>
   <script src="/rm/js/research-media.js"></script>
@@ -85,6 +88,8 @@
   <script src="/rm/js/research-references.js"></script>
   <script src="/rm/js/research-grant-review.js"></script>
   <script src="/rm/js/scientia-notes.js"></script>
+  <!-- V4.146 — Vision & semester. Before lab-management.js, so it hears the first lm:show. -->
+  <script src="/rm/js/lab-vision.js"></script>
   <!-- V4.145 — the tabs. Before research.js: it builds #lm-grants-root,
        which research.js renders the grant list into. -->
   <script src="/rm/js/lab-management.js"></script>

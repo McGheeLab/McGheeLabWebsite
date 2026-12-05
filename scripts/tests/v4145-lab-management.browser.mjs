@@ -87,8 +87,8 @@ export default async function run(page) {
     await page.waitForTimeout(900);
     check('E a tab hidden past the clock loses its frame', (await frameCount('rm-embed-lm-tools')) === 0);
     check('E the map is drawn', await page.evaluate(() => !!document.getElementById('hub-stub') && !document.querySelector('[data-lm-panel="map"]').hidden));
-    check('E the map\'s address is the bare page', (await path()) === P, await path());
-    check('E document title on the map', (await page.title()) === 'Lab Management — McGhee Lab', await page.title());
+    check('E the map\'s address names it (V4.146: the bare page is Vision)', (await path()) === P + '?tab=map', await path());
+    check('E document title on the map', (await page.title()) === 'Research map — Lab Management — McGhee Lab', await page.title());
 
     /* F — the map's topic link */
     await page.click('#topic-link');
@@ -151,7 +151,7 @@ export default async function run(page) {
     check('L the old Outputs URL opens the map with All outputs', await waitPath(/^\/rm\/pages\/research\.html\?outputs=1$/), await path());
     await ready();
     check('L All outputs is open and its script loaded', await page.evaluate(() => document.getElementById('lm-outputs').open && !!document.querySelector('script[src="/rm/js/outputs-manager.js"]')));
-    await page.goto(B + P);
+    await page.goto(B + P + '?tab=map');
     await ready();
     m = await mark();
     await page.click('#outputs-link');
@@ -167,7 +167,7 @@ export default async function run(page) {
     await page.click('[data-lm-tab="map"]');
     check('O back to the map keeps the card, in place', await waitPath(/\?id=c1$/) && await marked(m) && await page.evaluate(() => !!document.getElementById('card-stub')), await path());
     await page.click('[data-lm-tab="map"]');
-    check('O the map tab again goes up to the hub', await waitPath(/^\/rm\/pages\/research\.html$/) && await page.waitForSelector('#hub-stub', { timeout: 5000 }).then(() => true, () => false), await path());
+    check('O the map tab again goes up to the hub', await waitPath(/^\/rm\/pages\/research\.html\?tab=map$/) && await page.waitForSelector('#hub-stub', { timeout: 5000 }).then(() => true, () => false), await path());
 
     /* M — what stays */
     await page.goto(B + '/rm/pages/receipts.html?solo=1');
@@ -178,6 +178,20 @@ export default async function run(page) {
     check('M the Library stays', (await path()) === '/rm/pages/library.html', await path());
     await page.goto(B + '/rm/pages/library.html?tab=themes&theme=t3');
     check('M the Library\'s Topics moves', await waitPath(/^\/rm\/pages\/research\.html\?tab=topics&theme=t3$/), await path());
+
+    /* V — V4.146: the bare page opens on Vision & semester */
+    await page.goto(B + P);
+    await ready();
+    check('V the bare page is Vision', (await activeTab()) === 'vision' && (await path()) === P, [await activeTab(), await path()]);
+    check('V Vision is first in the bar', await page.evaluate(() => document.querySelector('[data-lm-tab]').getAttribute('data-lm-tab')) === 'vision');
+    check('V its panel shows, with a root for lab-vision.js; the map hides', await page.evaluate(() =>
+      !document.querySelector('[data-lm-panel="vision"]').hidden && !!document.getElementById('lm-vision-root') &&
+      document.querySelector('[data-lm-panel="map"]').hidden));
+    check('V document title', (await page.title()) === 'Lab Management — McGhee Lab', await page.title());
+    await page.click('[data-lm-tab="map"]');
+    check('V the map tab says ?tab=map', await waitPath(/\?tab=map$/), await path());
+    await page.click('[data-lm-tab="vision"]');
+    check('V and back to the bare page', await waitPath(/^\/rm\/pages\/research\.html$/), await path());
 
     /* N — Grant writing */
     await page.goto(B + P + '?tab=grants');

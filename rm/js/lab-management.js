@@ -1,13 +1,17 @@
 /* lab-management.js — V4.145: the Lab Management page's tabs.
  *
- * rm/pages/research.html is Lab Management: the research map (research.js,
- * unchanged) plus the tabs that replaced eleven pages — Grant writing,
- * Topics, Tools, Finances (the tab table is LM_ROUTES.TABS, lm-routes.js).
- * Plan: CodeLog/ClaudesPlan/V4.145_lab_management.md.
+ * rm/pages/research.html is Lab Management: Vision & semester (V4.146, the
+ * default tab), the research map (research.js), and the tabs that replaced
+ * eleven pages — Grant writing, Topics, Tools, Finances (the tab table is
+ * LM_ROUTES.TABS, lm-routes.js).
+ * Plans: CodeLog/ClaudesPlan/V4.145_lab_management.md, V4.146_lab_vision_semester.md.
  *
  * Two kinds of tab content:
- *   - native: the research map (#research-root) and Grant writing › Grants
- *     (#lm-grants-root) — research.js renders both.
+ *   - native: Vision & semester (#lm-vision-root, lab-vision.js), the
+ *     research map (#research-root) and Grant writing › Grants
+ *     (#lm-grants-root) — research.js renders those two. Each paint
+ *     dispatches `lm:show` { tab, sub, params } on document, so a native
+ *     tab loads when it is first shown, not when the page opens.
  *   - framed: an old page in a same-origin frame in embed mode. Tools and
  *     the four finance pages are global-scope scripts that each own
  *     #content, so they cannot share this document; Topics, Biosketches
@@ -41,7 +45,7 @@
   var BASE_TITLE = 'Lab Management — McGhee Lab';
 
   var state = {
-    tab: 'map',
+    tab: R.DEFAULT_TAB,
     sub: {},          // tab key → chosen sub key
     params: {},       // id, outputs, item, theme
     last: {},         // tab key → the params it last showed (the tab bar returns to them)
@@ -60,10 +64,11 @@
   function icon(name) { return (window.ICON && ICON.svg) ? ICON.svg(name) : ''; }
   function slotKey(tab, sub) { return sub ? tab + '/' + sub : tab; }
 
-  /* The params a tab's URL carries: a card id only on the map, a topic only
-   * on Topics, an item only on Tools. */
+  /* The params a tab's URL carries (its `pass` list): a card id only on the
+   * map, a topic only on Topics, an item only on Tools, a semester only on
+   * Vision. */
   function paramsFor(tab, params) {
-    var keep = tab === 'map' ? ['id', 'outputs'] : (R.tab(tab) && R.tab(tab).pass) || [];
+    var keep = (R.tab(tab) && R.tab(tab).pass) || [];
     var out = {};
     keep.forEach(function (k) { if (params && params[k]) out[k] = params[k]; });
     return out;
@@ -102,7 +107,10 @@
       panel.className = 'lm-panel';
       panel.setAttribute('data-lm-panel', t.key);
       panel.hidden = true;
-      if (t.subs) {
+      if (t.native && !t.subs) {
+        // A native tab's own script fills #lm-<key>-root (Vision: lab-vision.js).
+        panel.innerHTML = '<div id="lm-' + t.key + '-root" class="lm-native-root"></div>';
+      } else if (t.subs) {
         t.subs.forEach(function (s) {
           var div = document.createElement('div');
           div.className = 'lm-sub' + (s.src ? ' lm-frame-host' : '');
@@ -126,7 +134,7 @@
 
   function select(tab, sub, params, opts) {
     opts = opts || {};
-    var t = R.tab(tab) || R.tab('map');
+    var t = R.tab(tab) || R.tab(R.DEFAULT_TAB);
     state.tab = t.key;
     if (t.subs && sub) state.sub[t.key] = sub;
     if (params) state.params = paramsFor(t.key, params);
@@ -201,7 +209,15 @@
 
     var subLabel = '';
     if (t.subs && state.ready) { var s2 = R.sub(t.key, currentSub(t)); subLabel = s2 ? s2.label + ' · ' : ''; }
-    document.title = t.key === 'map' ? BASE_TITLE : subLabel + t.label + ' — ' + BASE_TITLE;
+    document.title = t.key === R.DEFAULT_TAB ? BASE_TITLE : subLabel + t.label + ' — ' + BASE_TITLE;
+
+    // A native tab's script loads what it shows on its first lm:show.
+    try {
+      document.dispatchEvent(new CustomEvent('lm:show', { detail: {
+        tab: t.key, sub: t.subs ? (state.ready ? currentSub(t) : null) : null,
+        params: Object.assign({}, state.params), ready: state.ready,
+      } }));
+    } catch (e) { /* an old browser without CustomEvent: the tab still shows */ }
   }
 
   function revealActive(bar) {
@@ -438,7 +454,7 @@
     go(R.build(t.tab, t.sub, t.params));
   }
   function onPopState() {
-    var t = R.tabFor(location.href) || { tab: 'map', sub: null, params: {} };
+    var t = R.tabFor(location.href) || { tab: R.DEFAULT_TAB, sub: null, params: {} };
     if (t.tab === 'map' && (t.params.id || '') !== state.mapId) { location.reload(); return; }
     select(t.tab, t.sub, t.params, { history: 'none' });
   }
@@ -447,7 +463,7 @@
 
   function init() {
     if (!build()) return;
-    var t = R.tabFor(location.href) || { tab: 'map', sub: null, params: {} };
+    var t = R.tabFor(location.href) || { tab: R.DEFAULT_TAB, sub: null, params: {} };
     state.params = t.params || {};
     state.mapId = new URLSearchParams(location.search).get('id') || '';
     if (t.sub) state.sub[t.tab] = t.sub;

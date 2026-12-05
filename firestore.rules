@@ -2659,6 +2659,15 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // V4.146 — Lab Management's Vision & semester tab: `vision` (the lab's
+    // statement and horizons) and `semester-<semesterId>` (that semester's
+    // foci). Unlike labConfig, which any signed-in account reads, the plan
+    // is the lab's own: members read it, admins write it.
+    match /labPlan/{docId} {
+      allow read: if isLabMember();
+      allow write: if isAdmin();
+    }
+
     // V3.63 — Workflow page-access grants. Per-user doc keyed by uid:
     // `userPermissions/{uid}` carries `{ allowedPageIds: [<page-id>, ...] }`.
     // Admin manages this via the admin-permissions matrix. Owner can read

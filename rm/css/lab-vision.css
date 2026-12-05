@@ -1,0 +1,172 @@
+/* lab-vision.css — V4.146: Lab Management's Vision & semester tab
+ * (rm/js/lab-vision.js). Rich text uses research.css's .rf-richtext,
+ * .rf-richtext-edit and .rf-rt-toolbar. Tokens only, so light and dark
+ * both follow tokens.css. */
+
+.lv { display: grid; gap: var(--sp-4); max-width: 1080px; margin: 0 auto; }
+
+.lv-section {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: var(--sp-4); box-shadow: var(--shadow);
+}
+
+.lv-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-bottom: var(--sp-2); }
+.lv-head h2 { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-lg); margin: 0; }
+.lv-head h3 { font-size: var(--fs-base); margin: 0; }
+.lv-head-sm { margin-bottom: var(--sp-1); }
+.lv-refresh { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; }
+
+.lv-muted { color: var(--text-muted); font-size: var(--fs-sm); margin: 0 0 var(--sp-2); }
+.lv-empty { font-style: italic; }
+.lv-notice {
+  margin: 0; padding: 10px 12px; border-radius: 8px; font-size: var(--fs-sm);
+  background: var(--amber-bg); color: var(--text); border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
+}
+.lv-notice code { font-size: var(--fs-xs); }
+
+/* the edit buttons and the small icon buttons */
+.lv-edit-btn, .lv-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid transparent; background: none; color: var(--text-muted);
+  border-radius: 6px; min-width: 28px; min-height: 28px; padding: 2px; cursor: pointer;
+}
+.lv-edit-btn:hover, .lv-icon-btn:hover:not([disabled]) { border-color: var(--border); color: var(--primary); background: var(--bg); }
+.lv-icon-btn[disabled] { opacity: .35; cursor: default; }
+.lv-icon-btn.lv-danger:hover:not([disabled]) { color: var(--red); }
+.lv-edit-btn[hidden] { display: none; }
+
+/* ── vision ───────────────────────────────────────────────────── */
+.lv-vision > .lv-rich { font-size: var(--fs-base); margin-bottom: var(--sp-3); }
+.lv-horizons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.lv-horizon {
+  border: 1px solid var(--border); border-radius: 8px; padding: var(--sp-3);
+  background: var(--bg); min-width: 0;
+}
+.lv-editing .rf-richtext-edit { background: var(--surface); }
+.lv-edit-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.lv-hint { margin: 0; font-size: var(--fs-xs); }
+
+.lv-fold { margin-top: var(--sp-2); font-size: var(--fs-sm); }
+.lv-fold > summary {
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  color: var(--text-muted); font-weight: 600; list-style: none;
+}
+.lv-fold > summary::-webkit-details-marker { display: none; }
+.lv-fold > summary::before { content: '▸'; font-size: 10px; transition: transform .12s; }
+.lv-fold[open] > summary::before { transform: rotate(90deg); }
+.lv-fold > summary:hover { color: var(--primary); }
+.lv-count {
+  font-size: var(--fs-xs); font-weight: 600; border-radius: 999px; padding: 0 7px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent); color: var(--primary);
+}
+.lv-list { margin: 6px 0; padding-left: var(--sp-4); }
+.lv-list li { margin: 2px 0; }
+.lv-date { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.lv-link { font-size: var(--fs-xs); }
+.lv-goal { border-top: 1px dashed var(--border); padding: 6px 0; }
+.lv-goal:first-of-type { border-top: 0; }
+.lv-goal .rf-richtext { font-size: var(--fs-xs); }
+.lv-name { font-weight: 600; font-size: var(--fs-sm); }
+
+/* ── semester foci ────────────────────────────────────────────── */
+.lv-sem-nav { display: inline-flex; align-items: center; gap: 4px; margin-left: var(--sp-2); }
+.lv-sem-label { font-size: var(--fs-sm); min-width: 90px; text-align: center; }
+.lv-scope { font-size: var(--fs-xs); }
+
+.lv-add {
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+  margin: 0 0 var(--sp-3); padding: var(--sp-2); border: 1px dashed var(--border); border-radius: 8px;
+}
+.lv-add select, .lv-add input, .lv-goal-input {
+  font: inherit; font-size: var(--fs-sm); padding: 5px 8px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--surface); color: var(--text); min-height: 32px;
+}
+.lv-add select { flex: 0 1 300px; min-width: 0; }
+.lv-add input { flex: 1 1 260px; min-width: 0; }
+.lv-add .btn, .lv-refresh { display: inline-flex; align-items: center; gap: 4px; }
+
+.lv-foci { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); }
+.lv-focus {
+  border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: 8px;
+  padding: var(--sp-3); background: var(--surface);
+}
+.lv-focus-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lv-focus-title {
+  display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: var(--fs-base);
+  color: var(--text); text-decoration: none;
+}
+a.lv-focus-title:hover { color: var(--primary); text-decoration: underline; }
+.lv-gone { color: var(--text-muted); font-style: italic; }
+.lv-level, .lv-chip {
+  font-size: var(--fs-xs); border-radius: 999px; padding: 1px 8px;
+  border: 1px solid var(--border); color: var(--text-muted);
+}
+.lv-chip-warn { border-color: color-mix(in srgb, var(--amber) 45%, transparent); color: var(--amber); }
+.lv-tools { margin-left: auto; display: inline-flex; gap: 2px; }
+.lv-focus-goal { margin: 4px 0 0; font-size: var(--fs-sm); }
+.lv-goal-edit { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.lv-goal-input { flex: 1 1 320px; min-width: 0; }
+.lv-focus-body { margin-top: var(--sp-2); display: grid; gap: var(--sp-2); }
+
+.lv-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lv-person {
+  display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--sp-2);
+  padding: 6px 0; border-top: 1px solid var(--border);
+}
+.lv-person:first-child { border-top: 0; }
+.lv-person-work { display: grid; gap: 4px; min-width: 0; }
+.lv-work-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-sm); }
+.lv-work-title { font-weight: 500; }
+.lv-loose .lv-work-title { color: var(--text-muted); font-weight: 400; }
+.lv-on { font-size: var(--fs-xs); color: var(--text-muted); }
+.lv-on a, .lv-link { color: var(--primary); text-decoration: none; }
+.lv-on a:hover, .lv-link:hover { text-decoration: underline; }
+.lv-tasks { margin: 2px 0 0; padding-left: var(--sp-4); font-size: var(--fs-xs); color: var(--text-muted); }
+.lv-none { margin: 0; }
+
+.lv-pill {
+  font-size: var(--fs-xs); font-weight: 600; border-radius: 999px; padding: 1px 8px; white-space: nowrap;
+  background: color-mix(in srgb, var(--text-muted) 14%, transparent); color: var(--text-muted);
+}
+.lv-s-proposed, .lv-b-discussing { background: var(--amber-bg); color: var(--amber); }
+.lv-s-mentee_edited { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+.lv-s-confirmed, .lv-o-success { background: var(--green-bg); color: var(--green); }
+.lv-o-partial { background: var(--amber-bg); color: var(--amber); }
+.lv-o-failure, .lv-b-open { background: var(--red-bg); color: var(--red); }
+
+/* a week: one dot, coloured by how it went */
+.lv-marks { display: inline-flex; gap: 3px; align-items: center; flex-wrap: wrap; }
+.lv-mark {
+  width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+  background: var(--border); border: 1px solid transparent;
+}
+.lv-m-success { background: var(--green); }
+.lv-m-partial { background: var(--amber); }
+.lv-m-failure { background: var(--red); }
+.lv-m-open { background: transparent; border-color: var(--primary); }
+.lv-m-planned { background: transparent; border: 1px dashed var(--text-muted); }
+
+.lv-sub h4 {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0 0 4px;
+  font-size: var(--fs-sm); color: var(--text-muted);
+}
+.lv-barriers { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.lv-barriers .lv-name { margin-right: 4px; }
+
+.lv-notes .lv-notes-host { margin-top: 6px; }
+.lv-notes .sn-head { display: none; }   /* the summary already says Notebooks */
+
+.lv-also { margin-top: var(--sp-4); }
+.lv-also h3 { font-size: var(--fs-base); margin: 0 0 var(--sp-2); }
+
+/* ── narrow ───────────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .lv-horizons { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .lv-section { padding: var(--sp-3); }
+  .lv-person { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .lv-sem-nav { margin-left: 0; }
+  .lv-refresh { margin-left: 0; }
+  .lv-tools { margin-left: 0; }
+}

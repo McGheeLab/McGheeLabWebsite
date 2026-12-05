@@ -44,7 +44,7 @@
       label: 'Research', icon: 'microscope',
       desc: 'The pages you use while doing science — papers, projects, notebook, protocols.',
       pages: [
-        { href: '/rm/pages/research.html', name: 'Lab Management', desc: 'The research map (specialties → concepts → grants → aims → outputs), grant writing, topics, tools and finances, as tabs.' },
+        { href: '/rm/pages/research.html', name: 'Lab Management', desc: 'The lab’s vision and this semester’s foci, the research map (specialties → concepts → grants → aims → outputs), grant writing, topics, tools and finances, as tabs.' },
         { href: '/rm/pages/research.html?tab=tools', name: 'Tools', desc: 'The lab\'s projects and tools, status pills, leads (Lab Management tab).' },
         { href: '/rm/pages/library.html', name: 'Library', desc: 'Paper reading + annotation + threaded comments.' },
         { href: '/rm/pages/library.html?tab=comments', name: 'Library Comments', desc: 'All comments across all papers.' },

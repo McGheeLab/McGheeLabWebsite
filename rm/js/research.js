@@ -78,6 +78,18 @@
     await pruneOrphanCards();
     state.foci = state.all.filter(function (f) { return !hiddenFromMe(f); });
     indexFoci();
+    shareMap();
+  }
+
+  /* V4.146 — Lab Management's Vision & semester tab names cards from the
+   * map this page has just read, rather than reading researchFoci again.
+   * Re-shared after every reload (a card added or renamed here). */
+  function shareMap() {
+    window.RESEARCH_MAP = {
+      all: state.all, foci: state.foci, byId: byId,
+      titleOf: titleOf, iconHtml: iconHtml, isAdmin: state.isAdmin,
+    };
+    try { document.dispatchEvent(new CustomEvent('rf:map-loaded', { detail: window.RESEARCH_MAP })); } catch (e) { /* old browser */ }
   }
 
   /* A draft-backed output card whose source paper/grant was deleted is an
@@ -585,7 +597,7 @@
 
   function renderDetail(f) {
     if (!f) {
-      root.innerHTML = '<div class="rf-detail"><a class="rf-back" href="/rm/pages/research.html">← Research</a>' +
+      root.innerHTML = '<div class="rf-detail"><a class="rf-back" href="/rm/pages/research.html?tab=map">← Research map</a>' +
         '<p class="rf-band-empty">That focus was not found.</p></div>';
       return;
     }
@@ -599,7 +611,7 @@
 
     root.innerHTML =
       '<div class="rf-detail" data-foci="' + esc(f.id) + '">' +
-        '<nav class="rf-crumbs"><a href="/rm/pages/research.html">Research map</a>' +
+        '<nav class="rf-crumbs"><a href="/rm/pages/research.html?tab=map">Research map</a>' +
           '<span class="rf-crumb-sep">/</span><span>' + esc(meta.plural) + '</span></nav>' +
         '<header class="rf-detail-head"' + (f.color ? ' style="--rf-accent:' + esc(f.color) + '"' : '') + '>' +
           '<div class="rf-detail-title">' +
@@ -969,7 +981,7 @@
 
     root.innerHTML =
       '<div class="rf-detail rf-grant-review" data-foci="' + esc(f.id) + '">' +
-        '<nav class="rf-crumbs"><a href="/rm/pages/research.html">Research map</a>' +
+        '<nav class="rf-crumbs"><a href="/rm/pages/research.html?tab=map">Research map</a>' +
           '<span class="rf-crumb-sep">/</span><span>' + esc(RD.LEVELS.grant.plural) + '</span></nav>' +
         '<header class="rf-detail-head"' + (f.color ? ' style="--rf-accent:' + esc(f.color) + '"' : '') + '>' +
           '<div class="rf-detail-title">' +
@@ -1298,7 +1310,7 @@
       if (window.RESEARCH_PUBLISH && f.published) { try { await RESEARCH_PUBLISH.unpublish(f); } catch (e) {} }
       await RD.remove(f.id);
       toast('success', 'Removed from the map.');
-      window.location.href = '/rm/pages/research.html';
+      window.location.href = '/rm/pages/research.html?tab=map';
     } catch (err) { toast('error', 'Remove failed: ' + (err && err.message)); }
   }
 
@@ -1455,7 +1467,7 @@
       if (window.RESEARCH_PUBLISH) { try { await RESEARCH_PUBLISH.unpublish(f); } catch (e) {} }
       await RD.remove(f.id);
       toast('success', withdraw ? 'Withdrawn.' : 'Deleted.');
-      window.location.href = '/rm/pages/research.html';
+      window.location.href = '/rm/pages/research.html?tab=map';
     } catch (err) { toast('error', 'Delete failed: ' + (err && err.message)); }
   }
 

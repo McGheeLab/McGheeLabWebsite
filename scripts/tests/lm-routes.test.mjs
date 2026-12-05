@@ -102,13 +102,24 @@ eq(R.tabFor('https://example.com/rm/pages/research.html?tab=tools', ORIGIN + '/'
 
 /* ── Lab Management URLs ─────────────────────────────────────── */
 console.log('tabFor / build');
-eq(R.tabFor(P, ORIGIN + '/'), { tab: 'map', sub: null, params: {} }, 'the bare page is the map');
-eq(R.tabFor(P + '?id=c1', ORIGIN + '/'), { tab: 'map', sub: null, params: { id: 'c1' } }, 'a card');
-eq(R.tabFor(P + '?tab=nope', ORIGIN + '/').tab, 'map', 'an unknown tab is the map');
+eq(R.DEFAULT_TAB, 'vision', 'V4.146: Vision & semester is the first tab');
+eq(R.TABS[0].key, 'vision', '…and first in the bar');
+eq(R.tabFor(P, ORIGIN + '/'), { tab: 'vision', sub: null, params: {} }, 'the bare page is Vision');
+eq(R.tabFor(P + '?tab=map', ORIGIN + '/'), { tab: 'map', sub: null, params: {} }, '?tab=map is the map');
+eq(R.tabFor(P + '?id=c1', ORIGIN + '/'), { tab: 'map', sub: null, params: { id: 'c1' } }, 'a card is the map without naming it');
+eq(R.tabFor(P + '?outputs=1', ORIGIN + '/'), { tab: 'map', sub: null, params: { outputs: '1' } }, 'All outputs is the map without naming it');
+eq(R.tabFor(P + '?tab=tools&id=c1', ORIGIN + '/').tab, 'tools', 'a named tab beats an id');
+eq(R.tabFor(P + '?tab=nope', ORIGIN + '/').tab, 'vision', 'an unknown tab is Vision');
+eq(R.tabFor(P + '?sem=sem-2026-fall', ORIGIN + '/'), { tab: 'vision', sub: null, params: { sem: 'sem-2026-fall' } }, 'a semester passes to Vision');
+eq(R.tab('tools').pass.indexOf('sem'), -1, '…and to no other tab (Tools does not pass it)');
 eq(R.tabFor(P + '?tab=finances&sub=bogus', ORIGIN + '/').sub, null, 'an unknown sub is dropped');
 eq(R.tabFor(P + '?tab=finances&sub=receipts', ORIGIN + '/').sub, 'receipts', 'a known sub');
 eq(R.tabFor(P + '?tab=topics&theme=t9', ORIGIN + '/').params, { theme: 't9' }, 'theme passes');
-eq(R.build('map'), P, 'build map');
+eq(R.build('map'), P + '?tab=map', 'build map');
+eq(R.build('map', null, { id: 'c1' }), P + '?id=c1', 'build a card: no tab named');
+eq(R.build('map', null, { outputs: '1' }), P + '?outputs=1', 'build All outputs: no tab named');
+eq(R.build('vision'), P, 'build Vision: the bare page');
+eq(R.build('vision', null, { sem: 'sem-2027-spring' }), P + '?sem=sem-2027-spring', 'build Vision on a semester');
 eq(R.build('grants', 'biosketches'), P + '?tab=grants&sub=biosketches', 'build a sub');
 eq(R.build('grants', 'receipts'), P + '?tab=grants', 'a sub of another tab is dropped');
 eq(R.build('tools', null, { item: 'i 1', bogus: 'x' }), P + '?tab=tools&item=i+1', 'build keeps only known keys');
@@ -166,7 +177,8 @@ console.log('page ids');
       : '/rm/pages/' + oldId + '.html';
     const t = R.tabFor(href, ORIGIN + '/');
     ok(!!t, 'old page id ' + oldId + ' is a folded page');
-    if (t) eq(pageIdFromHref(R.build(t.tab)), CANON[oldId], 'canonical id of ' + oldId);
+    // The map and Vision are the page itself (nav reads research__tab__map as research).
+    if (t) eq((t.tab === 'map' || t.tab === R.DEFAULT_TAB) ? 'research' : pageIdFromHref(R.build(t.tab)), CANON[oldId], 'canonical id of ' + oldId);
   });
   // …and every folded page that had a nav id is in the table.
   R.OLD_PATHS.forEach(p => {

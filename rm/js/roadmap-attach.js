@@ -104,7 +104,7 @@
     if (!cards.length) {
       card.innerHTML = '<div class="lp-oim-head">Add this paper to a roadmap</div>' +
         '<div class="lp-oim-summary">No output card has a roadmap yet. The PI lays one out on ' +
-        '<a href="/rm/pages/research.html">the research map</a> — experiments, the analyses each yields, ' +
+        '<a href="/rm/pages/research.html?tab=map">the research map</a> — experiments, the analyses each yields, ' +
         'and the figure each analysis becomes — and then papers can attach to any of it.</div>' +
         '<div class="lp-oim-foot"><button class="btn btn-sm" data-x>Close</button></div>';
       card.querySelector('[data-x]').addEventListener('click', close);

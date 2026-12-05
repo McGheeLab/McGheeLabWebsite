@@ -4,6 +4,64 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.146] — 2026-12-04 — Lab Management: Vision & semester (phase 2)
+
+Plan: [CodeLog/ClaudesPlan/V4.146_lab_vision_semester.md](../ClaudesPlan/V4.146_lab_vision_semester.md) (phase 2 of
+[V4.145_lab_management.md](../ClaudesPlan/V4.145_lab_management.md)). Alex: "On this page I want to setup the vision
+for the lab, the research foci for the semester". Alex chose a new `labPlan` collection that only lab members read.
+
+### Added
+- **Vision & semester**, Lab Management's first tab (`research.html` with no tab; `?sem=<semesterId>` picks a
+  semester). New `rm/js/lab-vision.js` (`window.LAB_VISION`) and `rm/css/lab-vision.css`:
+  - **Vision**: the statement and three horizons (5 years, this year, this semester), rich text the admin edits in
+    place (research-composer's toolbar; ⌘/Ctrl+Enter saves, Esc cancels; `RESEARCH_DATA.sanitizeHtml` on save and on
+    render). This semester is the semester plan's goal, so it changes with the picker. Under This year and This
+    semester, **From the lab**: each student's PMR goal for that horizon (`goals.this_year`, `goals.short_term`) from
+    their PMR for that semester (`<year>-<term>`, or a rotation's period found through `pmr/_index`). Beside 5 years,
+    admin only, the tenure milestones not completed (`career/tenure_dossier.json`).
+  - **Semester foci**: a semester picker (`SEMESTERS`, configured or computed terms); the admin adds a card from the
+    map with a one-line goal, moves it up or down, edits the goal, removes it. Under each focus: the people whose
+    Team Focus semester focus sits on the card or below it on the map (the innermost picked card wins, then the
+    nearer, then the higher in the list), with its status, its weekly foci this semester as outcome marks, and its
+    open tasks; a weekly focus aligned with a card beneath counts without a semester focus; the open PMR barriers
+    tagged to the card or below; the card's Scientia notes, read when opened. **Also in progress**: semester foci
+    under no picked card, and barriers tagged elsewhere. Refresh re-reads; nothing listens.
+  - Roster: an admin reads every lab member who is not a guest or alumnus (the cached `lab/users.json`); anyone
+    else themselves and their mentees (`FOCUS_AREAS.listMentees()`). focusAreas and PMRs are read under the existing
+    rules, so a student sees their own rows.
+- `firestore.rules`: `labPlan/{docId}` — lab members read, admins write. **Needs a rules deploy**; until then the tab
+  says the lab's plan is not set up yet and still lists the people.
+- `rm/js/pmr.js`: **Which focus?** under each barrier's title — a card picker (`listFociCardsForPicker`, grouped by
+  level) that stores `focus_ref: { id, title, level }` on the barrier. A read-only view shows the tag as a link.
+
+### Changed
+- `rm/js/lm-routes.js`: the `vision` tab is first and the default (`DEFAULT_TAB`); it passes `sem`. The research map
+  is `?tab=map`; `?id=` and `?outputs=1` still open the map without naming it, so every stored card link works.
+- `rm/js/lab-management.js`: a native tab without sub-tabs gets a root (`#lm-vision-root`); every paint dispatches
+  `lm:show` `{ tab, sub, params, ready }`; the default tab's title is the page's own.
+- `rm/js/research.js`: after loading, `window.RESEARCH_MAP` (`all`, `foci`, `byId`, `titleOf`, `iconHtml`) and an
+  `rf:map-loaded` event, so the Vision tab names cards from the map's own load instead of reading `researchFoci`
+  again. "← Research map", the crumbs and the page after a card is deleted say `?tab=map`.
+- Links that meant the research map say `?tab=map`: `library-themes.js`, `pmr.js`, `roadmap-attach.js`,
+  `rm/pages/library.html`.
+- `rm/pages/research.html` loads `semesters.js`, `lab-vision.js` (before `lab-management.js`, so it hears the first
+  `lm:show`) and `lab-vision.css`. `rm/js/nav.js`: Lab Management's blurb names the vision and the semester's foci.
+
+### Tests
+- New `scripts/tests/lab-plan-rules.test.mjs` (Firestore emulator, 18): members read `labPlan`, guests, accounts
+  without a profile and signed-out visitors do not; only admins write; a student tags their own barrier.
+- New `scripts/tests/v4146-lab-vision.run.mjs` + `.browser.mjs` (67, headless Chromium, no Firebase): the real
+  `lab-vision.js`, `lab-management.js`, `focus-areas.js`, `semesters.js`, `research-data.js`,
+  `research-composer.js` and `scientia-notes.js` over the fake Firestore, which logs and counts every read — the
+  sanitized statement; From the lab (one PMR through the index); the roll-up (inner focus wins, marks in week order,
+  open tasks only, loose weekly work, open tagged barriers only, Also in progress; an alumnus and a guest never
+  read); 16 reads to open for three people, no listeners, notebooks read only when opened, a tab flip reads
+  nothing; every admin edit one write with the stored doc checked; the semester picker, Back and Refresh; a
+  student's view (8 reads, own rows only, no editing, no tenure); labPlan denied; 390 px wide.
+- `lm-routes.test.mjs` (115): Vision is the default; `?tab=map`; a card and All outputs imply the map; `sem`
+  passes. `v4145-lab-management` (60): the map's address is `?tab=map`, its title "Research map — Lab Management";
+  the bare page opens on Vision.
+
 ## [V4.145] — 2026-12-04 — Lab Management: eleven pages become one page with tabs (phase 1)
 
 Plan: [CodeLog/ClaudesPlan/V4.145_lab_management.md](../ClaudesPlan/V4.145_lab_management.md).

@@ -175,7 +175,7 @@ const NAV_PAGE_DESCRIPTIONS = {
   // V4.145 — Lab Management and its tabs. The blurbs name the words people
   // type for the pages that became tabs (research foci, outputs, projects,
   // biosketch, facilities, accounts, receipts…) so the palette still finds them.
-  'research':                           'Lab Management — the research map (research foci: specialties, concepts, grants, aims, outputs), grant writing, topics, tools and finances, one page.',
+  'research':                           'Lab Management — the lab’s vision and this semester’s foci, the research map (specialties, concepts, grants, aims, outputs), grant writing, topics, tools and finances, one page.',
   'research__tab__grants':              'Lab Management › Grant writing — the lab\'s grants, biosketches, facilities documents.',
   'research__tab__topics':              'Lab Management › Topics — the lab\'s reading topics, synthesis notes and key labs, with bulk import.',
   'research__tab__tools':               'Lab Management › Tools — lab software, utilities and projects: members, repos, subtasks.',

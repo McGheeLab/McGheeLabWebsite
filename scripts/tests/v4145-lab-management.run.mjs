@@ -28,6 +28,7 @@
  *   M. ?solo=1 stays; the Library's Papers stays; library.html?tab=themes moves to Topics;
  *   N. Grant writing: Grants is drawn in the page (research.js's list); Biosketches is a frame;
  *   O. a card's page: Tools and back to the map keep the card (the address too); the map tab again goes to the hub;
+ *   V. (V4.146) the bare page opens on Vision & semester; the map tab is ?tab=map;
  *   P. no uncaught error in any of it.
  *
  * Run:  node scripts/tests/v4145-lab-management.run.mjs

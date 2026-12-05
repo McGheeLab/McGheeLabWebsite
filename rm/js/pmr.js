@@ -2892,7 +2892,7 @@
       if (!rows) { host.innerHTML = ''; return; }
       if (!rows.length) {
         host.innerHTML = '<div style="color:#9ca3af;font-size:13px">No projects attached yet — ' +
-          'projects come from the <a href="/rm/pages/research.html">research roadmap</a> ' +
+          'projects come from the <a href="/rm/pages/research.html?tab=map">research roadmap</a> ' +
           '(cards you\'re a member of, analyses you own) and from aligning your weekly focus (' + ICON.svg('target') + ') to one.</div>';
         return;
       }
@@ -3912,6 +3912,79 @@
     return block;
   }
 
+  /* V4.146 — "Which focus?": the research-map card a barrier is on. Lab
+   * Management's Vision & semester tab lists open barriers under the
+   * semester focus that contains the card. The student sets it (the PMR is
+   * theirs); a reviewer sees it as a link. Stored on the barrier as
+   * focus_ref { id, title, level } | null. The card list is focus-areas.js's
+   * (one researchFoci read per page, shared with the weekly-focus picker). */
+  function renderBarrierFocusRow(barrier) {
+    const row = document.createElement('div');
+    row.className = 'pmr-barrier-focus';
+    row.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px 6px;font-size:12px;color:#4b5563';
+    const label = document.createElement('span');
+    label.textContent = 'Which focus?';
+    row.appendChild(label);
+    const ref = (barrier.focus_ref && barrier.focus_ref.id) ? barrier.focus_ref : null;
+    const canPick = !isReadOnlyView() && window.FOCUS_AREAS && FOCUS_AREAS.listFociCardsForPicker;
+    if (!canPick) {
+      if (ref) {
+        const a = document.createElement('a');
+        a.href = '/rm/pages/research.html?id=' + encodeURIComponent(ref.id);
+        a.textContent = ref.title || ref.id;
+        a.style.cssText = 'color:#1e40af;font-weight:600';
+        row.appendChild(a);
+      } else {
+        const none = document.createElement('span');
+        none.textContent = 'none';
+        none.style.color = '#9ca3af';
+        row.appendChild(none);
+      }
+      return row;
+    }
+    const sel = document.createElement('select');
+    sel.className = 'pmr-barrier-focus-pick';
+    sel.style.cssText = 'font-size:12px;padding:2px 6px;border:1px solid #e5e7eb;border-radius:4px;max-width:340px';
+    sel.title = 'The research-map card this barrier holds up. It shows under that focus on Lab Management.';
+    function opt(value, text, selected) {
+      const o = document.createElement('option');
+      o.value = value; o.textContent = text;
+      if (selected) o.selected = true;
+      return o;
+    }
+    sel.appendChild(opt('', '— none —', !ref));
+    if (ref) sel.appendChild(opt(ref.id, ref.title || ref.id, true));
+    sel.disabled = true;
+    row.appendChild(sel);
+    let rows = [];
+    FOCUS_AREAS.listFociCardsForPicker().then((list) => {
+      rows = list || [];
+      const RD = window.RESEARCH_DATA;
+      sel.innerHTML = '';
+      sel.appendChild(opt('', '— none —', !ref));
+      const groups = {};
+      rows.forEach((rf) => { (groups[rf.level] = groups[rf.level] || []).push(rf); });
+      ['specialty', 'concept', 'grant', 'aim', 'output'].concat(Object.keys(groups)).forEach((lvl) => {
+        if (!groups[lvl]) return;
+        const g = document.createElement('optgroup');
+        g.label = (RD && RD.levelMeta) ? RD.levelMeta(lvl).plural || RD.levelMeta(lvl).label : lvl;
+        groups[lvl].forEach((rf) => g.appendChild(opt(rf.id, rf.title, ref && ref.id === rf.id)));
+        sel.appendChild(g);
+        delete groups[lvl];
+      });
+      // A tag on a card that has since gone keeps showing what it was.
+      if (ref && !rows.some((rf) => rf.id === ref.id)) sel.appendChild(opt(ref.id, (ref.title || ref.id) + ' (not on the map)', true));
+      sel.disabled = false;
+    }, () => { sel.disabled = false; });
+    sel.addEventListener('change', () => {
+      const hit = rows.find((rf) => rf.id === sel.value);
+      barrier.focus_ref = hit ? { id: hit.id, title: hit.title, level: hit.level }
+        : (sel.value && ref && ref.id === sel.value ? ref : null);
+      scheduleSave();
+    });
+    return row;
+  }
+
   function renderBarrierCard(barrier, idx) {
     const card = document.createElement('div');
     card.className = 'pmr-barrier-card';
@@ -3970,6 +4043,7 @@
       head.appendChild(del);
     }
     card.appendChild(head);
+    card.appendChild(renderBarrierFocusRow(barrier));   // V4.146
 
     // Description (rich text via contentEditable). Lift the pattern from
     // paper-blocks.js but keep it simple — no Yjs needed; debounced save

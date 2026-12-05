@@ -528,7 +528,7 @@
     if (!cards.length) {
       host.innerHTML = '<div class="lt-foci-empty">Not yet linked from the research map. ' +
         'A focus card names the topic its literature sits on — the PI sets that on ' +
-        '<a href="/rm/pages/research.html">the research map</a>.</div>';
+        '<a href="/rm/pages/research.html?tab=map">the research map</a>.</div>';
       return;
     }
     host.innerHTML = '<div class="lt-foci-label">This topic underpins</div>' +

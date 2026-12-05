@@ -499,6 +499,36 @@
    ]
   },
   {
+   "id": "rm.lab-vision",
+   "name": "Vision & semester",
+   "side": "rm",
+   "summary": "V4.146: Lab Management's first tab. The lab's vision and three horizons (5 years, this year, this semester), written by the admin; the semester's foci picked from the research map, each with a goal; under each focus the people whose Team Focus semester focus sits on it or below, their weekly marks and open tasks, the PMR barriers tagged to it, and its notebooks. Stored in labPlan (members read, admins write).",
+   "keywords": [
+    "vision",
+    "semester",
+    "foci",
+    "horizon",
+    "goal",
+    "lab plan",
+    "barrier",
+    "roll-up"
+   ],
+   "paths": [
+    "rm/js/lab-vision.js",
+    "rm/css/lab-vision.css",
+    "scripts/tests/lab-plan-rules.test.mjs",
+    "scripts/tests/v4146-lab-vision.*.mjs"
+   ],
+   "extends": "rm.lab-management",
+   "related": [
+    "rm.research",
+    "rm.team-focus",
+    "rm.my-week",
+    "rm.pmr",
+    "rm.career"
+   ]
+  },
+  {
    "id": "rm.outputs",
    "name": "Outputs",
    "side": "rm",

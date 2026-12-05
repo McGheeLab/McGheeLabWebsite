@@ -74,7 +74,7 @@
 - **Avoid** — "ambitions", "objectives", "OKRs".
 
 ### Barrier
-- **What it is** — A blocker the student raises, with lifecycle `open → discussing → resolved`. Rich-text description, linked-task chips, per-barrier thread.
+- **What it is** — A blocker the student raises, with lifecycle `open → discussing → resolved`. Rich-text description, linked-task chips, per-barrier thread. V4.146: "Which focus?" tags it to a research-map card (`focus_ref`), and an open tagged barrier shows under that card's semester focus on Lab Management.
 - **Avoid** — "issue", "problem" (less precise).
 
 ---
@@ -118,12 +118,24 @@
 ## Lab Management (V4.145)
 
 ### Lab Management
-- **What it is** — The one page (`rm/pages/research.html`) that holds the research map and the lab's running: tabs Research map, Grant writing, Topics, Tools, Finances (later: Vision & semester). Replaced the Research Foci, Outputs, Projects, Topics, Grants, Biosketches, Facilities Doc, Receipts & Budget, Grant Accounts, Budget and Analytics pages.
+- **What it is** — The one page (`rm/pages/research.html`) that holds the research map and the lab's running: tabs Vision & semester (V4.146, the first), Research map, Grant writing, Topics, Tools, Finances. Replaced the Research Foci, Outputs, Projects, Topics, Grants, Biosketches, Facilities Doc, Receipts & Budget, Grant Accounts, Budget and Analytics pages.
 - **Avoid** — "Research page" (it was renamed; the URL kept the old name), "dashboard" (that is the home page), "lab admin" (a separate nav group for procurement, travel, compliance).
 
 ### Tab / sub-tab (of Lab Management)
 - **What it is** — A section of Lab Management, named in the URL by `?tab=<key>` and, for Grant writing and Finances, `&sub=<key>`. The table is `LM_ROUTES.TABS` in `rm/js/lm-routes.js`. Its page id is `research__tab__<key>` (sub-tabs share their tab's id).
 - **Avoid** — "page" for a tab (a tab is part of a page; workflows and permissions name it by its page id), "section".
+
+### Vision & semester (V4.146)
+- **What it is** — Lab Management's first tab (the bare `research.html`; `?sem=<semesterId>` picks a semester; the map moved to `?tab=map`, though `?id=` and `?outputs=1` still open it). The lab's **vision** and three **horizons** (5 years, this year, this semester), and the semester's **lab foci**. Code: `rm/js/lab-vision.js`.
+- **Avoid** — "dashboard", "OKRs", "roadmap" (a roadmap is a card's planned analyses).
+
+### Lab plan (`labPlan`)
+- **What it is** — The Firestore collection behind Vision & semester: `labPlan/vision` (`statement_html`, `horizons.{five_year,this_year}.text_html`) and `labPlan/semester-<semesterId>` (`goal_html`, the semester's horizon; `foci: [{ card_id, goal, order }]`). Lab members read, admins write — unlike `labConfig`, which any signed-in account reads.
+- **Avoid** — "lab config" (a different collection, readable by guests).
+
+### Lab focus / the semester's foci (on Lab Management)
+- **What it is** — A research-map card the admin picked for a semester, with a one-line goal. It gathers the work beneath it: each student whose **semester focus** (Team Focus: `focusAreas` with `horizon: 'semester'`) sits on the card or below it on the map — the innermost picked card wins — with their weekly foci as marks, and the open PMR barriers tagged to it.
+- **Avoid** — "semester focus" for the lab's pick (that is a student's, in Team Focus), "priority", "goal" alone (the goal is the line under it).
 
 ### Folded page
 - **What it is** — One of the eleven old pages that became a tab. Its file still exists: opened on its own it moves to its tab; inside a frame it is how the tab shows it. Its old page id is read as the tab's (`firebridge.canonicalPageId`).
