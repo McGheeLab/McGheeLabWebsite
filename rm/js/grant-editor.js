@@ -575,7 +575,7 @@
       var snap = await firebridge.db().collection('biosketches').doc(user.uid).collection('variants').get();
       var variants = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
       if (!variants.length) {
-        alert('No biosketch variants yet. Create one at /rm/pages/grant-biosketch.html');
+        alert('No biosketch variants yet. Create one in Lab Management › Grant writing › Biosketches.');
         return;
       }
       var list = variants.map(function (v, i) { return (i + 1) + '. ' + (v.label || 'Untitled') + ' (' + (v.mechanism || 'NIH-5pg') + ')'; }).join('\n');
@@ -607,7 +607,7 @@
       var snap = await firebridge.db().collection('facilitiesDocs').get();
       var docs = snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); });
       if (!docs.length) {
-        alert('No facilities docs yet. Create one at /rm/pages/grant-facilities.html');
+        alert('No facilities docs yet. Create one in Lab Management › Grant writing › Facilities.');
         return;
       }
       var list = docs.map(function (d, i) { return (i + 1) + '. ' + (d.label || 'Untitled'); }).join('\n');

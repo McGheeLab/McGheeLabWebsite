@@ -623,7 +623,7 @@
       const chips = mine.map((id) => {
         const name = LIBRARY_THEMES.getThemeNameById(id);
         return `<span class="lp-theme-chip" title="Open this topic's notes &amp; ranked papers">` +
-          `<a class="lp-theme-chip-link" href="/rm/pages/library.html?tab=themes&theme=${encodeURIComponent(id)}" style="color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;">${_esc(name)}</a>` +
+          `<a class="lp-theme-chip-link" href="/rm/pages/research.html?tab=topics&theme=${encodeURIComponent(id)}" style="color:inherit;text-decoration:none;overflow:hidden;text-overflow:ellipsis;">${_esc(name)}</a>` +
           `<select class="lp-theme-rel" data-theme-rel="${_esc(id)}" title="How central is this paper to this topic? (feeds the lab ranking)">${relOpts(relOf(id))}</select>` +
           `<button class="lp-theme-x" data-theme-remove="${_esc(id)}" title="Remove this topic">${ICON.svg('x-mark')}</button></span>`;
       }).join('');
@@ -645,7 +645,7 @@
               <select id="lp-theme-add-rel" title="How central is this paper to the topic?" style="font-size:11px;padding:3px 6px;border:1px solid #d1d5db;border-radius:6px;">${relOpts(2)}</select>
               <button class="btn btn-sm" id="lp-theme-add-btn" style="padding:3px 10px;font-size:11px;">Add</button>
             </div>`
-          : `<div style="font-size:10px;color:#9ca3af;">${(themes && themes.length) ? 'This paper is in every topic.' : 'No topics exist yet — create one on the <a href="/rm/pages/library.html?tab=themes" style="color:#5b21b6;">Topics tab</a>.'}</div>`}
+          : `<div style="font-size:10px;color:#9ca3af;">${(themes && themes.length) ? 'This paper is in every topic.' : 'No topics exist yet — create one under <a href="/rm/pages/research.html?tab=topics" style="color:#5b21b6;">Lab Management › Topics</a>.'}</div>`}
       `;
 
       host.onclick = async (ev) => {

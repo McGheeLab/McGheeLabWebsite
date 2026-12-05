@@ -1159,7 +1159,7 @@
     const themeName = (id) => (window.LIBRARY_THEMES && LIBRARY_THEMES.getThemeNameById)
       ? LIBRARY_THEMES.getThemeNameById(id) : id;
     const topicChips = themeIds.length
-      ? themeIds.map(id => `<a class="lib-org-chip" href="/rm/pages/library.html?tab=themes&theme=${encodeURIComponent(id)}" title="Open this topic">${_escape(themeName(id))}</a>`).join('')
+      ? themeIds.map(id => `<a class="lib-org-chip" href="/rm/pages/research.html?tab=topics&theme=${encodeURIComponent(id)}" title="Open this topic">${_escape(themeName(id))}</a>`).join('')
       : '<span class="lib-org-empty">none</span>';
 
     const nRoad = Array.isArray(lib.roadmaps) ? lib.roadmaps.length : 0;
@@ -1181,7 +1181,7 @@
           <div class="lib-org-note">What it's <b>about</b> — durable lab knowledge.
             ${window.LIBRARY_THEMES
               ? '<button class="lib-org-act" data-org="topics">Manage on the Topics tab →</button>'
-              : '<a class="lib-org-act" href="/rm/pages/library.html?tab=themes">Manage on the Topics tab →</a>'}
+              : '<a class="lib-org-act" href="/rm/pages/research.html?tab=topics">Manage under Lab Management › Topics →</a>'}
           </div>
         </div>
         <div class="lib-org-row">
@@ -1233,7 +1233,7 @@
       const which = act.getAttribute('data-org');
       if (which === 'topics') {
         _closeAssocPopover();
-        location.href = '/rm/pages/library.html?tab=themes';
+        location.href = '/rm/pages/research.html?tab=topics';
         return;
       }
       if (which === 'roadmap') {

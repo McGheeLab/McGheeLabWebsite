@@ -888,8 +888,8 @@
         const a = document.createElement('a');
         const page = (it.category === 'teaching') ? '/rm/pages/teaching.html'
                   : (it.category === 'service')   ? '/rm/pages/service.html'
-                                                   : '/rm/pages/projects.html';
-        a.href = `${page}?item=${encodeURIComponent(it.id)}`;
+                                                   : '/rm/pages/research.html?tab=tools';   // V4.145
+        a.href = page + (page.indexOf('?') >= 0 ? '&' : '?') + 'item=' + encodeURIComponent(it.id);
         a.style.cssText = 'font-size:11px;padding:1px 8px;border-radius:10px;background:#dbeafe;color:#1e3a8a;text-decoration:none';
         a.textContent = '↗ ' + (it.title || it.id);
         a.title = `Open ${it.type || 'item'} on ${it.category || 'research'} page`;

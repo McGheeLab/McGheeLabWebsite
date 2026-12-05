@@ -21,7 +21,7 @@
  *   PAGE_REGISTRY.byId   — Map<id, entry>
  *   PAGE_REGISTRY.byHref — Map<href, entry>  (used by canAccessPage at runtime)
  *
- * The five default workflows are seeded here (DEFAULT_WORKFLOWS). The admin
+ * The default workflows are seeded here (DEFAULT_WORKFLOWS). The admin
  * permissions matrix lets admins edit each default workflow's pageIds in
  * Firestore (labConfig/defaultWorkflows); this file's defaults are the
  * one-time seed values + the fallback when Firestore is empty.
@@ -61,13 +61,16 @@
     // entry and the blurb from NAV_PAGE_DESCRIPTIONS (both live in nav.js),
     // so the home tiles, the palette and the chips agree on one icon.
     var DESC = (typeof NAV_PAGE_DESCRIPTIONS !== 'undefined') ? NAV_PAGE_DESCRIPTIONS : {};
-    function add(label, href, group, gate, icon) {
+    // V4.145 — `tabOf` marks a tab of another page (Lab Management's Grant
+    // writing, Topics, Tools): pickable in workflows, the palette and the
+    // admin matrix, but not a tile of its own on the home grid.
+    function add(label, href, group, gate, icon, tabOf) {
       if (!href) return;
       var id = pageIdFromHref(href);
       if (seen.has(id)) return;  // first occurrence wins
       seen.add(id);
       pages.push({ id: id, label: label, href: href, group: group, gate: gate || null,
-                   icon: icon || 'document-text', desc: DESC[id] || '' });
+                   icon: icon || 'document-text', desc: DESC[id] || '', tabOf: tabOf || null });
     }
     NAV_ITEMS.forEach(function (item) {
       // V3.542 — a top-level nav item may declare `pageGroup` so the
@@ -78,7 +81,7 @@
         // Group entry — also add the group's own href if it points somewhere.
         if (item.href) add(item.label, item.href, groupLabel, item.gate, item.icon);
         item.children.forEach(function (child) {
-          add(child.label, child.href, groupLabel, child.gate || item.gate, child.icon || item.icon);
+          add(child.label, child.href, groupLabel, child.gate || item.gate, child.icon || item.icon, child.tabOf);
         });
       } else if (item.href) {
         // Top-level direct link (Home, Split View).
@@ -115,7 +118,8 @@
       pageIds: [
         'activity-overview__tab__tracker',
         'library',
-        'projects',
+        // V4.145 — the Projects page is Lab Management's Tools tab
+        'research__tab__tools',
         'tasks',
         // V3.830 — the block notebook (notebook.html) replaced lab-notebook here
         'notebook',
@@ -170,6 +174,21 @@
         'pmr',
       ],
     },
+    // V4.145 — nav.js's seeds had this workflow and this list did not, so
+    // its pages were missing from the implicit baseline (defaultPageIdSet).
+    {
+      id: 'grant-writing',
+      label: 'Grant Writing',
+      description: 'Write proposals: the lab\'s grants, biosketches and facilities documents on Lab Management, the proposal itself in the Manuscript Builder.',
+      icon: 'banknotes',
+      landingPageId: 'research__tab__grants',
+      pageIds: [
+        'research__tab__grants',
+        'paper-builder',
+        'tasks',
+        'chat',
+      ],
+    },
     {
       id: 'meetings',
       label: 'Meetings',
@@ -191,8 +210,12 @@
     byId: byId,
     byHref: byHref,
     pageIdFromHref: pageIdFromHref,
+    // V4.145 — the id a stored (possibly pre-Lab-Management) page id means today.
+    canonicalPageId: function (id) {
+      return (typeof firebridge !== 'undefined' && firebridge.canonicalPageId) ? firebridge.canonicalPageId(id) : id;
+    },
     DEFAULT_WORKFLOWS: DEFAULT_WORKFLOWS,
-    // Union of all pageIds across the 5 default workflows. Used by
+    // Union of all pageIds across the default workflows. Used by
     // firebridge.canAccessPage as the implicit baseline when a user has no
     // `allowedPageIds` document. NB: includes future placeholders like
     // 'lab-notebook' and 'protocols'; harmless because the page lookup will

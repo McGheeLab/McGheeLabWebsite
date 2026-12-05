@@ -18,6 +18,20 @@ var INVENTORY_PATH = 'inventory/items.json';
 
 var _pageCategory = (typeof PAGE_CATEGORY !== 'undefined') ? PAGE_CATEGORY : 'research';
 
+/* V4.145 — Lab Management's Tools tab shows this page as
+ * projects.html?view=tools: the lab's projects and tools only. Papers live
+ * in the Manuscript Builder and on the research map, grants in Grant
+ * writing, so the copies this page used to list (and their chips, and the
+ * Add Item choices) are left out, and grantDrafts is not read. */
+var _toolsView = _pageCategory === 'research' &&
+  new URLSearchParams(location.search).get('view') === 'tools';
+function _typesForPage() {
+  return Object.keys(ITEM_TYPES).filter(function (t) {
+    if (ITEM_TYPES[t].category !== _pageCategory) return false;
+    return !(_toolsView && (t === 'paper' || t === 'grant'));
+  });
+}
+
 var _allItems = [];
 var _items = [];
 var _roster = [];
@@ -256,7 +270,7 @@ function _buildVirtualGrantItem(doc) {
 function _rebuildVirtualItems() {
   _virtualItems = [];
   _virtualGrantIds = new Set();
-  if (_pageCategory !== 'research') return;
+  if (_pageCategory !== 'research' || _toolsView) return;
   _canonicalPapersRaw.forEach(function (p) {
     if (p && p.id) _virtualItems.push(_buildVirtualPaperItem(p));
   });
@@ -280,14 +294,14 @@ function _filterItemsForCategory(allItems) {
     // research view doesn't double-list. Grants with an id present in
     // grantDrafts are also hidden — the virtual entry replaces them.
     if (it.type === 'paper') return false;
-    if (it.type === 'grant' && _virtualGrantIds.has(it.id)) return false;
+    if (it.type === 'grant' && (_toolsView || _virtualGrantIds.has(it.id))) return false;
     return true;
   });
   return filtered.concat(_virtualItems);
 }
 
 async function _loadGrantDrafts() {
-  if (_pageCategory !== 'research') return [];
+  if (_pageCategory !== 'research' || _toolsView) return [];
   if (typeof firebridge === 'undefined' || !firebridge.db || !firebridge.isReady || !firebridge.isReady()) return [];
   try {
     var snap = await firebridge.db().collection('grantDrafts').get();
@@ -469,10 +483,7 @@ function renderFilterBar() {
   if (!bar) return;
   bar.innerHTML = '';
 
-  var typesInCategory = [];
-  Object.keys(ITEM_TYPES).forEach(function (t) {
-    if (ITEM_TYPES[t].category === _pageCategory) typesInCategory.push(t);
-  });
+  var typesInCategory = _typesForPage();
 
   function chipBtn(value, label, count) {
     var btn = document.createElement('button');
@@ -1964,10 +1975,7 @@ window.deleteItemById = async function (itemId) {
 /* ---- Add Item ---- */
 
 document.getElementById('add-item').onclick = function () {
-  var typeOptions = [];
-  Object.keys(ITEM_TYPES).forEach(function (t) {
-    if (ITEM_TYPES[t].category === _pageCategory) typeOptions.push(t);
-  });
+  var typeOptions = _typesForPage();
   if (typeOptions.length === 1) {
     openAddForm(typeOptions[0]);
     return;
@@ -1990,7 +1998,9 @@ function openAddForm(type) {
     return;
   }
   if (type === 'grant') {
-    window.location.href = '/rm/pages/grant-builder.html?new=1';
+    // V4.145 — grants are written in the Manuscript Builder (the legacy
+    // grant-builder.html?new=1 already sent people there).
+    window.location.href = '/rm/pages/paper-builder.html?new=1&type=grant';
     return;
   }
   openForm({

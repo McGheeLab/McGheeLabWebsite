@@ -161,7 +161,8 @@ function load(ctx, file) {
     m.forEach(p => { if (!p.icon) missingIcon.push(p.id); if (!NAV_PAGE_DESCRIPTIONS[p.id]) missingDesc.push(p.id); });
     return { n: m.size, missingIcon, missingDesc, home: m.get('dashboard') && m.get('dashboard').label };
   })()`, ctx);
-  ok(r.n >= 55, 'page map has every nav page (' + r.n + ')');
+  // V4.145 folded eleven pages into Lab Management's five entries: 60 → 54.
+  ok(r.n >= 50, 'page map has every nav page (' + r.n + ')');
   eq(r.missingIcon, [], 'every page has an icon');
   eq(r.missingDesc, [], 'every page has a blurb');
   eq(r.home, 'Home', 'Dashboard is labelled Home');

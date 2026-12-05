@@ -681,7 +681,7 @@ async function renderBudgetAnalysis() {
   html += '</tbody></table>';
 
   html += '<div style="display:flex;gap:8px;"><button class="btn" id="export-budget-btn">Copy Budget Table</button>';
-  html += '<a href="/rm/pages/analytics.html" class="btn btn-primary">View Charts &rarr;</a></div>';
+  html += '<a href="/rm/pages/research.html?tab=finances&sub=analytics" class="btn btn-primary">View Charts &rarr;</a></div>';
   content.innerHTML = html;
 
   document.getElementById('export-budget-btn').onclick = function () {

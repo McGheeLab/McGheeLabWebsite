@@ -67,24 +67,23 @@ const NAV_ITEMS = [
 
   // V3.544 — the Research landing is now the Research Foci hub (the lab's
   // specialty/concept/output map); the projects pin-grid stays as a child.
-  { label: 'Research', href: '/rm/pages/research.html', icon: 'microscope', children: [
-    { label: 'Research Foci', href: '/rm/pages/research.html', icon: 'compass' },
-    { label: 'Outputs',      href: '/rm/pages/outputs.html', icon: 'document' },
-    { label: 'Projects',     href: '/rm/pages/projects.html', icon: 'folder' },
+  // V4.145 — Lab Management: Research Foci, Outputs, Projects, Topics,
+  // Grants, Biosketches and Facilities Doc are tabs of ONE page
+  // (research.html). The tab entries below exist so the palette, workflows
+  // and the admin matrix can name a tab; `tabOf` keeps them off the home
+  // grid, where the Lab Management tile stands for all of them. The group
+  // lost its own href so the 'research' page id is labelled by its child.
+  { label: 'Research', icon: 'microscope', children: [
+    { label: 'Lab Management', href: '/rm/pages/research.html', icon: 'compass' },
+    { label: 'Grant Writing',  href: '/rm/pages/research.html?tab=grants', gate: 'lab-member', icon: 'banknotes', tabOf: 'research' },
+    { label: 'Topics',         href: '/rm/pages/research.html?tab=topics', icon: 'tag', tabOf: 'research' },
+    { label: 'Tools',          href: '/rm/pages/research.html?tab=tools', icon: 'wrench-screwdriver', tabOf: 'research' },
     { label: 'Library',      href: '/rm/pages/library.html', icon: 'books' },
     { label: 'Comments',     href: '/rm/pages/library.html?tab=comments', icon: 'chat-bubble-left-right' },
-    // V3.630 — the Topics tab (formerly "Lab Themes") had NO nav entry since
-    // V3.367, so it was reachable only from the library's in-page tab bar.
-    { label: 'Topics',       href: '/rm/pages/library.html?tab=themes', icon: 'tag' },
     // V3.837 — the canvas notebook is THE Lab Notebook; lab-notebook.html and notebook-blocks.html redirect here
     { label: 'Lab Notebook', href: '/rm/pages/notebook.html', gate: 'lab-member', icon: 'book-open' },
     { label: 'Protocols',    href: '/rm/pages/protocols.html', gate: 'lab-member', icon: 'queue-list' },
     { label: 'Manuscripts',  href: '/rm/pages/paper-builder.html', icon: 'pencil-square' },
-    // V3.178 — Grants workflow phase 1. V3.179 added the grant writer +
-    // budget editor; the federal grants portal + AI matcher land last.
-    { label: 'Grants',         href: '/rm/pages/grant-builder.html',    gate: 'lab-member', icon: 'banknotes' },
-    { label: 'Biosketches',    href: '/rm/pages/grant-biosketch.html',  gate: 'lab-member', icon: 'identification' },
-    { label: 'Facilities Doc', href: '/rm/pages/grant-facilities.html', gate: 'lab-member', icon: 'building-office' },
     { label: 'Teaching',     href: '/rm/pages/teaching.html', icon: 'academic-cap' },
     { label: 'Service',      href: '/rm/pages/service.html', icon: 'building-library' },
   ]},
@@ -116,10 +115,10 @@ const NAV_ITEMS = [
     { label: 'Career & Tenure',   href: '/rm/pages/career.html', icon: 'trophy' },
     { label: 'Procurement',       href: '/rm/pages/procurement.html', icon: 'shopping-cart' },
     { label: 'Pcard Helper',      href: '/rm/pages/pcard-helper.html', icon: 'credit-card' },
-    { label: 'Receipts & Budget', href: '/rm/pages/receipts.html', icon: 'receipt-percent' },
-    { label: 'Grant Accounts',    href: '/rm/pages/projects-grants.html', icon: 'banknotes' },
-    { label: 'Budget',            href: '/rm/pages/budget.html', icon: 'currency-dollar' },
-    { label: 'Analytics',         href: '/rm/pages/analytics.html', icon: 'arrow-trending-up' },
+    // V4.145 — Receipts & Budget, Grant Accounts, Budget and Analytics are
+    // the Finances tab of Lab Management. No `tabOf`: this tile is how a
+    // student reaches Receipts, so it stays on the home grid.
+    { label: 'Finances',          href: '/rm/pages/research.html?tab=finances', icon: 'currency-dollar' },
     { label: 'Travel',            href: '/rm/pages/finance.html', icon: 'paper-airplane' },
   ]},
 
@@ -173,21 +172,21 @@ const NAV_PAGE_DESCRIPTIONS = {
   'explorer':                           'Cross-cutting search across activities, emails, events, and tasks.',
 
   /* Research */
-  'research':                           'Research Foci — the lab\'s specialty → concept → output map, with grants and aims.',
-  'outputs':                            'Output cards — papers, figures, datasets and the experiments and analyses behind them.',
-  'projects':                           'Lab projects, papers, courses, infrastructure, tools — the master list.',
+  // V4.145 — Lab Management and its tabs. The blurbs name the words people
+  // type for the pages that became tabs (research foci, outputs, projects,
+  // biosketch, facilities, accounts, receipts…) so the palette still finds them.
+  'research':                           'Lab Management — the research map (research foci: specialties, concepts, grants, aims, outputs), grant writing, topics, tools and finances, one page.',
+  'research__tab__grants':              'Lab Management › Grant writing — the lab\'s grants, biosketches, facilities documents.',
+  'research__tab__topics':              'Lab Management › Topics — the lab\'s reading topics, synthesis notes and key labs, with bulk import.',
+  'research__tab__tools':               'Lab Management › Tools — lab software, utilities and projects: members, repos, subtasks.',
   'library':                            'Captured papers (Chrome extension or PDF drop), tags, citations, the reader.',
   'library__tab__comments':             'Cross-paper annotations + claims feed for literature review.',
-  'library__tab__themes':               'Topics — the lab\'s reading themes and key labs, with bulk import.',
   'paper-builder':                      'Manuscript Builder — write, draft, manage figures, export to LaTeX.',
   'teaching':                           'Course planning + outlines for current and upcoming courses.',
   'service':                            'Conferences, committees, reviews, outreach activities.',
   'notebook':                           'Electronic lab notebook — entries built from blocks: notes, calculators, protocols followed, figures, checklists and a personal whiteboard with voice recording.',
   'lab-notebook':                       'Redirects to the Lab Notebook — the old editor is retired (V3.837).',
   'protocols':                          'Protocol library — interactive documents with live calculators and run widgets.',
-  'grant-builder':                      'Grant writing workspace — proposals as structured documents with attached docs.',
-  'grant-biosketch':                    'NIH/NSF biosketches assembled from your CV data.',
-  'grant-facilities':                   'Facilities & resources documents for proposals.',
 
   /* Operations */
   'chat':                               'Lab chat — channels, DMs, huddles, voice calls, file uploads via Drive.',
@@ -205,10 +204,7 @@ const NAV_PAGE_DESCRIPTIONS = {
   'people__tab__important':             'Regents, donors, collaborators, key initiatives.',
   'career':                             'PI tenure dossier — milestones + supporting documents.',
   'procurement':                        'Ask for what you need; approve, order, receive and put away — each step notifies the right person.',
-  'receipts':                           'Receipt uploads + budget tracking by account.',
-  'projects-grants':                    'Funded projects — budgets, expenses by grant.',
-  'budget':                             'Lab-wide budget model + projections.',
-  'analytics':                          'Expense charts + trends across categories and accounts.',
+  'research__tab__finances':            'Lab Management › Finances — grant accounts, budget and burn rate, spending analytics, receipts.',
   'pcard-helper':                       'P-card purchase helper — compliant description text per expense type.',
   'finance':                            'Travel trips + receipt parsing for reimbursements.',
 
@@ -246,7 +242,7 @@ const _WF_DEFAULT_SEEDS = [
     id: 'lab-research', label: 'Lab Research', icon: 'microscope',
     description: 'Daily research workflow — track activity, browse the library, manage projects, and capture tasks.',
     landingPageId: 'activity-overview__tab__tracker',
-    pageIds: ['activity-overview__tab__tracker', 'library', 'projects', 'tasks', 'notebook', 'protocols'],
+    pageIds: ['activity-overview__tab__tracker', 'library', 'research__tab__tools', 'tasks', 'notebook', 'protocols'],   // V4.145: 'projects' is the Tools tab
   },
   {
     id: 'paper-writing', label: 'Paper Writing', icon: 'pencil-square',
@@ -276,9 +272,11 @@ const _WF_DEFAULT_SEEDS = [
   // budget editor; the federal grants portal + AI matcher land last.
   {
     id: 'grant-writing', label: 'Grant Writing', icon: 'banknotes',
-    description: 'Author proposals end-to-end: grant writer + budget builder, biosketch generator, facilities & equipment boilerplate, and (last) an idea-to-grant matcher backed by the federal opportunities portal.',
-    landingPageId: 'grant-builder',
-    pageIds: ['grant-builder', 'grant-biosketch', 'grant-facilities', 'tasks', 'chat'],
+    // V4.145 — grants are written in the Manuscript Builder; the grant list,
+    // biosketches and facilities are Lab Management's Grant writing tab.
+    description: 'Write proposals: the lab\'s grants, biosketches and facilities documents on Lab Management, the proposal itself in the Manuscript Builder.',
+    landingPageId: 'research__tab__grants',
+    pageIds: ['research__tab__grants', 'paper-builder', 'tasks', 'chat'],
   },
 ];
 
@@ -341,6 +339,20 @@ function _wfPageIdFromHref(href) {
   const tab = qp.get('tab');
   if (tab) return slug + '__tab__' + tab;
   return slug + '__q__' + query.replace(/[^a-z0-9_-]/gi, '-');
+}
+
+/* V4.145 — a page id as it is today. Stored ids (workflows, pins, recents)
+ * may name a page that became a Lab Management tab ('projects' → the Tools
+ * tab); firebase-bridge.js owns the mapping. Identity for every other id,
+ * and when firebridge is not loaded. */
+function _navCanonId(id) {
+  if (id && typeof firebridge !== 'undefined' && firebridge.canonicalPageId) return firebridge.canonicalPageId(id);
+  return id;
+}
+function _navCanonIds(ids) {
+  const out = [];
+  (ids || []).forEach(id => { const c = _navCanonId(id); if (c && out.indexOf(c) < 0) out.push(c); });
+  return out;
 }
 
 /* V3.632 — entries now also carry `gate` ('admin' | 'lab-member' | null);
@@ -416,6 +428,13 @@ async function _wfFetchWorkflow(state) {
 }
 
 function _wfEffectivePageIds(basePageIds, state) {
+  // V4.145 — stored ids may predate Lab Management; read them as today's ids.
+  basePageIds = _navCanonIds(basePageIds);
+  state = Object.assign({}, state, {
+    addedPageIds: _navCanonIds(state.addedPageIds),
+    removedPageIds: _navCanonIds(state.removedPageIds),
+    orderOverride: Array.isArray(state.orderOverride) ? _navCanonIds(state.orderOverride) : state.orderOverride,
+  });
   const removed = new Set(state.removedPageIds || []);
   const seen = new Set();
   const out = [];
@@ -558,10 +577,19 @@ const NavRecents = {
   list(nowMs) {
     const now = nowMs || Date.now();
     const d = this._read();
-    return Object.keys(d.pages).map(id => {
-      const e = d.pages[id] || {};
-      return { id: id, score: this.decay(e.s, e.t, now), last: e.t || 0, count: e.n || 0 };
-    }).filter(r => r.score > 0.05)
+    // V4.145 — visits to a page that became a Lab Management tab count for
+    // the tab ('budget' + 'receipts' → Finances): merged by today's id.
+    const byId = new Map();
+    Object.keys(d.pages).forEach(raw => {
+      const e = d.pages[raw] || {};
+      const id = _navCanonId(raw);
+      const r = byId.get(id) || { id: id, score: 0, last: 0, count: 0 };
+      r.score += this.decay(e.s, e.t, now);
+      r.last = Math.max(r.last, e.t || 0);
+      r.count += e.n || 0;
+      byId.set(id, r);
+    });
+    return Array.from(byId.values()).filter(r => r.score > 0.05)
       .sort((a, b) => (b.score - a.score) || (b.last - a.last));
   },
   /* First-run seed from the page-time tracker's per-day docs. Adds only
@@ -603,7 +631,7 @@ const NavPins = {
   },
   local() {
     const m = this._mirror();
-    return m ? m.pageIds.slice() : null;
+    return m ? _navCanonIds(m.pageIds) : null;   // V4.145 — a pinned 'projects' is the Tools tab
   },
   /* True while the mirror holds a change the cloud doesn't have yet (pinned
    * before sign-in resolved, offline, or while the first cloud read was
@@ -748,8 +776,9 @@ async function _navLoadCustomWorkflows() {
  * first accessible page. Returns a page-map entry or null. */
 function _navWorkflowLanding(wf, pageMap, canAccess) {
   const ok = id => id && pageMap.get(id) && canAccess(id);
-  if (ok(wf.landingPageId)) return pageMap.get(wf.landingPageId);
-  const first = (wf.pageIds || []).find(ok);
+  const landing = _navCanonId(wf.landingPageId);   // V4.145
+  if (ok(landing)) return pageMap.get(landing);
+  const first = _navCanonIds(wf.pageIds).find(ok);
   return first ? pageMap.get(first) : null;
 }
 function _navCanAccessFn() {
@@ -1550,7 +1579,7 @@ async function _navFillWorkflowsMenu(wrap, wfState) {
 
   const pageMap = _wfBuildPageMap();
   const canAccess = _navCanAccessFn();
-  const accessibleCount = wf => (wf.pageIds || []).filter(id => pageMap.get(id) && canAccess(id)).length;
+  const accessibleCount = wf => _navCanonIds(wf.pageIds).filter(id => pageMap.get(id) && canAccess(id)).length;
 
   menu.innerHTML = '';
   if (wfState) {
@@ -1599,7 +1628,7 @@ async function _navFillWorkflowsMenu(wrap, wfState) {
 
 function _navWfEntry(w, kind, wfState, pageMap, canAccess) {
   const landing = _navWorkflowLanding(w, pageMap, canAccess);
-  const n = (w.pageIds || []).filter(id => pageMap.get(id) && canAccess(id)).length;
+  const n = _navCanonIds(w.pageIds).filter(id => pageMap.get(id) && canAccess(id)).length;
   const a = document.createElement('a');
   const isActive = !!(wfState && wfState.id === w.id);
   a.className = 'nav-wf-item' + (isActive ? ' active' : '');
@@ -1703,7 +1732,7 @@ function _navPaletteContext() {
     isMac: _navIsMac(),
     loadWorkflows: async () => {
       const defaults = (await _navLoadDefaultWorkflows())
-        .filter(w => w.enabled !== false && (w.pageIds || []).some(id => pageMap.get(id) && canAccess(id)));
+        .filter(w => w.enabled !== false && _navCanonIds(w.pageIds).some(id => pageMap.get(id) && canAccess(id)));
       const customs = u ? await _navLoadCustomWorkflows() : [];
       return { defaults: defaults, customs: customs };
     },

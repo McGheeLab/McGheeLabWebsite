@@ -49,6 +49,7 @@
     var groups = new Map();
     REG.list.forEach(function (p) {
       if (p.id === 'dashboard') return;              // we ARE the home page
+      if (p.tabOf) return;                           // V4.145 — a tab of a page that has its own tile (Lab Management)
       // Gate + grant, same test the bar and the palette use (nav.js).
       if (typeof _splitPageAllowed === 'function') {
         if (!_splitPageAllowed(p, isAdmin, isLabMember)) return;

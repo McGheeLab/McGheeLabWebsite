@@ -465,12 +465,12 @@
     if (s.kind === 'biosketch') {
       btn('Insert biosketch prose', 'Insert a saved biosketch variant’s Personal Statement', function () { _insertBiosketch(s.id); }, 'arrow-down-tray');
       linkBtn('Manage variants ↗', 'Open the Biosketch tool (mechanism-aware editor, live CV pull) in a new tab',
-        '/rm/pages/grant-biosketch.html', 'dna');
+        '/rm/pages/research.html?tab=grants&sub=biosketches', 'dna');
     }
     if (s.kind === 'facilities') {
       btn('Insert facilities boilerplate', 'Insert a saved facilities document', function () { _insertFacilities(s.id); }, 'arrow-down-tray');
       linkBtn('Manage / regenerate ↗', 'Open the Facilities tool (auto-generate from inventory / equipment / people) in a new tab',
-        '/rm/pages/grant-facilities.html', 'building-office');
+        '/rm/pages/research.html?tab=grants&sub=facilities', 'building-office');
     }
     btn('Insert saved template', 'Insert a saved template for this document type', function () { _insertTemplate(s.id, s.kind); }, 'arrow-down-tray');
     btn('Save as template', 'Save this section’s current text as a reusable template', function () { _saveAsTemplate(s.id, s.kind, s.label); }, 'save');

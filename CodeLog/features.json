@@ -466,6 +466,39 @@
    ]
   },
   {
+   "id": "rm.lab-management",
+   "name": "Lab Management",
+   "side": "rm",
+   "summary": "V4.145: one page (rm/pages/research.html) with tabs: the research map, Grant writing (grants, biosketches, facilities), Topics, Tools and Finances (grant accounts, budget, analytics, receipts). Eleven pages became those tabs; an old URL moves to its tab, and a page that is still its own script runs in a frame in embed mode.",
+   "keywords": [
+    "lab management",
+    "tab",
+    "subtab",
+    "frame",
+    "embed",
+    "redirect",
+    "route",
+    "fold"
+   ],
+   "paths": [
+    "rm/js/lab-management.js",
+    "rm/js/lm-routes.js",
+    "rm/css/lab-management.css",
+    "scripts/tests/lm-routes.test.mjs",
+    "scripts/tests/v4145-lab-management.*.mjs"
+   ],
+   "extends": "rm.research",
+   "related": [
+    "rm.outputs",
+    "rm.projects",
+    "rm.grants",
+    "rm.library",
+    "rm.procurement",
+    "rm.analytics",
+    "rm.shell"
+   ]
+  },
+  {
    "id": "rm.outputs",
    "name": "Outputs",
    "side": "rm",

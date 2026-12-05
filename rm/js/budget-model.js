@@ -319,7 +319,7 @@
     html += '<tr style="font-weight:700;background:var(--bg);"><td>Total</td><td>$' + grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2 }) + '</td><td>$' + (grandTotal / spanMonths).toLocaleString(undefined, { maximumFractionDigits: 0 }) + '/mo</td><td>$' + annualTotal.toLocaleString(undefined, { maximumFractionDigits: 0 }) + '/yr</td></tr>';
     html += '</tbody></table>';
 
-    html += '<div style="margin-top:16px;"><a href="/rm/pages/analytics.html" class="btn btn-primary">View Charts &rarr;</a></div>';
+    html += '<div style="margin-top:16px;"><a href="/rm/pages/research.html?tab=finances&sub=analytics" class="btn btn-primary">View Charts &rarr;</a></div>';
     content.innerHTML = html;
   }
 

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <!-- V4.145 — this page is now a tab of Lab Management; opened on its own it moves there. -->
+  <script src="/rm/js/lm-routes.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Library — McGhee Lab</title>
   <link rel="stylesheet" href="/rm/css/tokens.css">
@@ -23,6 +25,10 @@
      * in any browser (Capacitor is only defined in the native webview). */
     (function () {
       try {
+        // V4.145 — not when lm-routes.js is already moving the page to Lab
+        // Management (?tab=themes), nor inside Lab Management's Topics frame.
+        var LM = window.LM_ROUTES;
+        if (LM && (LM.redirecting || LM.isEmbedded())) return;
         var C = window.Capacitor;
         if (C && C.isNativePlatform && C.isNativePlatform()) {
           location.replace('/rm/pages/library-mobile.html');
@@ -150,13 +156,15 @@
         const HUB = [
           { tab: 'papers',   label: 'Papers' },
           { tab: 'comments', label: 'Comments' },
-          { tab: 'themes',   label: 'Topics' },       // V3.367, renamed V3.630
+          // V3.367, renamed V3.630. V4.145 — Topics is a tab of Lab
+          // Management now; this link goes there.
+          { tab: 'themes',   label: 'Topics', href: '/rm/pages/research.html?tab=topics' },
         ];
         const bar = document.getElementById('lib-hub-tabs');
         const current = window.__LIB_TAB;
         HUB.forEach(t => {
           const a = document.createElement('a');
-          a.href = '/rm/pages/library.html' + (t.tab === 'papers' ? '' : '?tab=' + t.tab);
+          a.href = t.href || ('/rm/pages/library.html' + (t.tab === 'papers' ? '' : '?tab=' + t.tab));
           a.className = 'tab-btn' + (t.tab === current ? ' active' : '');
           a.textContent = t.label;
           a.style.textDecoration = 'none';

@@ -4,6 +4,86 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.145] — 2026-12-04 — Lab Management: eleven pages become one page with tabs (phase 1)
+
+Plan: [CodeLog/ClaudesPlan/V4.145_lab_management.md](../ClaudesPlan/V4.145_lab_management.md).
+Alex: "RM has multiple overlapping pages and it makes everything really complicated. Research, Outputs, Projects,
+Topics, Grants, Biosketches, Facilities Doc This should all be combined into a Lab Managment page", built on the
+Research page's hierarchy; then "We need to add a finances section". Phase 1 is the page and the move; the vision,
+the semester foci, the grant pipeline and the finance summary are phases 2–5.
+
+### Added
+- `rm/pages/research.html` is **Lab Management**: tabs Research map · Grant writing (Grants, Biosketches,
+  Facilities) · Topics · Tools · Finances (Grant accounts, Budget & burn rate, Spending analytics, Receipts). The
+  address keeps `research.html`; `?tab=` / `&sub=` name the tab, `?id=` still opens a card.
+- New `rm/js/lm-routes.js` (`window.LM_ROUTES`): the tab table, `build()`, `tabFor()` (which tab a URL is, for an
+  old page or a Lab Management URL) and `map()` (old URL → its tab). Each of the eleven pages, and `funding.html`,
+  loads it first in `<head>`: opened on its own the page `location.replace`s itself to its tab, carrying `item`
+  (Tools) and `theme` (Topics). Inside a frame (`window.name` `rm-embed…` / `rm-shell…`, or `?embed=1`) or with
+  `?solo=1` it stays. `grant-builder.html?grant=<id>` (the legacy editor PMR opens) stays; `?new=1` goes to
+  `paper-builder.html?new=1&type=grant`. In one of Lab Management's own frames (`rm-embed-lm-…`) it hides the
+  page's title, an empty header and the Library's tab bar, and lets the page fill the frame.
+- New `rm/js/lab-management.js` (`window.LAB_MANAGEMENT`): the tab and sub-tab bars, switched in place with
+  `history.pushState` (Back works; the map's state survives a look at Tools; a tab returns to the topic or item it
+  last showed). Grant writing › Grants is drawn in the page; every other tab is the old page in a same-origin frame
+  in embed mode, because their scripts (`projects.js`, `receipts.js`, `budget-model.js`, …) are global and each owns
+  `#content`. A frame is made when its tab first opens, sized to the window, dropped 60 s after its tab is hidden
+  (their live listeners keep running while hidden), and offers "Open it on its own" (`?solo=1`) if still loading
+  after 15 s. A link clicked in a frame that belongs to another tab switches the tab; one to any other page opens
+  it in the window; a framed page that navigates itself away is followed. Admin-only finance sub-tabs are hidden
+  from everyone else (Finances opens on Receipts for them, and the address is corrected).
+- "All outputs" (the old Outputs page) is a fold under the research map; `outputs-manager.js` loads the first time
+  it opens. `?outputs=1` opens it.
+- New `rm/css/lab-management.css`: the bars (one row; at phone width they scroll sideways and keep the chosen tab
+  in view), the frame panels, the fold. Tokens only.
+
+### Changed
+- `rm/js/research.js` — new `renderGrantList()`: the map's grant cards in `#lm-grants-root`, grouped Proposals /
+  by status and ordered by deadline, with New grant (admin) or Propose a grant; clicks reach the hub's `onClick`.
+  A card's topic link opens Lab Management › Topics. The hub's intro names the other tabs.
+- `rm/js/projects.js` — `projects.html?view=tools` (the Tools tab) lists projects and tools only: no paper or grant
+  rows, chips or Add Item choices, and `grantDrafts` is not read. Add Item → Grant goes to the Manuscript Builder.
+- `rm/js/nav.js` — the Research group is Lab Management, Grant Writing, Topics, Tools (`tabOf: 'research'`), then the
+  Library and the rest; Lab Admin's Receipts & Budget, Grant Accounts, Budget and Analytics are one **Finances**
+  entry (no `tabOf`: it is a student's way to Receipts). Blurbs keep the old pages' words for the palette. The
+  Lab Research workflow names the Tools tab; the Grant Writing workflow lands on Grant writing and adds the
+  Manuscript Builder. New `_navCanonId()` / `_navCanonIds()`: stored workflow pages, pins and recents that name an
+  old page are read as its tab (recents merged by tab).
+- `rm/js/firebase-bridge.js` — new `PAGE_ID_CANON` (old page id → tab page id) and `canonicalPageId()`.
+  `canAccessPage()` and the guest check read a grant on the old page id as a grant on its tab, so no one's access
+  changed. Exported: `canonicalPageId`; `hasExplicitPageGrant` answers for former ids too.
+- `rm/js/page-registry.js` — entries carry `tabOf`; the Grant Writing workflow is listed; `canonicalPageId` exposed.
+  `rm/js/all-pages.js` leaves tab entries off the home grid. `rm/js/admin-workflows.js` `normalize()` saves
+  canonical ids.
+- `rm/pages/library.html` — the Topics link in its tab bar goes to Lab Management; the phone app's redirect to
+  `library-mobile.html` does not run while the page is moving to Topics or inside a frame.
+- `rm/pages/funding.html` refreshes to Grant writing; the legacy editor's "← All grants" goes there too.
+- Links to the old pages now name the tabs: `dashboard.js` (Grant Drafts, Proposals, Awards, Receipts; Courses →
+  `teaching.html`, where courses are), `budget-model.js` and `receipts.js` (View Charts), `grant-editor.js`,
+  `lab-notebook.js`, `library.js`, `library-paper.js`, `paper-grant-docs.js`, `tasks-dashboard-buckets.js`,
+  `training-rm-essentials.js`, `links.js`.
+
+### Bug Fixes
+- `rm/js/links.js` — `navigateToBucket()` and `navigateToItem()` sent people to `/pages/tasks.html` and
+  `/pages/projects.html`, which do not exist (missing `/rm`).
+
+### Tests
+- New `scripts/tests/lm-routes.test.mjs` (104): every old URL to its tab and what it carries; the parts that stay;
+  the redirect stub in a stubbed browser (moves on its own, stays in a frame, Split View, the workflow shell,
+  `?embed=1`, `?solo=1`); every framed tab's page recognised as its tab; `PAGE_ID_CANON` agrees with the table.
+- New `scripts/tests/v4145-lab-management.run.mjs` + `.browser.mjs` (54, headless Chromium, no Firebase): the real
+  `lm-routes.js`, `lab-management.js`, page and sheets over stand-in pages — old URL to tab; links in frames (same
+  tab, other tab, other page); Back; the 60 s drop and a quick flip; the topic link; a frame that leaves; Finances for
+  a member and for an admin; the slow-frame notice; All outputs; a card's page; what stays; Grant writing.
+- `nav-recents.test.mjs`: the page-count floor 55 → 50 (60 pages became 54). Its "every page has a blurb" check
+  fails before and after this change (`actions`, `scan`).
+- `v3811-admin-workflows-selftest`: the picker's name-beats-blurb case types "topics" (the Topics tab) instead of
+  "receipt" (Receipts & Budget is gone); 54 of 54. `v3809-nav-selftest`: 118 of 121, the same three failures as on
+  the committed tree (the Paper Writing seed lists `notebook`, the test expects `lab-notebook`).
+
+### Changed
+- `sw.js` 1116.
+
 ## [V4.144] — 2026-12-04 — Scientia's manuscript list shows every manuscript you write or mentor
 
 Plan: [CodeLog/ClaudesPlan/V4.144_manuscript_list.md](../ClaudesPlan/V4.144_manuscript_list.md).

@@ -141,7 +141,7 @@ async function _runDashboard() {
         .sort()[0];
       grid.appendChild(card('Grant Drafts', openDrafts.length,
         nextDraftDeadline ? `Next deadline: ${formatDate(nextDraftDeadline)}` : 'No deadlines set',
-        '/rm/pages/grant-builder.html'));
+        '/rm/pages/research.html?tab=grants'));
     }
   } catch (err) {
     console.warn('[dashboard] grant drafts card skipped:', err.message);
@@ -155,13 +155,13 @@ async function _runDashboard() {
     .sort()[0];
   grid.appendChild(card('Proposals', openProposals.length,
     nextDeadline ? `Next deadline: ${formatDate(nextDeadline)}` : 'No deadlines set',
-    '/rm/pages/grants.html'));
+    '/rm/pages/research.html?tab=grants'));
 
   // 3. Awards
   const activeAwards = awards.awards.filter(a => a.status === 'active');
   grid.appendChild(card('Awards', activeAwards.length,
     activeAwards.length ? activeAwards.map(a => a.title).slice(0, 2).join(', ') : 'No awards yet',
-    '/rm/pages/grants.html'));
+    '/rm/pages/research.html?tab=grants'));
 
   // 4. Papers — links to the collaborative paper builder.
   const statusCount = {};
@@ -233,7 +233,7 @@ async function _runDashboard() {
   // 5. Courses
   grid.appendChild(card('Courses', courses.courses.length,
     courses.courses.slice(0, 2).map(c => c.title).join(', ') || 'No courses yet',
-    '/rm/pages/projects.html'));
+    '/rm/pages/teaching.html'));
 
   // 6. Deadlines (next 30 days)
   const upcoming = deadlines.deadlines
@@ -256,7 +256,7 @@ async function _runDashboard() {
   const receiptTotal = allReceipts.reduce((s, r) => s + (r.amount || 0), 0);
   grid.appendChild(card('Receipts', allReceipts.length,
     needsAttention.length ? `${needsAttention.length} need attention` : `$${receiptTotal.toFixed(0)} tracked`,
-    '/rm/pages/receipts.html'));
+    '/rm/pages/research.html?tab=finances&sub=receipts'));
 
   // 10. Important People (across all categories)
   const allIP = [...(importantPeople.contacts || []), ...(importantDonors.contacts || [])];

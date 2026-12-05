@@ -122,8 +122,10 @@ async function run() {
     ok(/Hidden/.test($('.awf-switch-label').textContent) && !!$('.awf-preview-note'), 'editor says Hidden and the preview warns');
     $('#awf-icon-btn').click(); await sleep(30);
     ok(!$('#awf-icon-pop').hidden && $$('#awf-icon-grid .awf-icon-cell').length >= 90, 'icon chooser opens with the Heroicon grid (' + $$('#awf-icon-grid .awf-icon-cell').length + ')');
-    typeInto($('#awf-picker-q'), 'receipt');
-    eq($$('#awf-picker .awf-pick').map(b => b.dataset.id), ['receipts'], 'name matches win: "receipt" shows Receipts & Budget only (Travel\'s blurb match is held back)');
+    // V4.145 — Receipts & Budget is Lab Management's Finances tab now, whose
+    // name does not match "receipt"; the Topics tab stands in for the case.
+    typeInto($('#awf-picker-q'), 'topics');
+    eq($$('#awf-picker .awf-pick').map(b => b.dataset.id), ['research__tab__topics'], 'name matches win: "topics" shows the Topics tab only (Lab Management\'s blurb match is held back)');
     typeInto($('#awf-picker-q'), 'reimburse');
     eq($$('#awf-picker .awf-pick').map(b => b.dataset.id), ['finance'], 'no name matches → blurb matches shown');
     typeInto($('#awf-picker-q'), '');

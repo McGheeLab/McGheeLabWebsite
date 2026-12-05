@@ -132,21 +132,21 @@
   function categoryToPage(category) {
     if (category === 'teaching') return '/rm/pages/teaching.html';
     if (category === 'service')  return '/rm/pages/service.html';
-    return '/rm/pages/projects.html';
+    return '/rm/pages/research.html?tab=tools';   // V4.145 — Projects is Lab Management's Tools tab
   }
 
   function navigateToBucket(bucketId) {
-    window.location.href = `/pages/tasks.html?project=${encodeURIComponent(bucketId)}`;
+    window.location.href = `/rm/pages/tasks.html?project=${encodeURIComponent(bucketId)}`;
   }
 
   function navigateToItem(itemRef) {
     // itemRef may be a full item or just { id, category } / a bare id string.
     if (typeof itemRef === 'string') {
-      window.location.href = `/pages/projects.html?item=${encodeURIComponent(itemRef)}`;
+      window.location.href = `/rm/pages/research.html?tab=tools&item=${encodeURIComponent(itemRef)}`;
       return;
     }
     const page = categoryToPage(itemRef.category);
-    window.location.href = `${page}?item=${encodeURIComponent(itemRef.id)}`;
+    window.location.href = page + (page.indexOf('?') >= 0 ? '&' : '?') + 'item=' + encodeURIComponent(itemRef.id);
   }
 
   window.LINKS = {

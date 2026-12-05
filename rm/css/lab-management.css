@@ -1,0 +1,101 @@
+/* lab-management.css — V4.145: the Lab Management page's tab bar, sub-tab
+ * bar and frame panels (rm/js/lab-management.js). The tab contents style
+ * themselves: the research map with research.css, a framed page with its
+ * own sheets. Tokens only, so light and dark both follow tokens.css. */
+
+/* The page is wider than a plain RM page: the framed tabs (Tools, the
+ * finance tables) were full-width pages of their own. The research map
+ * keeps its own 1080px column inside. */
+.page.lm-page { max-width: 1320px; }
+.lm-page .page-header { margin-bottom: var(--sp-2); }
+.lm-page .page-title { margin-bottom: 0; }
+
+/* ── tab bar ─────────────────────────────────────────────────── */
+/* One row; at phone width it scrolls sideways rather than wrapping. */
+.lm-tabs.tab-bar {
+  margin-bottom: var(--sp-3);
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.lm-tabs.tab-bar::-webkit-scrollbar { display: none; }
+.lm-tab.tab-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  flex: none; white-space: nowrap; text-decoration: none;
+  min-height: var(--tap-min-compact, 36px);
+}
+.lm-tab .hi { font-size: 16px; }
+
+/* ── sub-tab bar (Grant writing, Finances) ───────────────────── */
+.lm-subtabs {
+  display: flex; gap: var(--sp-1, 4px); margin: calc(-1 * var(--sp-1, 4px)) 0 var(--sp-3);
+  overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.lm-subtabs::-webkit-scrollbar { display: none; }
+.lm-subtab {
+  display: inline-flex; align-items: center; gap: 5px; flex: none; white-space: nowrap;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--card, var(--surface)); color: var(--text-muted);
+  padding: 4px 12px; font-size: var(--fs-sm, 13px); font-weight: 500;
+  text-decoration: none; min-height: var(--tap-min-compact, 32px);
+  transition: border-color .12s, color .12s, background .12s;
+}
+.lm-subtab .hi { font-size: 14px; }
+.lm-subtab:hover { border-color: var(--primary); color: var(--primary); }
+.lm-subtab.active {
+  border-color: var(--primary); color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 9%, var(--card, var(--surface)));
+}
+.lm-subtabs-wait { color: var(--text-muted); font-size: var(--fs-sm, 13px); padding: 4px 0; }
+
+/* ── panels ──────────────────────────────────────────────────── */
+.lm-panel[hidden], .lm-sub[hidden] { display: none !important; }
+
+/* A framed tab: the old page in embed mode, sized to the window below the
+ * tab bar by lab-management.js; it scrolls inside. */
+.lm-frame-host {
+  position: relative; display: flex; flex-direction: column;
+  min-height: 480px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg); overflow: hidden;
+}
+.lm-frame { flex: 1 1 auto; width: 100%; border: 0; display: block; background: var(--bg); }
+
+.lm-frame-fail {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--warning, #d97706) 9%, var(--card, var(--surface)));
+  color: var(--text); font-size: var(--fs-sm, 13px);
+}
+.lm-frame-fail a { color: var(--primary); font-weight: 600; }
+
+/* ── Grant writing › Grants (rendered by research.js) ────────── */
+#lm-grants-root { max-width: 1080px; margin: 0 auto; }
+
+/* ── All outputs, under the research map ─────────────────────── */
+.lm-outputs {
+  max-width: 1080px; margin: var(--sp-5, 24px) auto 0;
+  border-top: 1px solid var(--border); padding-top: var(--sp-3);
+}
+.lm-outputs > summary {
+  cursor: pointer; list-style: none;
+  display: flex; align-items: center; gap: 8px;
+  color: var(--text-muted); font-size: var(--fs-xs, 12px); font-weight: 600;
+  text-transform: uppercase; letter-spacing: .05em;
+  min-height: var(--tap-min-compact, 32px);
+}
+.lm-outputs > summary::-webkit-details-marker { display: none; }
+.lm-outputs > summary::before {
+  content: ''; width: 6px; height: 6px; flex: none;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg); transition: transform .15s;
+}
+.lm-outputs[open] > summary::before { transform: rotate(45deg); }
+.lm-outputs > summary:hover { color: var(--primary); }
+.lm-outputs-hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.lm-outputs #outputs-root { margin-top: var(--sp-3); }
+
+@media (max-width: 640px) {
+  .lm-tab.tab-btn { padding: 8px 10px; }
+  .lm-frame-host { border-radius: 0; border-left: 0; border-right: 0; margin: 0 calc(-1 * var(--sp-2, 8px)); }
+}

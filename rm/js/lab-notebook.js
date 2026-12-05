@@ -1180,9 +1180,9 @@
     // can manage their own assignments without leaving the notebook.
     var noProjectsHint = '';
     if (!state.isAdmin && pickable.length === 0) {
-      noProjectsHint = '<span class="ln-no-projects">No projects assigned to you. Ask an admin to add you on the <a href="/rm/pages/projects.html" target="_blank" rel="noopener">Projects page</a>.</span>';
+      noProjectsHint = '<span class="ln-no-projects">No projects assigned to you. Ask an admin to add you on the <a href="/rm/pages/research.html?tab=tools" target="_blank" rel="noopener">Tools tab of Lab Management</a>.</span>';
     } else if (state.isAdmin) {
-      noProjectsHint = '<span class="ln-no-projects-admin">Admin · manage members on the <a href="/rm/pages/projects.html" target="_blank" rel="noopener">Projects page</a>.</span>';
+      noProjectsHint = '<span class="ln-no-projects-admin">Admin · manage members on the <a href="/rm/pages/research.html?tab=tools" target="_blank" rel="noopener">Tools tab of Lab Management</a>.</span>';
     }
 
     pane.innerHTML =

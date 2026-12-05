@@ -565,6 +565,43 @@ const firebridge = (function () {
     'notebook': { page: 'lab-notebook', capPage: 'lab-notebook' },
   };
 
+  /* V4.145 — Lab Management folded eleven pages into tabs of
+   * research.html. Their page ids live on in places nobody re-saves by hand:
+   * userPermissions grants, labConfig/defaultWorkflows, custom workflows,
+   * pinned chips (navPrefs/pins) and each device's recent-pages list. Old
+   * id → the tab id that replaced it. canonicalPageId() is the one place
+   * the mapping is read (nav.js, page-registry.js, admin-workflows.js call
+   * it through firebridge); a grant on an old id keeps covering its tab
+   * (canAccessPage, _guestHasCurrentPageAccess). lm-routes.js maps the old
+   * URLs the same way; scripts/tests/lm-routes.test.mjs keeps the two in
+   * step. */
+  var PAGE_ID_CANON = {
+    'outputs':              'research',
+    'projects':             'research__tab__tools',
+    'library__tab__themes': 'research__tab__topics',
+    'grant-builder':        'research__tab__grants',
+    'grant-biosketch':      'research__tab__grants',
+    'grant-facilities':     'research__tab__grants',
+    'grants':               'research__tab__grants',
+    'projects-grants':      'research__tab__finances',
+    'budget':               'research__tab__finances',
+    'analytics':            'research__tab__finances',
+    'receipts':             'research__tab__finances',
+  };
+  function canonicalPageId(id) {
+    return (id && Object.prototype.hasOwnProperty.call(PAGE_ID_CANON, id)) ? PAGE_ID_CANON[id] : id;
+  }
+  /** The old ids a canonical id replaced (empty for most pages). */
+  function _formerPageIds(id) {
+    return Object.keys(PAGE_ID_CANON).filter(function (old) { return PAGE_ID_CANON[old] === id; });
+  }
+  /** An explicit grant on the page itself, its canonical id, or any id it replaced. */
+  function _hasGrantOnPageOrFormer(id) {
+    var canon = canonicalPageId(id);
+    if (hasExplicitPageGrant(id) || hasExplicitPageGrant(canon)) return true;
+    return _formerPageIds(canon).some(hasExplicitPageGrant);
+  }
+
   /** True if a guest's explicit grants (pages or caps) cover the page the
    * browser is currently on — the pending-access overlay is suppressed for
    * granted pages so cap-granted guests can actually use them. */
@@ -572,7 +609,7 @@ const firebridge = (function () {
     var id = _currentPageId();
     if (!id) return false;
     var slug = id.split('__tab__')[0];
-    if (hasExplicitPageGrant(id) || hasExplicitPageGrant(slug) || hasAnyCapabilityFor(slug)) return true;
+    if (_hasGrantOnPageOrFormer(id) || hasExplicitPageGrant(slug) || hasAnyCapabilityFor(slug)) return true;
     var alias = PAGE_ALIASES[slug];
     return !!(alias && (hasExplicitPageGrant(alias.page) || hasAnyCapabilityFor(alias.capPage)));
   }
@@ -595,10 +632,13 @@ const firebridge = (function () {
     if (isAdmin()) return true;
     if (!_user) return false;
     if (!_accessGrant) return false;       // not yet fetched
+    // V4.145 — an old page id (a stored workflow, a pin) asks for its tab.
+    pageId = canonicalPageId(pageId);
     var slug = String(pageId).split('__tab__')[0];
     var alias = PAGE_ALIASES[slug];
     if (_accessGrant.allowedPageIds && _accessGrant.allowedPageIds.length) {
-      if (_accessGrant.allowedPageIds.indexOf(pageId) >= 0) return true;
+      // V4.145 — a grant on a folded page's old id covers its tab.
+      if (_hasGrantOnPageOrFormer(pageId)) return true;
       // V3.613 — a grant on the desktop page id covers its mobile surface.
       return !!(alias && _accessGrant.allowedPageIds.indexOf(alias.page) >= 0);
     }
@@ -618,7 +658,9 @@ const firebridge = (function () {
     // Implicit baseline. PAGE_REGISTRY may not be loaded on every page
     // (only nav-bearing pages load page-registry.js); be defensive.
     var REG = window.PAGE_REGISTRY;
-    if (REG && REG.defaultPageIdSet) return REG.defaultPageIdSet.has(pageId);
+    if (REG && REG.defaultPageIdSet) {
+      return REG.defaultPageIdSet.has(pageId) || _formerPageIds(pageId).some(function (old) { return REG.defaultPageIdSet.has(old); });
+    }
     return true;  // page-registry not loaded → permissive default
   }
 
@@ -1426,7 +1468,10 @@ const firebridge = (function () {
     loadAccessGrant: loadAccessGrant,
     hasCapability: hasCapability,
     hasAnyCapabilityFor: hasAnyCapabilityFor,
-    hasExplicitPageGrant: hasExplicitPageGrant,
+    // V4.145 — a grant on a folded page's old id counts for its tab; for
+    // every other page this is the verbatim check it always was.
+    hasExplicitPageGrant: _hasGrantOnPageOrFormer,
+    canonicalPageId: canonicalPageId,       // V4.145
     db: db,
     collection: collection,
     getAll: getAll,

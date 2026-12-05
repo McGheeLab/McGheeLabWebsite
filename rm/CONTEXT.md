@@ -115,6 +115,26 @@
 
 ---
 
+## Lab Management (V4.145)
+
+### Lab Management
+- **What it is** — The one page (`rm/pages/research.html`) that holds the research map and the lab's running: tabs Research map, Grant writing, Topics, Tools, Finances (later: Vision & semester). Replaced the Research Foci, Outputs, Projects, Topics, Grants, Biosketches, Facilities Doc, Receipts & Budget, Grant Accounts, Budget and Analytics pages.
+- **Avoid** — "Research page" (it was renamed; the URL kept the old name), "dashboard" (that is the home page), "lab admin" (a separate nav group for procurement, travel, compliance).
+
+### Tab / sub-tab (of Lab Management)
+- **What it is** — A section of Lab Management, named in the URL by `?tab=<key>` and, for Grant writing and Finances, `&sub=<key>`. The table is `LM_ROUTES.TABS` in `rm/js/lm-routes.js`. Its page id is `research__tab__<key>` (sub-tabs share their tab's id).
+- **Avoid** — "page" for a tab (a tab is part of a page; workflows and permissions name it by its page id), "section".
+
+### Folded page
+- **What it is** — One of the eleven old pages that became a tab. Its file still exists: opened on its own it moves to its tab; inside a frame it is how the tab shows it. Its old page id is read as the tab's (`firebridge.canonicalPageId`).
+- **Avoid** — "retired page", "deprecated page" (it is still served, and still the code behind its tab).
+
+### Framed tab
+- **What it is** — A tab that shows a folded page in a same-origin frame in embed mode (`window.name` `rm-embed-lm-<tab>[-<sub>]`), because the page's script is global and cannot share a document. Native tabs (the map, Grant writing › Grants) are drawn in the page itself.
+- **Avoid** — "iframe page", "embedded page" (Split View and the workflow shell also embed pages; say *framed tab* for Lab Management's).
+
+---
+
 ## Multi-tenant gating
 
 ### Lab member

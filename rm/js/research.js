@@ -149,7 +149,56 @@
     if (!root) return;
     if (state.viewId) renderDetail(byId(state.viewId));
     else renderHub();
+    renderGrantList();   // V4.145 — Lab Management › Grant writing › Grants
     hydrateNames();   // V3.851 — proposer / decider names in strips and banners
+  }
+
+  /* V4.145 — Lab Management's Grant writing tab lists the map's grant cards
+   * (the same cards as the Grants band, same grantCard renderer) grouped by
+   * where they stand and ordered by deadline, so the tab answers "what am I
+   * writing, and when is it due?". Rendered into #lm-grants-root when the
+   * page has one; clicks reach onClick like the hub's (bound in init).
+   * Phase 3 of the Lab Management plan replaces this with the pipeline. */
+  var GRANT_GROUP_ORDER = RD ? RD.GRANT_STATUSES : [];
+  function grantDeadlineKey(f) {
+    var d = (f.grant_meta || {}).target_deadline;
+    return (d && d !== 'TBD') ? d : '9999-99-99';
+  }
+  function renderGrantList() {
+    var host = document.getElementById('lm-grants-root');
+    if (!host) return;
+    var grants = state.foci.filter(function (f) { return f.level === 'grant'; });
+    var addBtn = state.isAdmin
+      ? '<button class="rf-btn rf-btn-primary" data-act="new" data-level="grant">' + ICON.svg('plus') + ' New grant</button>'
+      : (state.canPropose ? '<button class="rf-btn" data-act="new" data-level="grant">' + ICON.svg('plus') + ' Propose a grant</button>' : '');
+    var head =
+      '<header class="rf-band-head lm-grants-head">' +
+        '<div><h2 class="rf-band-title">Grants' + (grants.length ? ' <span class="rf-band-count">' + grants.length + '</span>' : '') + '</h2>' +
+        '<p class="rf-band-sub">Every grant on the research map, by where it stands and when it is due. A grant card opens its review: aims, outputs, drafts and the people working under it. The proposal itself is written in the <a href="/rm/pages/paper-builder.html">Manuscript Builder</a>.</p></div>' +
+        '<span class="rf-band-actions">' + addBtn + '</span>' +
+      '</header>';
+    if (!grants.length) {
+      host.innerHTML = '<div class="rf-hub">' + head + '<div class="rf-band-empty">No grants on the map yet.</div></div>';
+      return;
+    }
+    var groups = {};
+    grants.forEach(function (g) {
+      var k = RD.isApproved(g) ? (GRANT_GROUP_ORDER.indexOf(g.status) >= 0 ? g.status : 'other') : 'proposed';
+      (groups[k] = groups[k] || []).push(g);
+    });
+    var order = ['proposed'].concat(GRANT_GROUP_ORDER, ['other']);
+    var body = order.filter(function (k) { return groups[k] && groups[k].length; }).map(function (k) {
+      var list = groups[k].sort(function (a, b) {
+        return grantDeadlineKey(a).localeCompare(grantDeadlineKey(b)) || titleOf(a).localeCompare(titleOf(b));
+      });
+      var label = k === 'proposed' ? 'Proposals' : k === 'other' ? 'Other'
+        : ((RD.STATUS_META[k] && RD.STATUS_META[k].label) || k);
+      return '<div class="rf-subband">' +
+               '<h3 class="rf-subband-title">' + esc(label) + ' <span class="rf-band-count">' + list.length + '</span></h3>' +
+               '<div class="rf-grant-rail">' + list.map(grantCard).join('') + '</div>' +
+             '</div>';
+    }).join('');
+    host.innerHTML = '<div class="rf-hub"><section class="rf-band rf-band-grant">' + head + body + '</section></div>';
   }
 
   function renderHub() {
@@ -159,7 +208,7 @@
     root.innerHTML =
       '<div class="rf-hub">' +
         '<header class="rf-hub-head">' +
-          '<p class="rf-hub-intro">The lab’s research map — the capabilities that make us unique, the concepts they combine into, the grants they fund, and the results each grant needs.</p>' +
+          '<p class="rf-hub-intro">The lab’s research map — the capabilities that make us unique, the concepts they combine into, the grants they fund, and the results each grant needs. Grant writing, topics, tools and finances are the other tabs of Lab Management.</p>' +
           (state.isAdmin
             ? '<div class="rf-toolbar">' +
                 (!state.foci.length ? '<button class="rf-btn rf-btn-primary" data-act="seed">' + ICON.svg('sparkles') + ' Seed the 6 lab specialties</button>' : '') +
@@ -844,7 +893,7 @@
     return '<section class="rf-sec"><div class="rf-sec-head"><h2>Topic</h2>' +
       (canEdit ? '<button class="rf-btn rf-btn-sm" data-act="edit-links" data-part="theme">' + ICON.svg('pencil') + '</button>' : '') + '</div>' +
       (id
-        ? '<a class="rf-theme-link" href="/rm/pages/library.html?tab=themes&theme=' +
+        ? '<a class="rf-theme-link" href="/rm/pages/research.html?tab=topics&theme=' +   // V4.145 — Topics is a Lab Management tab
             encodeURIComponent(id) + '" title="Open this topic’s papers, notes and key labs">' + ICON.svg('books') + ' ' +
             esc(name) + ' →</a>'
         : '<p class="rf-empty-sm">No linked topic — the literature this card sits on.</p>') +
@@ -1429,6 +1478,8 @@
     if (!state.me) return; // pending-access overlay covers guests
     if (firebridge.isLabMember && !firebridge.isLabMember()) {
       root.innerHTML = '<div class="rf-band-empty">The research map is for lab members.</div>';
+      var gr = document.getElementById('lm-grants-root');
+      if (gr) gr.innerHTML = '<div class="rf-band-empty">Grants are for lab members.</div>';
       return;
     }
     state.isAdmin = !!(firebridge.isAdmin && firebridge.isAdmin());
@@ -1442,6 +1493,9 @@
 
     root.addEventListener('click', onClick);
     root.addEventListener('submit', onSubmit);   // V3.851 — inline decline note
+    // V4.145 — the Grant writing tab's list shares the hub's actions (New grant).
+    var grantsRoot = document.getElementById('lm-grants-root');
+    if (grantsRoot) grantsRoot.addEventListener('click', onClick);
     // V3.717 — the grant status <select> saves on change, in place. It is
     // the one place a grant's status is ever set.
     root.addEventListener('change', function (e) {

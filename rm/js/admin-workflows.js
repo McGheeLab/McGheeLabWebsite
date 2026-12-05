@@ -64,10 +64,17 @@
   function normalize(w) {
     const pm = pageMap();
     const ids = [];
-    (Array.isArray(w.pageIds) ? w.pageIds : []).forEach(id => {
-      if (typeof id === 'string' && ids.indexOf(id) < 0) ids.push(id);
+    // V4.145 — read pre-Lab-Management ids as today's ('projects' → the
+    // Tools tab), so the editor shows them as known pages and a save
+    // writes the current ids back.
+    const canon = id => (typeof firebridge !== 'undefined' && firebridge.canonicalPageId) ? firebridge.canonicalPageId(id) : id;
+    (Array.isArray(w.pageIds) ? w.pageIds : []).forEach(raw => {
+      if (typeof raw !== 'string') return;
+      const id = canon(raw);
+      if (ids.indexOf(id) < 0) ids.push(id);
     });
-    const landing = (w.landingPageId && ids.indexOf(w.landingPageId) >= 0) ? w.landingPageId : '';
+    const wantLanding = w.landingPageId ? canon(w.landingPageId) : '';
+    const landing = (wantLanding && ids.indexOf(wantLanding) >= 0) ? wantLanding : '';
     // keep ids the registry no longer knows (a renamed page) — the bar skips
     // them silently; the editor shows them as "unknown page" so admin can
     // remove them.
