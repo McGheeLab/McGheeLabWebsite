@@ -2954,9 +2954,9 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-04T20:43:49-07:00",
-   "sha256": "e7b0a20abace20ea47b16b99a74cca9507f5a682f21b63285965e3205dcbcc0d",
-   "size": 83,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "62a1f4e477917326908d099096526f9a9a4a470c51fd030360560e554aea10e4",
+   "size": 84,
    "via": "verify"
   },
   "rm/css/activity-overview.css": {
@@ -2978,10 +2978,10 @@
    "via": "baseline"
   },
   "rm/css/admin-workflows.css": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "34f4d12e32a693a70060c9b4cf194d14a2b0cfb12945aacb48190b9e95c13a32",
-   "size": 12243,
-   "via": "baseline"
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "7836223111528c45bd69bf5ac22253fccb9faa8b687115c776eec46d079aa24e",
+   "size": 14732,
+   "via": "verify"
   },
   "rm/css/canvas-paper-reader.css": {
    "deployedAt": "2026-10-23T09:31:21-07:00",
@@ -3145,6 +3145,12 @@
    "size": 10972,
    "via": "verify"
   },
+  "rm/css/outcomes.css": {
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "8321c41bb5be3b120199a74f9d60f5309cc63060f174d9b9258a6135bdd67510",
+   "size": 6268,
+   "via": "verify"
+  },
   "rm/css/paper-core.css": {
    "deployedAt": "2026-12-04T01:32:44-07:00",
    "sha256": "072469350de4ee57d95b21ecb02fd35e5627b73b5ad7d6ccf09f789734780a35",
@@ -3283,6 +3289,12 @@
    "size": 5393,
    "via": "baseline"
   },
+  "rm/css/workflow-page.css": {
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "d6a738b1a5749ddc22951b7759481f04f3299b6645b44a36b3928d5c031d60b5",
+   "size": 3854,
+   "via": "verify"
+  },
   "rm/css/workflow-shell.css": {
    "deployedAt": "2026-10-22T21:11:09-07:00",
    "sha256": "abd158d4efe8c634eeb1f73ab9c866f63d636a10be198e43ff8d716b08b2e65a",
@@ -3290,10 +3302,10 @@
    "via": "verify"
   },
   "rm/css/workflow.css": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "d2b6a92c5a166ba3d96985cccbec9982605b5e741bb0ef66f91be21b31e8c477",
-   "size": 8435,
-   "via": "baseline"
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "ba7e918845d4e2dc86a1542e21b173066096e3d74c4852d0f1b22c50376e5459",
+   "size": 10703,
+   "via": "verify"
   },
   "rm/css/year-review.css": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
@@ -3494,9 +3506,9 @@
    "via": "verify"
   },
   "rm/js/admin-workflows.js": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "a872502ded21439db18764f6f0f06bbbc2f4f05485458b8ec4e015c363ba3966",
-   "size": 31379,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "f20bb88267792ba74029ed9235bd5c66ab9e01e388fab954f2fc623938210cd4",
+   "size": 42862,
    "via": "verify"
   },
   "rm/js/all-pages.js": {
@@ -3889,6 +3901,12 @@
    "size": 9465,
    "via": "verify"
   },
+  "rm/js/frame-host.js": {
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "529aa28a74938833a5268827e064572be70a7dd11684d8cfd8c04f58c430341a",
+   "size": 7338,
+   "via": "verify"
+  },
   "rm/js/geom-selection.js": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
    "sha256": "440dc43ac1eac918939ba879581eb60545cf20cad55fd34dffd1cbd0f7b6b843",
@@ -4052,9 +4070,9 @@
    "via": "verify"
   },
   "rm/js/lab-management.js": {
-   "deployedAt": "2026-12-04T19:34:13-07:00",
-   "sha256": "278e00a792e3e2c8ece06e20a718ca3584e847cda96fdbb338f40d375086b5bb",
-   "size": 22937,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "38bfba9ca94166037debd009f9b74489f53ce9e5d8b7c264e731e94d125dbf22",
+   "size": 19250,
    "via": "verify"
   },
   "rm/js/lab-notebook.js": {
@@ -4262,9 +4280,9 @@
    "via": "baseline"
   },
   "rm/js/lm-routes.js": {
-   "deployedAt": "2026-12-04T19:34:13-07:00",
-   "sha256": "ccebba56a3134e934b32e7b50c7725c6f148e3d41ba8086b38d5e825dacd559c",
-   "size": 11506,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "905f5e1a46f86b8ea1a14a1cf70cae00425bfc6519a7432cb770af03efbc6c24",
+   "size": 12583,
    "via": "verify"
   },
   "rm/js/local-cache.js": {
@@ -4340,9 +4358,9 @@
    "via": "baseline"
   },
   "rm/js/nav.js": {
-   "deployedAt": "2026-12-04T19:34:13-07:00",
-   "sha256": "dbd61dec187b0680179e4ab23194addd7db5d46f76b0100fa344fc09c243414b",
-   "size": 113797,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "f95e8affca07a44a91f26c938a0fca5e9b1c24d040982d157579156a2be58edc",
+   "size": 116189,
    "via": "verify"
   },
   "rm/js/notebook-blocks.js": {
@@ -4387,6 +4405,12 @@
    "size": 25346,
    "via": "baseline"
   },
+  "rm/js/outcomes.js": {
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "c00623faa7eda14faf2a3edfa4e4bedca67493e73794f0a296ca21cd14c6dcc9",
+   "size": 17486,
+   "via": "verify"
+  },
   "rm/js/outputs-manager.js": {
    "deployedAt": "2026-12-04T09:12:28-07:00",
    "sha256": "69374428441f3ceef151f8829044680f97c48c7b02f9ee8a8ab4954ccf9aaecc",
@@ -4412,9 +4436,9 @@
    "via": "baseline"
   },
   "rm/js/page-registry.js": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "5f35863034e92898efb624614fe3754d076015d9ed3d161fb422c4f431908a73",
-   "size": 9434,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "26088a245fffd75d68b91bbf7ddfe23e3416bbc2b3b29a61a329bf289aaf45ed",
+   "size": 7101,
    "via": "verify"
   },
   "rm/js/page-time-tracker.js": {
@@ -4760,9 +4784,9 @@
    "via": "verify"
   },
   "rm/js/pmr.js": {
-   "deployedAt": "2026-12-04T18:20:25-07:00",
-   "sha256": "ca936f7dd025ae2970060b864e22ad4ce766dbb7c0346e220da46a304a905330",
-   "size": 245796,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "7f12644a6a426cfe16c8d50af10fbfb638151760a302ad7e0057ff08425ac3e6",
+   "size": 246203,
    "via": "verify"
   },
   "rm/js/popover-place.js": {
@@ -5258,9 +5282,9 @@
    "via": "verify"
   },
   "rm/js/team-focus.js": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "9188fa64f216cf7ce63ba482c0cd068563b357b03bb74b38fb3dc46f915f1a69",
-   "size": 57282,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "8715913dddf85f6018ac84b4b4ee37eaf2088826a05a654f31f2f377fe9d29a5",
+   "size": 57530,
    "via": "verify"
   },
   "rm/js/toast.js": {
@@ -5420,9 +5444,15 @@
    "via": "baseline"
   },
   "rm/js/workflow-chooser.js": {
-   "deployedAt": "2026-10-23T10:34:36-07:00",
-   "sha256": "473cdcc86069c5eeb79dd36c935ff8c39fb27f4760cb410f70fa8dfa78e8ffcd",
-   "size": 16895,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "8e74e47f75f8bfbfeca7b2ca218e5e4c15f2f8f26fba7dfce90be8422fd97830",
+   "size": 19769,
+   "via": "verify"
+  },
+  "rm/js/workflow-page.js": {
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "075bbc94ae46912fa4a583b259737258af8a83e669b269b5b99ee1d85b4e194b",
+   "size": 27966,
    "via": "verify"
   },
   "rm/js/workflow-shell.js": {
@@ -5432,9 +5462,9 @@
    "via": "baseline"
   },
   "rm/js/workflow-state.js": {
-   "deployedAt": "2026-10-23T10:34:36-07:00",
-   "sha256": "e833238a81a306c52b494e4b6be815ffb4f588a4aa6be92c73692e21426ee9a2",
-   "size": 9576,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "df7e5e4896cf57aadd22e0285bd5e1017b8e69545f689fa2f1e7b2b395cc908c",
+   "size": 10029,
    "via": "verify"
   },
   "rm/js/year-review.js": {
@@ -5504,10 +5534,10 @@
    "via": "baseline"
   },
   "rm/pages/admin-workflows.html": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "93c9257bd278ea58a86dd98a5e81a545ebc173ff9ba4b310a3dfeaed7f1db3f5",
-   "size": 3276,
-   "via": "baseline"
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "691b8cf356faa4a9d949c4da292be3a70c01bea079a33fcb550465e60c359ec8",
+   "size": 3377,
+   "via": "verify"
   },
   "rm/pages/analytics.html": {
    "deployedAt": "2026-12-04T17:45:29-07:00",
@@ -5779,6 +5809,12 @@
    "size": 4703,
    "via": "verify"
   },
+  "rm/pages/outcomes.html": {
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "94b6da816f32c97b7564f960326dd4805a11f2abc0e3d5b96d09b72ce702eb4e",
+   "size": 1569,
+   "via": "verify"
+  },
   "rm/pages/outputs.html": {
    "deployedAt": "2026-12-04T17:45:29-07:00",
    "sha256": "612923bce912696d644e31cef9c84d7b8eb57aa1f3323cf42fb722383375b213",
@@ -5864,9 +5900,9 @@
    "via": "verify"
   },
   "rm/pages/research.html": {
-   "deployedAt": "2026-12-04T19:34:13-07:00",
-   "sha256": "783bbdf0431ecbdd9973daa0b6762fc1712acf7a177a9a4a7f39fc13458a2728",
-   "size": 5733,
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "a85ee270a248a126c4e5246a7edf7e5be6971213e796f9e221342ba866fcce35",
+   "size": 5850,
    "via": "verify"
   },
   "rm/pages/scan.html": {
@@ -6074,10 +6110,16 @@
    "via": "verify"
   },
   "rm/pages/workflow-shell.html": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "3f1076005384330dfc64d959f48cc206037b1cdd420860372a9cdcf0884c0450",
-   "size": 2609,
-   "via": "baseline"
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "4d48b9393a99f76bf02723e4f5126845da4cb170ad5aabc68beb4fbc2b055190",
+   "size": 1157,
+   "via": "verify"
+  },
+  "rm/pages/workflow.html": {
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "ad7ed42d4c95c5483d00c04a021bef471e49606ec1de6027f801fa924c82b3b8",
+   "size": 2663,
+   "via": "verify"
   },
   "rm/pages/year-review.html": {
    "deployedAt": "2026-10-25T18:10:10-07:00",
@@ -6848,8 +6890,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-04T20:43:49-07:00",
-   "sha256": "71ee1fda385208c5f86fa68f4e2c327fa2696de89fc6e2449102950667554e0f",
+   "deployedAt": "2026-12-05T11:47:03-07:00",
+   "sha256": "a1fb51e327bc42f1bc9c6a7edd3d176a222ddb00c3ba7180b781de055afe26d7",
    "size": 10270,
    "via": "verify"
   },
