@@ -2954,9 +2954,9 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-04T13:38:17-07:00",
-   "sha256": "e587ba4ff6982dadcde3f4a59220af323a624ea3ed99b5dc04cba802c97caeb0",
-   "size": 83,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "40be68be65627cebea7e2eb50de44ecdfcf10dc3f4437a233a97b4af4820484e",
+   "size": 84,
    "via": "verify"
   },
   "rm/css/activity-overview.css": {
@@ -3036,6 +3036,12 @@
    "sha256": "9031ca7e97347763330383991862ae8ee009a71edd9d051b0ff9a2cc01ad550c",
    "size": 3129,
    "via": "baseline"
+  },
+  "rm/css/lab-management.css": {
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "b6e0bd1f434efd618b4e2826d19545dd41d9d2cf315534e05dfc434996b6acf6",
+   "size": 4877,
+   "via": "verify"
   },
   "rm/css/lab-notebook.css": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
@@ -3464,16 +3470,16 @@
    "via": "verify"
   },
   "rm/js/admin-workflows.js": {
-   "deployedAt": "2026-10-23T10:34:36-07:00",
-   "sha256": "0adcb299f8daae09a9c4842318841715549d33a6f110fe160a7069536e97a26d",
-   "size": 30961,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "a872502ded21439db18764f6f0f06bbbc2f4f05485458b8ec4e015c363ba3966",
+   "size": 31379,
    "via": "verify"
   },
   "rm/js/all-pages.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "1ef0542cf67045fdc97234e8b0b3901364c86f17076fd7dcc77e2af5e5308777",
-   "size": 7172,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "5e2f9e433eaf8640a2da5358dc4618c58b9e6ab05b6ad60ce6b6c887c7434883",
+   "size": 7294,
+   "via": "verify"
   },
   "rm/js/analytics.js": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
@@ -3554,10 +3560,10 @@
    "via": "baseline"
   },
   "rm/js/budget-model.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "782f7b6b5b24b9178ee9c9dd8023b6675e3fec8acda23c819df9b3125cac9d80",
-   "size": 17349,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "a53e4f6113243836131f2277f15c9ed9ac3167883faf44c05367641e5a99967d",
+   "size": 17375,
+   "via": "verify"
   },
   "rm/js/build-check.js": {
    "deployedAt": "2026-12-04T13:10:09-07:00",
@@ -3728,9 +3734,9 @@
    "via": "baseline"
   },
   "rm/js/dashboard.js": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "71112ad58c4c281b5aba2f4c2ab41f320f29c7e6870e82a2e6b12af45e53ac03",
-   "size": 29893,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "f5caaea56cf416e24c8f25ccf7febfda8e6bfcf59eb33cdbd5233df509fe3dd8",
+   "size": 29951,
    "via": "verify"
   },
   "rm/js/day-distribute.js": {
@@ -3830,9 +3836,9 @@
    "via": "baseline"
   },
   "rm/js/firebase-bridge.js": {
-   "deployedAt": "2026-10-29T13:46:03-07:00",
-   "sha256": "8892b5bfda16a20abd88fd39ffd0140998bc4815fccffbbb317c5c54f9947fc3",
-   "size": 67645,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "641e47ea360ba51b52e043d3645892b04f9d239b5002d91038e10d4d28e9ac96",
+   "size": 70059,
    "via": "verify"
   },
   "rm/js/focus-areas.js": {
@@ -3884,10 +3890,10 @@
    "via": "baseline"
   },
   "rm/js/grant-editor.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "4521f792bb1f4ab0d6b4b7dac4b2de90a8356f7db811166a5de116646291f39f",
-   "size": 40314,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "f8f52f10cad97eaf2dd8baf0205f68c7c396b82240d84ef301a4fbab4934055a",
+   "size": 40350,
+   "via": "verify"
   },
   "rm/js/grant-export-tex.js": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
@@ -3991,10 +3997,16 @@
    "size": 19259,
    "via": "baseline"
   },
+  "rm/js/lab-management.js": {
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "b3c3a959147351f7e7eae6f320f7351bc43584fd13c60f0cec29f081c9421d68",
+   "size": 21306,
+   "via": "verify"
+  },
   "rm/js/lab-notebook.js": {
-   "deployedAt": "2026-12-03T19:13:02-07:00",
-   "sha256": "7342eb4cf9dc71f7e556ecd207f8b75b5ea6e3db7069663345f3108ce4eafa81",
-   "size": 278046,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "1021be9b647eaf23097d4dfba7924d7f1c8a40c6479d19e5342a38fa32040926",
+   "size": 278094,
    "via": "verify"
   },
   "rm/js/lab-tasks.js": {
@@ -4100,9 +4112,9 @@
    "via": "verify"
   },
   "rm/js/library-paper.js": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "528b77cf04579023af099faf49371425c0d508635a0b7ed2fc6d2a2d56b1d356",
-   "size": 108618,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "11adf88149311df1fdabc1ed8f474e38bc7c8f99da1c1db8dc08ed119aa2f5ff",
+   "size": 108634,
    "via": "verify"
   },
   "rm/js/library-prefs.js": {
@@ -4172,22 +4184,28 @@
    "via": "baseline"
   },
   "rm/js/library.js": {
-   "deployedAt": "2026-10-23T10:34:36-07:00",
-   "sha256": "4b2a158550b8d74da3f76ce36eb074f618b8fe593128117e6d678856d686477b",
-   "size": 108937,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "a65abd47ab6eedf338756479880843565f593a2b7b6bb1b733d350747e1d0e0f",
+   "size": 108954,
    "via": "verify"
   },
   "rm/js/links.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "6a182b86463df0cf99ccfa3e59023d12a66f2b3091dc53d4e99259e663870afe",
-   "size": 6791,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "c4683d469feac046eac1e23c6c1d16c269619a22a0e8f893b1c8180bf6a53a3a",
+   "size": 6910,
+   "via": "verify"
   },
   "rm/js/live-sync-helper.js": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
    "sha256": "89f5c9e7e9c206141d9ed978d6926eefe6d2a64bc37c6a64b6688601a2b249e8",
    "size": 7409,
    "via": "baseline"
+  },
+  "rm/js/lm-routes.js": {
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "29311439e42ec8ad335b11e51bcb68453e93bd30c5e324034b8d25f25dc39185",
+   "size": 10262,
+   "via": "verify"
   },
   "rm/js/local-cache.js": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
@@ -4262,9 +4280,9 @@
    "via": "baseline"
   },
   "rm/js/nav.js": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "8a1f0e14ef64d9f6b90abd7a99f3892e3590c11a96883d078c897c758ff10dae",
-   "size": 112402,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "2e4e96545f20a076c8d61b56ccd1172890c218056edd41d9bde33f8c244a195c",
+   "size": 113678,
    "via": "verify"
   },
   "rm/js/notebook-blocks.js": {
@@ -4334,9 +4352,9 @@
    "via": "baseline"
   },
   "rm/js/page-registry.js": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "17d662736ea467aa2afb9fa7dd0e4ae193178607e769929042d87d40dc088cc2",
-   "size": 8279,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "5f35863034e92898efb624614fe3754d076015d9ed3d161fb422c4f431908a73",
+   "size": 9434,
    "via": "verify"
   },
   "rm/js/page-time-tracker.js": {
@@ -4508,9 +4526,9 @@
    "via": "verify"
   },
   "rm/js/paper-grant-docs.js": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "7304fd1ec4d717b01b95e24559beeb397a5af0e2e572965442ec7686b1d24126",
-   "size": 28286,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "4b2ff2b40d598dc7bff86b7df5a93cf7d83d86635faa9b0209b12f80ed2c5c0e",
+   "size": 28324,
    "via": "verify"
   },
   "rm/js/paper-grant-rules.js": {
@@ -4736,9 +4754,9 @@
    "via": "baseline"
   },
   "rm/js/projects.js": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "e1ee380e8779fcb272aafb0c3120945d4ba4e82914d5428600c4def3500d07ef",
-   "size": 91888,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "c94f07b27dcead169707c3a4cc5fd596452d510d08a8884e5fa448e4c8592464",
+   "size": 92526,
    "via": "verify"
   },
   "rm/js/protocol-blocks.js": {
@@ -4874,10 +4892,10 @@
    "via": "verify"
   },
   "rm/js/receipts.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "b79ceaa4342c5cedcedac057eb7a9fda6c1d29f81dcb271bd3326d355369ffe6",
-   "size": 48381,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "6adc416bd2198cf320e1f0c7964000b6121b1c6b3a40b259907915a984a98393",
+   "size": 48407,
+   "via": "verify"
   },
   "rm/js/recorder-core.js": {
    "deployedAt": "2026-10-23T19:22:05-07:00",
@@ -4952,9 +4970,9 @@
    "via": "verify"
   },
   "rm/js/research.js": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "cfe385de73b98a8b07c1ae57ca0a39667aa4a28b14b7457d36f1f8cf45dfbf8e",
-   "size": 79247,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "d6c7562efd8425adfa1f483d0208007d279a93acce81b4778fbaa72ded540c3a",
+   "size": 82861,
    "via": "verify"
   },
   "rm/js/rm-categories.js": {
@@ -5150,10 +5168,10 @@
    "via": "verify"
   },
   "rm/js/tasks-dashboard-buckets.js": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "6ccaa6b80d19fc2438137558b650d17cabf046d77a20151e052d2229dc605404",
-   "size": 67310,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "df50b89037041896c17dc3542a8b6486539df9ab3959f84c6046f0b826fa148c",
+   "size": 67370,
+   "via": "verify"
   },
   "rm/js/tasks-dashboard.js": {
    "deployedAt": "2026-10-23T10:34:36-07:00",
@@ -5282,9 +5300,9 @@
    "via": "verify"
   },
   "rm/js/training-rm-essentials.js": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "ef80ccf127e2789b5dc643f684780c2640f110df51fb2e90e2e8522ad7e342fd",
-   "size": 14042,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "a58171e7ab15b560aacd42ddfcc6a384b1fe8891dc4ceabaad01197724d15b9b",
+   "size": 14111,
    "via": "verify"
   },
   "rm/js/training-scientific-communication.js": {
@@ -5426,10 +5444,10 @@
    "via": "baseline"
   },
   "rm/pages/analytics.html": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "1798e8a19c46df75197ba9ce97333f415fe7a2c7c5d0052d928180818ea6a82d",
-   "size": 2162,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "24748584ed089b7cc64931e21b7cb548a3f2b97450dd0d01086eb0885012a164",
+   "size": 2306,
+   "via": "verify"
   },
   "rm/pages/api-usage.html": {
    "deployedAt": "2026-10-23T10:34:36-07:00",
@@ -5450,10 +5468,10 @@
    "via": "baseline"
   },
   "rm/pages/budget.html": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "6839f2ad9362d9c48c5cea9df5d6f3c1dc7b41bf77925e9fd36568f7dd320a08",
-   "size": 1840,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "4316f467b818f808ba285dca79f335947fa6c0212559e4a9dd903830cc3bc42e",
+   "size": 1984,
+   "via": "verify"
   },
   "rm/pages/calendar.html": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
@@ -5540,34 +5558,34 @@
    "via": "baseline"
   },
   "rm/pages/funding.html": {
-   "deployedAt": "2026-10-25T18:10:10-07:00",
-   "sha256": "79f67004f04670e36dfb59e6325f71c85efaca9a5c8d6eb03ac4d1bd273e41f6",
-   "size": 381,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "2be7faecf842af9262a9381f82de4040d5136b39f95b869ac567fcdb2c93f893",
+   "size": 565,
    "via": "verify"
   },
   "rm/pages/grant-biosketch.html": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "027b617374cf85e08c4f74dff788588c01fc3d1d6cd9e1fa800aa806eb72c94b",
-   "size": 3212,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "30c768335977878bce5a699444ac0958566e76a57219546bba435ed2918d9de9",
+   "size": 3356,
+   "via": "verify"
   },
   "rm/pages/grant-builder.html": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "f6e2e3af0527a79b0aaadac4b8b373d736de371dd5858becf87dd805d4ded86b",
-   "size": 8970,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "b45ab25264ec7ab0d2bea1b2e22d63132c665e48fe8f74e9419cd79a5847846b",
+   "size": 9120,
    "via": "verify"
   },
   "rm/pages/grant-facilities.html": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "67552f75b68793d0dd1a9fc6217e36f59bd6bfed1aa7b78f2e6f347b7f5d903a",
-   "size": 2766,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "5883a2774348aa445cf0927ef26b99bfba15e0926a1053e0418eed5d92e23f1e",
+   "size": 2910,
+   "via": "verify"
   },
   "rm/pages/grants.html": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "db836423c0563bd157871c31e3ea6ab7cdd25422298e70a92d5cb91e66a4a0be",
-   "size": 1723,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "72a150bca5a6ec19068d038aef876e07bee902380a49d46bf548496056dad18b",
+   "size": 1867,
+   "via": "verify"
   },
   "rm/pages/huddle.html": {
    "deployedAt": "2026-10-23T00:39:34-07:00",
@@ -5654,9 +5672,9 @@
    "via": "verify"
   },
   "rm/pages/library.html": {
-   "deployedAt": "2026-10-23T10:34:36-07:00",
-   "sha256": "2651c25e45ffcbf3e40613bfb7896d9a6390de9c23a2666f7de652527b21f240",
-   "size": 37189,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "6112c591ab5d984849e7a90e38b57e61a889e9a23212478df4a3ce2a55017feb",
+   "size": 37734,
    "via": "verify"
   },
   "rm/pages/meetings.html": {
@@ -5696,10 +5714,10 @@
    "via": "verify"
   },
   "rm/pages/outputs.html": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "4769353a5dccd3e7733624649875c28529da48790a32a16dfba99ad7a9fca5d1",
-   "size": 1535,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "612923bce912696d644e31cef9c84d7b8eb57aa1f3323cf42fb722383375b213",
+   "size": 1679,
+   "via": "verify"
   },
   "rm/pages/paper-builder.html": {
    "deployedAt": "2026-12-04T09:12:28-07:00",
@@ -5750,15 +5768,15 @@
    "via": "baseline"
   },
   "rm/pages/projects-grants.html": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "8cc56561b229c620a3eaf29be38a16f8906b789a9e9449bb07a7db177d2164c6",
-   "size": 1567,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "f4a346fe094ab76d16af423527c2560a183966ff26de0746b87bd760a5968a14",
+   "size": 1711,
+   "via": "verify"
   },
   "rm/pages/projects.html": {
-   "deployedAt": "2026-10-23T17:03:17-07:00",
-   "sha256": "0cad917a8e7ee1754fb313feb3c72a1e4ecad72436467ad9fe713dee783f1106",
-   "size": 2031,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "d46a17fcfde412aed3eda0e85f69e7b458eb9856704f595cf5ba36d6cd292f9c",
+   "size": 2175,
    "via": "verify"
   },
   "rm/pages/protocols.html": {
@@ -5774,15 +5792,15 @@
    "via": "verify"
   },
   "rm/pages/receipts.html": {
-   "deployedAt": "2026-10-21T17:10:35-07:00",
-   "sha256": "282dae3fa7d8b1376b1589649dce569ffa3e524fbc2e76af93040016c7f5b261",
-   "size": 1803,
-   "via": "baseline"
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "00f068265a137f23c6e76d8477d472a0cb7577406b4a68aeb10c6e9ef29fda9f",
+   "size": 1947,
+   "via": "verify"
   },
   "rm/pages/research.html": {
-   "deployedAt": "2026-10-23T17:03:17-07:00",
-   "sha256": "7b9fd2810392a36ce3033eb8fd00eaeebade35f5dce50e2d78c8fcfed67d2c50",
-   "size": 3455,
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "41621dfee655dfd21bf51a4bdcb302ac9ce127964487dbb4a4b0f60d058ded28",
+   "size": 4691,
    "via": "verify"
   },
   "rm/pages/scan.html": {
@@ -6764,8 +6782,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-04T13:38:17-07:00",
-   "sha256": "5758f7945a9ed69cd2a8a1394f385f1d2d7b8e099f41adbd4612cd95bd5c035c",
+   "deployedAt": "2026-12-04T17:45:29-07:00",
+   "sha256": "1369e64e329c3ec01e27669d831a97f6ca9fe5142341172af9709371741f9d20",
    "size": 10270,
    "via": "verify"
   },
