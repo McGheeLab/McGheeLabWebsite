@@ -259,3 +259,27 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ── V4.151 — pinned workflows on the bar, and the star in Workflows ▾ ──
+ * A workflow is a page with tabs now (workflow-page.js); its chip opens
+ * it. The chip carries the workflow's icon on a tinted tile so it reads
+ * as a set of pages, not one. */
+.top-nav .nav-chip--wf .nav-chip-wf-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 5px; line-height: 0; flex: none;
+  background: color-mix(in srgb, var(--primary, #2563eb) 12%, transparent);
+  color: var(--primary, #2563eb);
+}
+.top-nav .nav-chip--wf .nav-chip-wf-icon .hi { width: 14px; height: 14px; }
+.top-nav .dropdown-menu .nav-wf-item { position: relative; }
+.top-nav .dropdown-menu .nav-wf-item-pin {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 24px; height: 24px; margin: -4px -4px -4px 0; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; cursor: pointer;
+  color: var(--text-muted, #9ca3af); opacity: .55;
+}
+.top-nav .dropdown-menu .nav-wf-item-pin .hi { width: 14px; height: 14px; }
+.top-nav .dropdown-menu .nav-wf-item:hover .nav-wf-item-pin,
+.top-nav .dropdown-menu .nav-wf-item-pin:focus-visible { opacity: 1; }
+.top-nav .dropdown-menu .nav-wf-item-pin:hover { background: #fffbeb; color: #b45309; }
+.top-nav .dropdown-menu .nav-wf-item-pin.is-pinned { color: #b45309; opacity: 1; }

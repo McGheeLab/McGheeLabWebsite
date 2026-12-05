@@ -4,50 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Workflow — McGhee Lab</title>
-  <link rel="stylesheet" href="/rm/css/tokens.css">
-  <link rel="stylesheet" href="/rm/css/style.css">
-  <link rel="stylesheet" href="/rm/css/workflow.css">
-  <link rel="stylesheet" href="/rm/css/workflow-shell.css">
-  <script src="/rm/js/runtime-mode.js"></script>
-  <script src="/rm/js/icons.js"></script>
+  <!-- V4.151 — the workflow shell is retired: a workflow is a page with tabs
+       (workflow.html, CodeLog/ClaudesPlan/V4.151_workflow_pages.md). A link
+       or bookmark to the shell (?workflow=<id>&active=<pageId>) opens the
+       workflow page on the tab that shows that page. -->
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var id = q.get('workflow') || '';
+      var out = new URLSearchParams();
+      if (id) out.set('wf', id);
+      try {
+        var s = JSON.parse(sessionStorage.getItem('mcgheelab.activeWorkflow') || 'null');
+        if (s && s.id === id && s.kind === 'custom') out.set('kind', 'custom');
+      } catch (e) { /* no state */ }
+      if (q.get('active')) out.set('page', q.get('active'));
+      location.replace(id ? '/rm/pages/workflow.html?' + out.toString() : '/rm/index.html#workflows');
+    })();
+  </script>
 </head>
-<body class="has-workflow-shell rm-desktop-only">
-  <!-- Workflow strip is prepended by nav.js. The strip detects shell
-       mode via location.pathname and dispatches rm:shell:set-active
-       events instead of navigating, so chip clicks swap the active
-       iframe in place rather than full-page-loading. -->
-  <div id="shell-root">
-    <div id="shell-popout-left"  class="shell-popout shell-popout--left"></div>
-    <div id="shell-main"></div>
-    <div id="shell-popout-right" class="shell-popout shell-popout--right"></div>
-  </div>
-
-  <!-- Firebase + RM contract for the parent shell. Each page iframe
-       loads its own copy. Shared origin = shared IndexedDB = shared
-       auth resolution. -->
-  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
-  <script src="/rm/js/firebase-bridge.js"></script>
-  <script src="/rm/js/chat-alert-watch.js" defer></script>
-  <script src="/rm/js/profile-bootstrap.js"></script>
-  <script src="/rm/js/local-cache.js"></script>
-  <script src="/rm/js/util.js"></script>
-  <script src="/rm/js/api-firestore-adapter.js"></script>
-  <script src="/rm/js/api-routes.js"></script>
-  <script src="/rm/js/toast.js"></script>
-  <script src="/rm/js/sync-status.js"></script>
-  <!-- V3.80 — nav.js MUST load before page-registry.js: page-registry
-       reads NAV_ITEMS from nav.js's top-level scope. Wrong order
-       triggered the "[page-registry] NAV_ITEMS not in scope" warning,
-       PAGE_REGISTRY never built, and workflow-shell.js had nothing to
-       render against. -->
-  <script src="/rm/js/nav.js"></script>
-  <script src="/rm/js/desktop-only-guard.js"></script>
-  <script src="/rm/js/page-registry.js"></script>
-  <script src="/rm/js/page-collections.js"></script>
-  <script src="/rm/js/workflow-state.js"></script>
-  <script src="/rm/js/shell-popouts.js"></script>
-  <script src="/rm/js/workflow-shell.js"></script>
+<body>
+  <p><a href="/rm/index.html#workflows">Workflows</a></p>
 </body>
 </html>

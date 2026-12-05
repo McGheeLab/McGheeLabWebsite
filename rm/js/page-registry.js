@@ -99,111 +99,30 @@
     byHref.set(p.href, p);
   });
 
-  /* Five default workflows seeded at first run. The admin permissions matrix
-   * can edit `labConfig/defaultWorkflows` to override these — but the seeds
-   * here are the source of truth when Firestore is empty (first load) and
-   * the source for the one-time seed migration tool.
+  /* The lab's default workflows. V4.151 — ONE list: nav.js's
+   * _WF_DEFAULT_SEEDS (this file loads after nav.js). The two copies had
+   * drifted (V4.145 found Grant Writing missing here). The admin's
+   * Default Workflows editor overrides them in `labConfig/defaultWorkflows`
+   * (Firestore wins on id); these are the values when Firestore is empty.
    *
-   * `landingPageId` (V3.66) is the page that loads when a user clicks the
-   * workflow card in the chooser or selects it from the pinned-nav dropdown.
-   * Falls back to the first accessible pageId if landingPageId is unset or
-   * not accessible to the user. */
-  var DEFAULT_WORKFLOWS = [
-    {
-      id: 'lab-research',
-      label: 'Lab Research',
-      description: 'Daily research workflow — track activity, browse the library, manage projects, and capture tasks.',
-      icon: 'microscope',
-      landingPageId: 'activity-overview__tab__tracker',
-      pageIds: [
-        'activity-overview__tab__tracker',
-        'library',
-        // V4.145 — the Projects page is Lab Management's Tools tab
-        'research__tab__tools',
-        'tasks',
-        // V3.830 — the block notebook (notebook.html) replaced lab-notebook here
-        'notebook',
-        'protocols',
-      ],
-    },
-    {
-      id: 'paper-writing',
-      label: 'Paper Writing',
-      description: 'Compose manuscripts with the editor, pull annotations from the library, track tasks and PMRs, coordinate via chat.',
-      icon: 'pencil-square',
-      landingPageId: 'paper-builder',
-      pageIds: [
-        'paper-builder',
-        'library',
-        'library__tab__comments',
-        'tasks',
-        'pmr',
-        'chat',
-        'notebook',
-      ],
-    },
-    {
-      id: 'certification-training',
-      label: 'Certification & Training',
-      description: 'Compliance protocols, chemical safety, training records, and tenure-track milestones.',
-      icon: 'academic-cap',
-      landingPageId: 'compliance',
-      pageIds: [
-        'compliance',
-        'chemicals',
-        'career',
-        'tasks',
-      ],
-    },
-    {
-      id: 'task-scheduling',
-      label: 'Task Scheduling & Activity Reports',
-      description: 'Plan tasks, track activity (tracker / year / email), schedule meetings, share assignments, file PMRs.',
-      icon: 'chart-bar',
-      landingPageId: 'tasks',
-      pageIds: [
-        'tasks',
-        'activity-overview',
-        'activity-overview__tab__tracker',
-        'activity-overview__tab__timeline',
-        'activity-overview__tab__email',
-        'scheduler',
-        // V3.480 — Task Market moved to tasks.html?tab=market, so the
-        // nav-derived page id is now `tasks__tab__market` (was `task-market`).
-        'tasks__tab__market',
-        'pmr',
-      ],
-    },
-    // V4.145 — nav.js's seeds had this workflow and this list did not, so
-    // its pages were missing from the implicit baseline (defaultPageIdSet).
-    {
-      id: 'grant-writing',
-      label: 'Grant Writing',
-      description: 'Write proposals: the lab\'s grants, biosketches and facilities documents on Lab Management, the proposal itself in the Manuscript Builder.',
-      icon: 'banknotes',
-      landingPageId: 'research__tab__grants',
-      pageIds: [
-        'research__tab__grants',
-        'paper-builder',
-        'tasks',
-        'chat',
-      ],
-    },
-    {
-      id: 'meetings',
-      label: 'Meetings',
-      description: 'Run lab meetings, huddles, and 1:1s with chat, calendar, and task capture wired up.',
-      icon: 'megaphone',
-      landingPageId: 'meetings',
-      pageIds: [
-        'meetings',
-        'huddle',
-        'chat',
-        'tasks',
-        'calendar',
-      ],
-    },
-  ];
+   * `landingPageId` (V3.66) is the tab a workflow opens on. A workflow
+   * marked `retired` (V4.151: Task Scheduling) is listed nowhere, but its
+   * pages stay in the access baseline below, so nobody loses a page. */
+  var DEFAULT_WORKFLOWS = (typeof _WF_DEFAULT_SEEDS !== 'undefined' && Array.isArray(_WF_DEFAULT_SEEDS))
+    ? _WF_DEFAULT_SEEDS
+    : [];
+  if (!DEFAULT_WORKFLOWS.length) console.warn('[page-registry] nav.js seeds not in scope; no default workflows.');
+
+  /* Every page id a workflow shows: pageIds, plus the ids of its `tabs`
+   * rows (V4.151) — the same as NAV_WF.flatIds. */
+  function flatIds(wf) {
+    var out = [];
+    ((wf && wf.pageIds) || []).forEach(function (id) { if (typeof id === 'string' && out.indexOf(id) < 0) out.push(id); });
+    ((wf && Array.isArray(wf.tabs)) ? wf.tabs : []).forEach(function (r) {
+      if (r && typeof r.id === 'string' && out.indexOf(r.id) < 0) out.push(r.id);
+    });
+    return out;
+  }
 
   window.PAGE_REGISTRY = {
     list: list,
@@ -215,15 +134,15 @@
       return (typeof firebridge !== 'undefined' && firebridge.canonicalPageId) ? firebridge.canonicalPageId(id) : id;
     },
     DEFAULT_WORKFLOWS: DEFAULT_WORKFLOWS,
-    // Union of all pageIds across the default workflows. Used by
-    // firebridge.canAccessPage as the implicit baseline when a user has no
-    // `allowedPageIds` document. NB: includes future placeholders like
-    // 'lab-notebook' and 'protocols'; harmless because the page lookup will
-    // miss and the workflow chip won't render.
+    flatIds: flatIds,   // V4.151
+    // Union of all pageIds across the default workflows, retired ones
+    // included. Used by firebridge.canAccessPage as the implicit baseline
+    // when a user has no `allowedPageIds` document. Admin-only workflows
+    // count too: the pages carry their own gates.
     defaultPageIdSet: (function () {
       var s = new Set();
       DEFAULT_WORKFLOWS.forEach(function (wf) {
-        (wf.pageIds || []).forEach(function (id) { s.add(id); });
+        flatIds(wf).forEach(function (id) { s.add(id); });
       });
       return s;
     })(),

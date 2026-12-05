@@ -2,15 +2,17 @@
  *
  *   [McGhee Lab] [⌕ Go to… ⌘K] │ [chip][chip][chip]… [+] │ [Workflows ▾] [⊟] [sync] [avatar]
  *
- * The bar has the same shape everywhere. What changes is what the chips
- * are:
- *   - normally: the user's PINNED pages (userData/{uid}/navPrefs/pins,
- *     mirrored in localStorage) followed by RECENT pages ranked by
- *     frecency (localStorage, per device on purpose). The current page is
- *     always among them and highlighted.
- *   - while a workflow is active (sessionStorage, see the V3.64 helpers
- *     below): the workflow's pages — × to remove, drag to reorder, + to
- *     add, Save when dirty. Same chips, `top-nav--workflow` tint.
+ * The bar has the same shape everywhere, and so do its chips: the user's
+ * PINNED pages and workflows (userData/{uid}/navPrefs/pins, mirrored in
+ * localStorage) followed by RECENT pages ranked by frecency (localStorage,
+ * per device on purpose). The current page is always among them and
+ * highlighted.
+ *
+ * V4.151 — a workflow is a PAGE with tabs (rm/pages/workflow.html,
+ * workflow-page.js), no longer a mode that swapped the chips for the
+ * workflow's pages. Workflows ▾ lists them, names the one you are in and
+ * stars them; a starred workflow is a chip ('wf:<id>' in the pins list).
+ * Plan: CodeLog/ClaudesPlan/V4.151_workflow_pages.md.
  *
  * "Go to…" (⌘K / Ctrl+K / "/") opens the command palette in
  * rm/js/nav-palette.js, lazy-loaded on first use. ⌥1–⌥9 jump to chips.
@@ -56,6 +58,8 @@ const NAV_ITEMS = [
     { label: 'Tasks',    href: '/rm/pages/tasks.html', icon: 'check-circle' },
     // V3.844 — what you did (items used, equipment booked), ready for the notebook
     { label: 'My actions', href: '/rm/pages/actions.html', gate: 'lab-member', icon: 'bolt' },
+    // V4.152 — results logged: a week of My Week items by what came of them
+    { label: 'Outcomes', href: '/rm/pages/outcomes.html', gate: 'lab-member', icon: 'beaker' },
     // V3.313 — the marketplace carries every cross-user task flow
     // (offers, "I need work" requests, help/handoff asks). V3.317 folded
     // the legacy Sharing page's tabs into its Assignments view.
@@ -170,6 +174,8 @@ const NAV_PAGE_DESCRIPTIONS = {
   'tasks':                              'Bucket-based task workspace — projects, sub-buckets, subtasks, evidence.',
   'tasks__tab__market':                 'Task marketplace — offer work, ask for help, claim posts from teammates.',
   'explorer':                           'Cross-cutting search across activities, emails, events, and tasks.',
+  'actions':                            'What you did — items used, equipment booked — ready to file in the notebook.',
+  'outcomes':                           'Results logged — a week of My Week items by what came of them: results, barriers, no result, still waiting; with their figure-board cards and notebook entries.',
 
   /* Research */
   // V4.145 — Lab Management and its tabs. The blurbs name the words people
@@ -200,6 +206,7 @@ const NAV_PAGE_DESCRIPTIONS = {
   'compliance':                         'IACUC, IRB, IBC protocols + safety paperwork.',
   'chemicals':                          'Hazardous chemicals — GHS hazards, MSDS, expiration dates.',
   'inventory':                          'All lab items — locations, stock, ownership.',
+  'scan':                               'Scan an item\'s label with the camera — record what you used, then see today\'s actions.',
   'people':                             'Roster — PI, postdocs, students, alumni + roles.',
   'people__tab__important':             'Regents, donors, collaborators, key initiatives.',
   'career':                             'PI tenure dossier — milestones + supporting documents.',
@@ -238,6 +245,44 @@ let _wfDefaultsCache = null;
  * default workflow before admin seeds Firestore (or before deploy)
  * see "Workflow not found" on the strip. */
 const _WF_DEFAULT_SEEDS = [
+  // V4.151 — Lab Management is a workflow whose page is Lab Management
+  // itself (`home`): its menu entry and its chip open research.html, and
+  // Workflows ▾ names it there. pageIds are its tabs, for counts and access.
+  {
+    id: 'lab-management', label: 'Lab Management', icon: 'compass', home: '/rm/pages/research.html',
+    description: 'The lab\'s vision and semester foci, the research map, grant writing, topics, tools and finances, on one page.',
+    landingPageId: 'research',
+    pageIds: ['research', 'research__tab__grants', 'research__tab__topics', 'research__tab__tools', 'research__tab__finances'],
+  },
+  // V4.152 — the student workflow, concept to result (Alex, 2026-12-05):
+  // the lab's vision on the left, then the semester, the week planned
+  // against the lab foci, the huddle, the results logged, the PMR that
+  // synthesizes them, and the lab's progress on the right. `tabs` lays the
+  // page out (rows with a `group` become one tab with sub-tabs); pageIds
+  // stays the flat list every other reader uses.
+  {
+    id: 'student-research', label: 'Student research', icon: 'academic-cap',
+    description: 'From the lab\'s vision to a result: plan the semester and the week against the lab foci, coordinate at the huddle, log what came of each step, and write it up in the PMR, with the lab\'s progress beside it.',
+    landingPageId: 'my-week',
+    pageIds: ['research', 'team-focus', 'my-week', 'tasks', 'huddle', 'calendar', 'scheduler', 'meetings',
+              'outcomes', 'actions', 'activity-overview__tab__tracker', 'pmr'],
+    tabs: [
+      { id: 'research', label: 'Lab vision', icon: 'flag', params: { part: 'vision' } },
+      { id: 'team-focus', label: 'Semester', params: { view: 'semester' } },
+      { id: 'my-week', group: 'Week', groupIcon: 'sun' },
+      { id: 'team-focus', label: 'Weekly focus', params: { view: 'week' }, group: 'Week' },
+      { id: 'tasks', group: 'Week' },
+      { id: 'huddle', group: 'Huddle', groupIcon: 'users' },
+      { id: 'calendar', group: 'Huddle' },
+      { id: 'scheduler', group: 'Huddle' },
+      { id: 'meetings', group: 'Huddle' },
+      { id: 'outcomes', group: 'Results', groupIcon: 'beaker' },
+      { id: 'actions', group: 'Results' },
+      { id: 'activity-overview__tab__tracker', group: 'Results' },
+      { id: 'pmr' },
+      { id: 'research', label: 'Lab progress', icon: 'compass', params: { part: 'progress' } },
+    ],
+  },
   {
     id: 'lab-research', label: 'Lab Research', icon: 'microscope',
     description: 'Daily research workflow — track activity, browse the library, manage projects, and capture tasks.',
@@ -256,11 +301,21 @@ const _WF_DEFAULT_SEEDS = [
     landingPageId: 'compliance',
     pageIds: ['compliance', 'chemicals', 'career', 'tasks'],
   },
+  // V4.151 — retired: Student research and Inbox & archive split its pages.
+  // Kept (retired: true) so its pages stay in the access baseline
+  // (page-registry.js defaultPageIdSet); no list shows it.
   {
-    id: 'task-scheduling', label: 'Task Scheduling & Activity Reports', icon: 'chart-bar',
+    id: 'task-scheduling', label: 'Task Scheduling & Activity Reports', icon: 'chart-bar', retired: true,
     description: 'Plan tasks, track activity (tracker / year / email), schedule meetings, share assignments, file PMRs.',
     landingPageId: 'tasks',
-    pageIds: ['tasks', 'activity-overview', 'activity-overview__tab__tracker', 'activity-overview__tab__timeline', 'activity-overview__tab__email', 'scheduler', 'task-market', 'pmr'],
+    pageIds: ['tasks', 'activity-overview', 'activity-overview__tab__tracker', 'activity-overview__tab__timeline', 'activity-overview__tab__email', 'scheduler', 'tasks__tab__market', 'pmr'],
+  },
+  // V4.153 — what came in and what happened (admin).
+  {
+    id: 'inbox-archive', label: 'Inbox & archive', icon: 'archive-box', gate: 'admin',
+    description: 'What came in and what happened: the activity overview, email triage, search across everything, the year in review, and each member\'s activity.',
+    landingPageId: 'activity-overview__tab__email',
+    pageIds: ['activity-overview', 'activity-overview__tab__email', 'explorer', 'activity-overview__tab__timeline', 'activity-overview__tab__lab-stats'],
   },
   {
     id: 'meetings', label: 'Meetings', icon: 'megaphone',
@@ -279,6 +334,108 @@ const _WF_DEFAULT_SEEDS = [
     pageIds: ['research__tab__grants', 'paper-builder', 'tasks', 'chat'],
   },
 ];
+
+/* ── V4.151 — workflows as pages ──
+ *
+ * A workflow keeps `pageIds` (flat, unique: the access baseline, the admin
+ * matrix and every counter read it) and may carry `tabs`, rows of
+ *   { id, label?, icon?, params?, group?, groupIcon? }
+ * that lay out its page. Rows sharing a `group` become one tab with
+ * sub-tabs, placed where the group first appears. A page id may appear in
+ * two rows that differ in params (Lab vision / Lab progress). No `tabs` →
+ * each page is a tab. `home` names a page that IS the workflow (Lab
+ * Management); `gate: 'admin'` hides it from everyone else; `retired`
+ * hides it from every list. */
+const NAV_WF = {
+  PAGE: '/rm/pages/workflow.html',
+  RETIRED: ['task-scheduling'],
+  PIN_PREFIX: 'wf:',          // a pinned default workflow: 'wf:<id>'
+  PIN_PREFIX_CUSTOM: 'wfc:',  // a pinned workflow of your own: 'wfc:<id>'
+  LABELS_KEY: 'rm.nav.wfLabels.v1',
+
+  isRetired(w) { return !!(w && (w.retired || NAV_WF.RETIRED.indexOf(w.id) >= 0)); },
+  /* Where a workflow opens: its own page (home), else the workflow page. */
+  href(w, kind) {
+    if (!w) return NAV_WF.PAGE;
+    if (w.home) return w.home;
+    return NAV_WF.PAGE + '?wf=' + encodeURIComponent(w.id) + (kind === 'custom' ? '&kind=custom' : '');
+  },
+  pinId(w, kind) { return (kind === 'custom' ? NAV_WF.PIN_PREFIX_CUSTOM : NAV_WF.PIN_PREFIX) + w.id; },
+  isPin(id) { return typeof id === 'string' && (id.indexOf(NAV_WF.PIN_PREFIX) === 0 || id.indexOf(NAV_WF.PIN_PREFIX_CUSTOM) === 0); },
+  parsePin(id) {
+    if (!NAV_WF.isPin(id)) return null;
+    const custom = id.indexOf(NAV_WF.PIN_PREFIX_CUSTOM) === 0;
+    return { id: id.slice((custom ? NAV_WF.PIN_PREFIX_CUSTOM : NAV_WF.PIN_PREFIX).length), kind: custom ? 'custom' : 'default' };
+  },
+  /* The page ids a workflow shows: its pageIds (the list edits write, so a
+   * page removed there stays removed even if a tabs row names it); the
+   * tabs rows' ids only when pageIds is empty. */
+  flatIds(w) {
+    const out = [];
+    const add = id => { const c = _navCanonId(id); if (c && typeof c === 'string' && out.indexOf(c) < 0) out.push(c); };
+    const ids = (w && Array.isArray(w.pageIds)) ? w.pageIds.filter(id => typeof id === 'string') : [];
+    if (ids.length) ids.forEach(add);
+    else ((w && Array.isArray(w.tabs)) ? w.tabs : []).forEach(r => { if (r && typeof r.id === 'string') add(r.id); });
+    return out;
+  },
+  /* The workflow page's tab bar. `ids` = the page ids to show, in order
+   * (the workflow's, with your additions and removals). Returns
+   *   [{ kind:'page', key, id, label, icon, params } | { kind:'group', key, label, icon, subs:[page…] }]
+   * Labels and icons left null fall back to the page's own. */
+  layout(w, ids) {
+    ids = (ids || []).map(_navCanonId);
+    const allowed = new Set(ids);
+    let rows = (w && Array.isArray(w.tabs) && w.tabs.length)
+      ? w.tabs.filter(r => r && typeof r.id === 'string').map(r => Object.assign({}, r, { id: _navCanonId(r.id) }))
+      : ids.map(id => ({ id: id }));
+    rows = rows.filter(r => allowed.has(r.id));
+    const covered = new Set(rows.map(r => r.id));
+    ids.forEach(id => { if (!covered.has(id)) { rows.push({ id: id }); covered.add(id); } });
+
+    const used = new Set();
+    const unique = base => { let k = base, n = 2; while (used.has(k)) k = base + '-' + (n++); used.add(k); return k; };
+    const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tab';
+    const out = [];
+    const groups = new Map();
+    rows.forEach(r => {
+      const params = (r.params && typeof r.params === 'object' && Object.keys(r.params).length) ? r.params : null;
+      const base = r.id + (params ? '~' + Object.keys(params).sort().map(k => k + '-' + params[k]).join('-') : '');
+      const tab = { kind: 'page', key: unique(base.replace(/[^a-zA-Z0-9_~-]/g, '-')), id: r.id,
+                    label: r.label || null, icon: r.icon || null, params: params };
+      if (r.group) {
+        let g = groups.get(r.group);
+        if (!g) {
+          g = { kind: 'group', key: unique('g-' + slug(r.group)), label: String(r.group), icon: r.groupIcon || null, subs: [] };
+          groups.set(r.group, g);
+          out.push(g);
+        }
+        if (!g.icon && r.groupIcon) g.icon = r.groupIcon;
+        g.subs.push(tab);
+      } else out.push(tab);
+    });
+    return out;
+  },
+  /* Remember each workflow's label and icon, so a pinned workflow's chip
+   * draws before the workflows are read. */
+  rememberLabels(list) {
+    const m = _navLsGet(NAV_WF.LABELS_KEY) || {};
+    list.forEach(x => { m[NAV_WF.pinId(x.w, x.kind)] = { label: x.w.label || x.w.id, icon: x.w.icon || null, href: NAV_WF.href(x.w, x.kind) }; });
+    _navLsSet(NAV_WF.LABELS_KEY, m);
+    return m;
+  },
+  labelFor(pinId) { return (_navLsGet(NAV_WF.LABELS_KEY) || {})[pinId] || null; },
+  /* The workflow this page is: the workflow page's ?wf=, or a workflow
+   * whose `home` is this page (Lab Management). */
+  currentId() {
+    if (location.pathname === NAV_WF.PAGE) {
+      const q = new URLSearchParams(location.search);
+      return q.get('wf') ? { id: q.get('wf'), kind: q.get('kind') === 'custom' ? 'custom' : 'default' } : null;
+    }
+    const home = _WF_DEFAULT_SEEDS.find(w => w.home && w.home === location.pathname);
+    return home ? { id: home.id, kind: 'default' } : null;
+  },
+};
+window.NAV_WF = NAV_WF;
 
 function _wfReadState() {
   try {
@@ -302,26 +459,33 @@ function _wfReadState() {
 
 function _wfClearState() { sessionStorage.removeItem(_WF_STORAGE_KEY); }
 
-/* Adopt `?workflow=<id>` from the URL into sessionStorage. Strip the
- * param from the URL via history.replaceState so the address bar stays
- * clean while the workflow context persists across navigations. */
-function _wfAdoptFromUrl() {
-  const qp = new URLSearchParams(location.search);
-  const wfId = qp.get('workflow');
-  if (!wfId) return _wfReadState();
-  const existing = _wfReadState();
-  let state;
-  if (existing && existing.id === wfId) {
-    state = existing;  // preserve dirty edits across navigations
-  } else {
-    state = { id: wfId, kind: 'default', addedPageIds: [], removedPageIds: [], orderOverride: null, pageState: {} };
+/* V4.151 — on the workflow page: its ?wf= (and &kind=custom) is the active
+ * workflow; your edits made earlier in this tab are kept. On split view:
+ * split-view.js adopts an old ?workflow= link for its own pickers, so the
+ * state is left alone (the bar ignores it). Anywhere else: cleared, and
+ * ?workflow= dropped from the address. */
+function _wfStateForThisPage() {
+  if (location.pathname === NAV_WF.PAGE) {
+    const q = new URLSearchParams(location.search);
+    const id = q.get('wf');
+    if (!id) return null;
+    const kind = q.get('kind') === 'custom' ? 'custom' : 'default';
+    const existing = _wfReadState();
+    const state = (existing && existing.id === id && existing.kind === kind)
+      ? existing
+      : { id: id, kind: kind, addedPageIds: [], removedPageIds: [], orderOverride: null, pageState: {} };
+    _wfWriteState(state);
+    return state;
   }
-  sessionStorage.setItem(_WF_STORAGE_KEY, JSON.stringify(state));
-  qp.delete('workflow');
-  const qs = qp.toString();
-  const newUrl = location.pathname + (qs ? '?' + qs : '') + location.hash;
-  try { history.replaceState(history.state, '', newUrl); } catch (e) { /* ignore */ }
-  return state;
+  if (_navIsSplitHost()) return null;
+  _wfClearState();
+  const q = new URLSearchParams(location.search);
+  if (q.has('workflow')) {
+    q.delete('workflow');
+    const qs = q.toString();
+    try { history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch (e) { /* ignore */ }
+  }
+  return null;
 }
 
 /* Build a flat map of every workflow-pickable page from NAV_ITEMS.
@@ -485,21 +649,6 @@ function _splitMatch(chipHref, paneHref) {
   } catch (e) { return false; }
 }
 
-function _wfDecorateHref(href, wfId) {
-  if (!href || !wfId) return href;
-  const idx = href.indexOf('#');
-  const hash = idx >= 0 ? href.slice(idx) : '';
-  const path = idx >= 0 ? href.slice(0, idx) : href;
-  const qIdx = path.indexOf('?');
-  const qs = qIdx >= 0 ? path.slice(qIdx + 1) : '';
-  const basePath = qIdx >= 0 ? path.slice(0, qIdx) : path;
-  const qp = new URLSearchParams(qs);
-  qp.set('workflow', wfId);
-  return basePath + '?' + qp.toString() + hash;
-}
-
-
-
 /* ═══════════════════════════════════════════════════════════════════════
  * V3.809 — ONE BAR
  *
@@ -633,6 +782,7 @@ const NavPins = {
     const m = this._mirror();
     return m ? _navCanonIds(m.pageIds) : null;   // V4.145 — a pinned 'projects' is the Tools tab
   },
+  isSeeded() { const m = this._mirror(); return !!(m && m.wfSeeded); },
   /* True while the mirror holds a change the cloud doesn't have yet (pinned
    * before sign-in resolved, offline, or while the first cloud read was
    * still in flight). loadCloud() then PUSHES instead of pulling — V3.812,
@@ -647,7 +797,8 @@ const NavPins = {
   set(ids, opts) {
     const clean = Array.from(new Set((ids || []).filter(Boolean)));
     const silent = !!(opts && opts.silent);
-    _navLsSet(NAV_PINS_KEY, { pageIds: clean, t: Date.now(), dirty: !silent });
+    const seeded = (opts && opts.wfSeeded != null) ? !!opts.wfSeeded : this.isSeeded();
+    _navLsSet(NAV_PINS_KEY, { pageIds: clean, t: Date.now(), dirty: !silent, wfSeeded: seeded });
     if (!silent) {
       this._save(clean);
       window.dispatchEvent(new CustomEvent('rm:nav:pins-change', { detail: { pageIds: clean } }));
@@ -665,13 +816,32 @@ const NavPins = {
   _announce(id, pinned) {
     try {
       const p = _wfBuildPageMap().get(id);
-      const name = p ? p.label : id;
-      const inWorkflow = !!_wfReadState();
+      const wf = NAV_WF.isPin(id) ? NAV_WF.labelFor(id) : null;
+      const name = p ? p.label : (wf ? wf.label : id);
       if (window.toast && toast.success && toast.info) {
-        if (pinned) toast.success('★ Pinned ' + name + ' to your bar' + (inWorkflow ? ' — you\'ll see it once you leave this workflow' : ''));
+        if (pinned) toast.success('★ Pinned ' + name + ' to your bar');
         else toast.info('Unpinned ' + name);
       }
     } catch (e) { /* garnish */ }
+  },
+  /* V4.151 — once per person, the workflows they will use are pinned: an
+   * admin gets Lab Management and Student research, a lab member Student
+   * research. `wfSeeded` (here and on the cloud doc) stops it from ever
+   * running again, so an unpinned workflow stays unpinned. It runs only
+   * after a cloud read that says it has not (loadCloud); a write made
+   * before that read carries no wfSeeded, so a new device never re-pins.
+   * Returns true when it changed the pins. */
+  _seedWorkflows() {
+    if (this.isSeeded()) return false;
+    const fb = (typeof firebridge !== 'undefined') ? firebridge : null;
+    const isAdmin = !!(fb && fb.isAdmin && fb.isAdmin());
+    const isLabMember = !!(fb && fb.isLabMember && fb.isLabMember());
+    const add = isAdmin ? ['wf:lab-management', 'wf:student-research'] : (isLabMember ? ['wf:student-research'] : []);
+    const ids = this.effective();
+    add.forEach(id => { if (ids.indexOf(id) < 0) ids.push(id); });
+    _navLsSet(NAV_PINS_KEY, { pageIds: ids, t: Date.now(), dirty: true, wfSeeded: true });
+    if (add.length) window.dispatchEvent(new CustomEvent('rm:nav:pins-change', { detail: { pageIds: ids, source: 'seed' } }));
+    return true;
   },
   _cloudLoaded: false,
   async loadCloud() {
@@ -692,13 +862,18 @@ const NavPins = {
       // (the read may still carry the pre-write document). Push, don't pull.
       const m = this._mirror();
       if (this.isDirty() || (m && m.t && m.t >= readStartedAt)) { await this._save(this.effective()); return; }
-      if (!snap.exists) return;
-      const d = snap.data() || {};
-      if (!Array.isArray(d.pageIds)) return;
-      const before = JSON.stringify(this.effective());
-      this.set(d.pageIds, { silent: true });
-      if (JSON.stringify(this.effective()) !== before) {
-        window.dispatchEvent(new CustomEvent('rm:nav:pins-change', { detail: { pageIds: d.pageIds, source: 'cloud' } }));
+      const d = snap.exists ? (snap.data() || {}) : {};
+      if (Array.isArray(d.pageIds)) {
+        const before = JSON.stringify(this.effective());
+        this.set(d.pageIds, { silent: true, wfSeeded: !!d.wfSeeded });
+        if (JSON.stringify(this.effective()) !== before) {
+          window.dispatchEvent(new CustomEvent('rm:nav:pins-change', { detail: { pageIds: d.pageIds, source: 'cloud' } }));
+        }
+      }
+      // V4.151 — the workflow pins, once (the cloud doc says whether).
+      if (!d.wfSeeded) {
+        this._seedWorkflows();
+        await this._save(this.effective());
       }
     } catch (err) {
       console.warn('[nav] pins read failed:', err && err.message);
@@ -712,7 +887,7 @@ const NavPins = {
       await firebridge.db()
         .collection('userData').doc(u.uid)
         .collection('navPrefs').doc('pins')
-        .set({ pageIds: ids, updatedAt: new Date() }, { merge: true });
+        .set(Object.assign({ pageIds: ids, updatedAt: new Date() }, this.isSeeded() ? { wfSeeded: true } : {}), { merge: true });
       const m = this._mirror();
       if (m && JSON.stringify(m.pageIds) === JSON.stringify(ids)) {
         _navLsSet(NAV_PINS_KEY, Object.assign({}, m, { dirty: false }));
@@ -772,6 +947,33 @@ async function _navLoadCustomWorkflows() {
   return out;
 }
 
+/* V4.151 — the workflows this person can open, as Workflows ▾ lists them:
+ * not retired, not switched off (enabled:false), not admin-only for a
+ * non-admin, and with at least one page they may see. Also remembers each
+ * one's name for the pinned chips. */
+async function _navVisibleWorkflows() {
+  if (typeof firebridge !== 'undefined') {
+    try { if (firebridge.whenAuthResolved) await firebridge.whenAuthResolved(); } catch (e) { /* ignore */ }
+    if (firebridge.loadAccessGrant) { try { await firebridge.loadAccessGrant(); } catch (e) { /* ignore */ } }
+  }
+  const u = (typeof firebridge !== 'undefined') && firebridge.getUser && firebridge.getUser();
+  const isAdmin = (typeof firebridge !== 'undefined') && firebridge.isAdmin && firebridge.isAdmin();
+  const defaults = await _navLoadDefaultWorkflows();
+  const customs = u ? await _navLoadCustomWorkflows() : [];
+  const pageMap = _wfBuildPageMap();
+  const canAccess = _navCanAccessFn();
+  const count = w => NAV_WF.flatIds(w).filter(id => pageMap.get(id) && canAccess(id)).length;
+  const vis = {
+    defaults: defaults.filter(w => !NAV_WF.isRetired(w) && w.enabled !== false
+      && (w.gate !== 'admin' || isAdmin) && count(w) > 0),
+    customs: customs.filter(w => count(w) > 0),
+    count: count,
+  };
+  NAV_WF.rememberLabels(vis.defaults.map(w => ({ w: w, kind: 'default' }))
+    .concat(vis.customs.map(w => ({ w: w, kind: 'custom' }))));
+  return vis;
+}
+
 /* Landing page for a workflow: landingPageId when accessible, else the
  * first accessible page. Returns a page-map entry or null. */
 function _navWorkflowLanding(wf, pageMap, canAccess) {
@@ -818,17 +1020,18 @@ function renderNav() {
     document.head.appendChild(st);
     return;
   }
-  // V3.64 — adopt ?workflow=<id> from URL into sessionStorage.
-  const wfState = _wfAdoptFromUrl();
+  // V4.151 — the active-workflow state lives on the workflow page only (it
+  // holds your add/remove edits while the page is open). Everywhere else it
+  // is cleared, and an old ?workflow= link is read as the plain page.
+  const wfState = _wfStateForThisPage();
   // Called twice (a page that also calls renderNav by hand, a harness that
   // races DOMContentLoaded)? Redraw instead of stacking a second bar.
   if (document.querySelector('nav.top-nav')) { _wfRefreshStrip(); return; }
   _navBuildBar(wfState);
 }
 
-/* Re-render the bar in place (after add/remove/reorder/leave, and from
- * workflow-shell.js after an in-place workflow switch). The name is the
- * strip era's — workflow-shell.js calls it by this name. */
+/* Re-render the bar in place (after a pin, or an edit to the workflow
+ * shown on the workflow page). The name is the strip era's. */
 function _wfRefreshStrip() {
   const old = document.querySelector('nav.top-nav');
   if (old) {
@@ -853,7 +1056,7 @@ function _navBuildBar(wfState) {
   const onSplit = _navIsSplitHost();
 
   const nav = document.createElement('nav');
-  nav.className = 'top-nav' + (wfState ? ' top-nav--workflow' : '');
+  nav.className = 'top-nav';
   nav.setAttribute('aria-label', 'RM navigation');
 
   const brand = document.createElement('a');
@@ -880,7 +1083,7 @@ function _navBuildBar(wfState) {
   go.addEventListener('click', (e) => { e.stopPropagation(); _navOpenPalette({ mode: 'go' }); });
   nav.appendChild(go);
 
-  // Chip row — filled below (sync for personal, async for workflow).
+  // Chip row — your pins and recent pages (filled below).
   const row = document.createElement('div');
   row.className = 'nav-chips nav-app-hide';
   row.setAttribute('role', 'list');
@@ -896,7 +1099,7 @@ function _navBuildBar(wfState) {
   } else {
     const split = document.createElement('a');
     split.className = 'nav-iconbtn nav-split-link nav-app-hide';
-    split.href = wfState ? _wfDecorateHref('/rm/pages/split-view.html', wfState.id) : '/rm/pages/split-view.html';
+    split.href = '/rm/pages/split-view.html';
     split.title = 'Split view — two pages side by side';
     split.appendChild(ICON.el('view-columns'));
     nav.appendChild(split);
@@ -920,8 +1123,7 @@ function _navBuildBar(wfState) {
 
   applyNavGates();
 
-  if (wfState) _navRenderWorkflowChips(nav, row, wfState);
-  else _navRenderPersonalChips(nav, row);
+  _navRenderPersonalChips(nav, row);
 
   _navFillWorkflowsMenu(wfMenu, wfState);
   if (onSplit) _splitFillPaneControls(nav);
@@ -1043,18 +1245,65 @@ function _navMakeChip(p, o) {
   return a;
 }
 
+/* V4.151 — a pinned workflow's chip: its icon and name (remembered from the
+ * last time the workflows were read, so it draws at once), opening its
+ * page; a star unpins it. */
+function _navMakeWfChip(pinId, active) {
+  const parsed = NAV_WF.parsePin(pinId);
+  const known = NAV_WF.labelFor(pinId);
+  const seed = parsed && parsed.kind === 'default' ? _WF_DEFAULT_SEEDS.find(w => w.id === parsed.id) : null;
+  const label = (known && known.label) || (seed && seed.label) || (parsed ? parsed.id : pinId);
+  const iconName = (known && known.icon) || (seed && seed.icon) || 'rectangle-stack';
+  const href = (known && known.href) || (seed ? NAV_WF.href(seed, 'default') : NAV_WF.href(parsed ? { id: parsed.id } : null, parsed && parsed.kind));
+  const a = document.createElement('a');
+  a.className = 'nav-chip nav-chip--pinned nav-chip--wf' + (active ? ' active' : '');
+  a.href = href;
+  a.dataset.pageId = pinId;
+  a.dataset.wf = parsed ? parsed.id : '';
+  a.setAttribute('role', 'listitem');
+  const ic = document.createElement('span');
+  ic.className = 'nav-chip-wf-icon';
+  ic.innerHTML = ICON.render(iconName);
+  a.appendChild(ic);
+  const lab = document.createElement('span');
+  lab.className = 'nav-label';
+  lab.textContent = label;
+  a.appendChild(lab);
+  a.title = 'Workflow · ' + label;
+  const pin = document.createElement('button');
+  pin.type = 'button';
+  pin.className = 'nav-chip-pin';
+  pin.tabIndex = -1;
+  ICON.label(pin, 'star', '', { variant: 'solid' });
+  pin.title = 'Unpin ' + label;
+  pin.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); NavPins.toggle(pinId); });
+  pin.addEventListener('mousedown', (e) => e.stopPropagation());
+  a.appendChild(pin);
+  return a;
+}
+
 /* Which pages are the personal chips: pins (user order) then recents by
  * frecency, the current page guaranteed a seat. Home and Split are never
  * chips — the brand is Home, the ⊟ button is Split. */
 function _navPersonalChipIds(pageMap) {
-  const skip = id => !pageMap.has(id) || id === 'dashboard' || id === 'split-view';
+  // V4.151 — a pinned workflow ('wf:<id>') is a chip too.
+  const skip = id => NAV_WF.isPin(id) ? false : (!pageMap.has(id) || id === 'dashboard' || id === 'split-view');
   const cur = _navCurrentPageId(pageMap);
   const pins = NavPins.effective().filter(id => !skip(id));
   const seen = new Set(pins);
-  const recents = NavRecents.list().map(r => r.id).filter(id => !skip(id) && !seen.has(id));
+  // V4.151 — a pinned workflow whose page IS a page (Lab Management) stands
+  // for that page and its tabs: they are not repeated as recent chips.
+  const homes = [];
+  pins.forEach(id => {
+    const w = NAV_WF.parsePin(id);
+    const seed = w && w.kind === 'default' ? _WF_DEFAULT_SEEDS.find(x => x.id === w.id) : null;
+    if (seed && seed.home) homes.push(_wfPageIdFromHref(seed.home));
+  });
+  const covered = id => homes.some(h => id === h || id.indexOf(h + '__tab__') === 0);
+  const recents = NavRecents.list().map(r => r.id).filter(id => !skip(id) && !seen.has(id) && !covered(id));
   recents.forEach(id => seen.add(id));
   let ids = pins.concat(recents);
-  if (cur && !skip(cur) && !seen.has(cur)) ids.push(cur);
+  if (cur && !skip(cur) && !seen.has(cur) && !covered(cur)) ids.push(cur);
   if (ids.length > NAV_MAX_CHIPS) {
     const keep = ids.slice(0, NAV_MAX_CHIPS);
     if (cur && keep.indexOf(cur) < 0 && ids.indexOf(cur) >= 0) keep[NAV_MAX_CHIPS - 1] = cur;
@@ -1066,10 +1315,15 @@ function _navPersonalChipIds(pageMap) {
 function _navRenderPersonalChips(nav, row) {
   const pageMap = _wfBuildPageMap();
   const sel = _navPersonalChipIds(pageMap);
+  const curWf = NAV_WF.currentId();
+  const curPin = curWf ? NAV_WF.pinId(curWf, curWf.kind) : null;
   row.innerHTML = '';
   sel.ids.forEach(id => {
+    if (NAV_WF.isPin(id)) { row.appendChild(_navMakeWfChip(id, id === curPin)); return; }
     const p = pageMap.get(id);
-    row.appendChild(_navMakeChip(p, { active: id === sel.cur, pinned: sel.pinned.has(id), pinnable: true }));
+    // On a workflow's own page (Lab Management) its pinned chip is the highlighted one.
+    const wfChipShown = !!curPin && sel.ids.indexOf(curPin) >= 0;
+    row.appendChild(_navMakeChip(p, { active: id === sel.cur && !wfChipShown, pinned: sel.pinned.has(id), pinnable: true }));
   });
   const add = document.createElement('button');
   add.type = 'button';
@@ -1103,10 +1357,29 @@ async function _navRefinePersonalChips(nav, row) {
   _navFitChips(row);
   NavPins.loadCloud();
   _navMaybeSeedRecents();
+  _navRefineWfChips(row);
+}
+
+/* V4.151 — once the workflows are read: a pinned workflow this person
+ * cannot open (admin only, retired, deleted, no page they may see) leaves
+ * the bar; the others take their current name and icon. */
+async function _navRefineWfChips(row) {
+  if (!row.querySelector('.nav-chip--wf')) return;
+  const vis = await _navVisibleWorkflows();
+  if (!document.body.contains(row)) return;
+  const byPin = new Map();
+  vis.defaults.forEach(w => byPin.set(NAV_WF.pinId(w, 'default'), w));
+  vis.customs.forEach(w => byPin.set(NAV_WF.pinId(w, 'custom'), w));
+  row.querySelectorAll('.nav-chip--wf').forEach(chip => {
+    const w = byPin.get(chip.dataset.pageId);
+    if (!w) { chip.remove(); return; }
+    const lab = chip.querySelector('.nav-label');
+    if (lab && w.label) lab.textContent = w.label;
+  });
+  _navFitChips(row);
 }
 
 window.addEventListener('rm:nav:pins-change', () => {
-  if (_wfReadState()) return;                      // workflow chips don't show pins
   const nav = document.querySelector('nav.top-nav');
   const row = nav && nav.querySelector('.nav-chips');
   if (row) _navRenderPersonalChips(nav, row);
@@ -1140,7 +1413,7 @@ async function _navMaybeSeedRecents() {
       if (t > a.lastMs) a.lastMs = t;
     });
     const added = NavRecents.seed(Object.keys(agg).map(k => agg[k]));
-    if (added && !_wfReadState()) {
+    if (added) {
       const nav = document.querySelector('nav.top-nav');
       const row = nav && nav.querySelector('.nav-chips');
       if (row) _navRenderPersonalChips(nav, row);
@@ -1185,168 +1458,6 @@ function _navObserveRow(row) {
   if (!window.ResizeObserver || row.__navRO) return;
   row.__navRO = new ResizeObserver(() => _navFitChips(row));
   row.__navRO.observe(row);
-}
-
-/* Workflow chips — the strip's pills, now in the same row. */
-let _navLastShellActive = null;
-
-async function _navRenderWorkflowChips(nav, row, state) {
-  const onSplit = _navIsSplitHost();
-  const onShell = _navIsShellHost();
-  row.innerHTML = '<span class="nav-chip nav-chip--ghost">Loading workflow…</span>';
-
-  if (typeof firebridge !== 'undefined') {
-    try { if (firebridge.whenAuthResolved) await firebridge.whenAuthResolved(); } catch (e) { /* ignore */ }
-    if (firebridge.loadAccessGrant) { try { await firebridge.loadAccessGrant(); } catch (e) { /* ignore */ } }
-  }
-  if (!document.body.contains(row)) return;
-
-  const wf = await _wfFetchWorkflow(state);
-  if (!document.body.contains(row)) return;
-  // V3.812 — your own version of a default workflow: pull the saved
-  // add/remove/order overlay BEFORE computing the chip list (no flash of the
-  // lab default), once per session state.
-  await _navHydrateWorkflowPrefs(state);
-  if (!document.body.contains(row)) return;
-  row.innerHTML = '';
-  if (!wf) {
-    row.innerHTML = '<span class="nav-chip nav-chip--ghost">Workflow not found</span>';
-    _navSetWorkflowLabel(nav, null);
-    return;
-  }
-  _navSetWorkflowLabel(nav, wf);
-
-  const pageMap = _wfBuildPageMap();
-  const ids = _wfEffectivePageIds(wf.pageIds || [], state);
-  const canAccess = _navCanAccessFn();
-
-  let splitState = null;
-  if (onSplit) splitState = _splitReadState();
-  const shellActiveId = onShell ? (new URLSearchParams(location.search).get('active') || '') : null;
-  if (onShell && shellActiveId && shellActiveId !== _navLastShellActive) {
-    // A chip switch inside the shell is a visit too — otherwise someone
-    // who lives in workflows would never build up recents.
-    _navLastShellActive = shellActiveId;
-    if (pageMap.has(shellActiveId)) NavRecents.record(shellActiveId);
-  }
-
-  // V3.73 — which chip is the current page (most specific match wins), so
-  // its full URL (paper id, tab…) is remembered for the next click.
-  const currentPath = location.pathname;
-  const currentTab = new URLSearchParams(location.search).get('tab') || '';
-  let activeChipId = null, genericFallback = null;
-  ids.forEach(id => {
-    const p = pageMap.get(id);
-    if (!p) return;
-    const u = new URL(p.href, location.origin);
-    if (u.pathname !== currentPath) return;
-    const pTab = new URLSearchParams(u.search).get('tab') || '';
-    if (pTab === currentTab) activeChipId = id;
-    else if (!pTab && !genericFallback) genericFallback = id;
-  });
-  if (!activeChipId) activeChipId = genericFallback;
-  if (activeChipId) {
-    state.pageState = state.pageState || {};
-    state.pageState[activeChipId] = location.pathname + location.search + location.hash;
-    _wfWriteState(state);
-  }
-
-  const accessibleIds = ids.filter(id => pageMap.get(id) && canAccess(id));
-  const splitLink = nav.querySelector('.nav-split-link');
-  if (splitLink && accessibleIds.length) {
-    splitLink.href = _navWorkflowSplitHref(state, pageMap, accessibleIds, activeChipId);
-  }
-
-  let any = false;
-  ids.forEach(id => {
-    const p = pageMap.get(id);
-    if (!p || !canAccess(id)) return;
-    any = true;
-    const remembered = (state.pageState && state.pageState[id]) || null;
-    const baseHref = remembered || p.href;
-    const chip = _navMakeChip(p, { href: _wfDecorateHref(baseHref, state.id) });
-    chip.draggable = true;
-    chip.title = (p.group || '') + ' · ' + p.label
-      + (remembered && remembered !== p.href ? ' · resumes where you left off' : '')
-      + ' · drag to reorder';
-
-    let openSide = null;
-    if (onSplit && splitState) {
-      if (_splitMatch(baseHref, splitState.left)) openSide = 'left';
-      else if (_splitMatch(baseHref, splitState.right)) openSide = 'right';
-      if (openSide) {
-        chip.classList.add('nav-chip--open', 'nav-chip--open-' + openSide);
-        if (openSide === splitState.active) chip.classList.add('nav-chip--active-split');
-        chip.title = (p.group || '') + ' · ' + p.label + ' · open in ' + openSide
-          + (openSide === splitState.active ? ' (active — click another chip to swap it)' : ' — click to make active');
-      }
-    }
-    if (!onSplit && !onShell) {
-      const target = new URL(p.href, location.origin);
-      if (target.pathname === currentPath
-          && (target.search === location.search || target.search === '')) chip.classList.add('active');
-    }
-    if (onShell) {
-      if (id === shellActiveId) chip.classList.add('active');
-      chip.addEventListener('click', (e) => {
-        e.preventDefault();
-        if (id === shellActiveId) return;
-        // The listener in workflow-shell.js owns the URL update (V3.83).
-        window.dispatchEvent(new CustomEvent('rm:shell:set-active', { detail: { pageId: id } }));
-        _wfRefreshStrip();
-      });
-    }
-    if (onSplit) {
-      chip.addEventListener('click', (e) => {
-        e.preventDefault();
-        if (openSide && openSide === splitState.active) return;
-        if (openSide) {
-          window.dispatchEvent(new CustomEvent('rm:split:set-active', { detail: { side: openSide } }));
-        } else {
-          window.dispatchEvent(new CustomEvent('rm:split:swap', { detail: { side: splitState.active, href: baseHref } }));
-        }
-      });
-    }
-    chip.addEventListener('dragstart', _wfChipDragStart);
-    chip.addEventListener('dragend',   _wfChipDragEnd);
-    chip.addEventListener('dragover',  _wfChipDragOver);
-    chip.addEventListener('dragleave', _wfChipDragLeave);
-    chip.addEventListener('drop',      _wfChipDrop);
-    row.appendChild(chip);
-
-    const rm = document.createElement('button');
-    rm.className = 'nav-chip-remove';
-    rm.type = 'button';
-    rm.tabIndex = -1;
-    ICON.label(rm, 'x-mark');
-    rm.title = 'Remove ' + p.label + ' from this workflow';
-    rm.draggable = false;
-    rm.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); _wfRemovePage(id); _wfRefreshStrip(); });
-    rm.addEventListener('mousedown', (e) => e.stopPropagation());
-    rm.addEventListener('dragstart', (e) => e.preventDefault());
-    chip.appendChild(rm);
-  });
-  if (!any) {
-    row.innerHTML = '<span class="nav-chip nav-chip--ghost">No accessible pages in this workflow</span>';
-  }
-
-  const add = document.createElement('button');
-  add.type = 'button';
-  add.className = 'nav-chip nav-chip-add';
-  ICON.label(add, 'plus');
-  add.title = 'Add a page to this workflow';
-  add.addEventListener('click', (e) => { e.stopPropagation(); _navAddPageToWorkflow(state, wf); });
-  row.appendChild(add);
-
-  // V3.812 — no Save chip: edits persist by themselves (a per-user overlay
-  // for a default workflow, the doc itself for a custom one). The Workflows ▾
-  // menu shows "customized" + "Reset to lab default", and still offers
-  // "Save as my workflow…" for anyone who wants a separate copy.
-  _navMarkCustomized(nav, _navIsCustomized(state));
-  const wfMenu = nav.querySelector('.nav-dropdown-wf');
-  if (wfMenu) _navFillWorkflowsMenu(wfMenu, state);
-  _navFitChips(row);
-  _navObserveRow(row);
 }
 
 /* ── V3.812 — your own version of a default workflow ──
@@ -1452,33 +1563,6 @@ function _navMarkCustomized(nav, on) {
   if (wrap) wrap.classList.toggle('nav-dropdown-wf--customized', !!on);
 }
 
-/* ⊟ from inside a workflow opens TWO workflow pages: left = the current
- * page with its state, right = the next workflow page (V3.73/V3.88). */
-function _navWorkflowSplitHref(state, pageMap, accessibleIds, activeChipId) {
-  let leftURL;
-  if (_navIsShellHost()) {
-    const activeFromUrl = new URLSearchParams(location.search).get('active') || activeChipId;
-    const activeP = activeFromUrl && pageMap.get(activeFromUrl);
-    const remembered = state.pageState && state.pageState[activeFromUrl];
-    leftURL = remembered || (activeP && activeP.href) || '/rm/index.html';
-  } else {
-    leftURL = location.pathname + location.search + location.hash;
-  }
-  let rightId = null;
-  if (activeChipId) {
-    const idx = accessibleIds.indexOf(activeChipId);
-    if (idx >= 0) rightId = accessibleIds[(idx + 1) % accessibleIds.length];
-  }
-  if (!rightId) rightId = accessibleIds[0];
-  if (rightId === activeChipId && accessibleIds.length > 1) rightId = accessibleIds[1];
-  const rightP = pageMap.get(rightId);
-  const rightRemembered = state.pageState && state.pageState[rightId];
-  const rightURL = rightRemembered || (rightP && rightP.href) || '/rm/index.html';
-  return '/rm/pages/split-view.html?' + new URLSearchParams({
-    workflow: state.id, left: leftURL, right: rightURL, ratio: '0.5',
-  }).toString();
-}
-
 function _navAddPageToWorkflow(state, wf) {
   _navLoadPalette()
     .then(P => P.open(Object.assign(_navPaletteContext(), { mode: 'add' })))
@@ -1489,7 +1573,7 @@ function _navAddPageToWorkflow(state, wf) {
 
 function _navBuildWorkflowsMenu(wfState) {
   const wrap = document.createElement('div');
-  wrap.className = 'nav-dropdown nav-dropdown-wf nav-app-hide' + (wfState ? ' nav-dropdown-wf--active' : '');
+  wrap.className = 'nav-dropdown nav-dropdown-wf nav-app-hide' + (NAV_WF.currentId() ? ' nav-dropdown-wf--active' : '');
   const trigger = document.createElement('button');
   trigger.type = 'button';
   trigger.className = 'nav-dropdown-trigger nav-wf-trigger';
@@ -1499,11 +1583,9 @@ function _navBuildWorkflowsMenu(wfState) {
   trigger.appendChild(ic);
   const lab = document.createElement('span');
   lab.className = 'nav-label';
-  lab.textContent = wfState ? 'Workflow' : 'Workflows';
+  lab.textContent = 'Workflows';
   trigger.appendChild(lab);
-  trigger.title = wfState
-    ? 'This workflow — switch, add a page, save, or leave'
-    : 'Workflows — a bundle of pages for one kind of work';
+  trigger.title = 'Workflows — the pages of one kind of work, as tabs on one page';
   const menu = document.createElement('div');
   menu.className = 'dropdown-menu nav-wf-menu';
   menu.innerHTML = '<div class="nav-wf-menu-loading">Loading…</div>';
@@ -1530,10 +1612,10 @@ function _navSetWorkflowLabel(nav, wf) {
   if (wf) {
     if (ic) ic.innerHTML = ICON.render(wf.icon || 'rectangle-stack');
     if (lab) lab.textContent = wf.label || wf.id;
-    trig.title = 'Workflow: ' + (wf.label || wf.id) + ' — switch, add a page, save, or leave';
+    trig.title = 'Workflow: ' + (wf.label || wf.id) + ' — switch workflows, or change this one';
   } else {
     if (ic) ic.innerHTML = ICON.svg('rectangle-stack');
-    if (lab) lab.textContent = 'Workflow';
+    if (lab) lab.textContent = 'Workflows';
   }
 }
 
@@ -1567,52 +1649,39 @@ function _navMenuLink(icon, text, href, extraClass) {
 async function _navFillWorkflowsMenu(wrap, wfState) {
   const menu = wrap.querySelector('.nav-wf-menu');
   if (!menu) return;
-  if (typeof firebridge !== 'undefined') {
-    try { if (firebridge.whenAuthResolved) await firebridge.whenAuthResolved(); } catch (e) { /* ignore */ }
-    if (firebridge.loadAccessGrant) { try { await firebridge.loadAccessGrant(); } catch (e) { /* ignore */ } }
-  }
+  const vis = await _navVisibleWorkflows();
   if (!document.body.contains(wrap)) return;
   const u = (typeof firebridge !== 'undefined') && firebridge.getUser && firebridge.getUser();
-  const defaults = await _navLoadDefaultWorkflows();
-  const customs = u ? await _navLoadCustomWorkflows() : [];
-  if (!document.body.contains(wrap)) return;
-
-  const pageMap = _wfBuildPageMap();
-  const canAccess = _navCanAccessFn();
-  const accessibleCount = wf => _navCanonIds(wf.pageIds).filter(id => pageMap.get(id) && canAccess(id)).length;
+  const cur = NAV_WF.currentId();
+  const curWf = cur ? (cur.kind === 'custom' ? vis.customs : vis.defaults).find(w => w.id === cur.id) : null;
+  const nav = wrap.closest('nav.top-nav');
+  if (nav) _navSetWorkflowLabel(nav, curWf || null);
 
   menu.innerHTML = '';
-  if (wfState) {
-    const active = defaults.find(w => w.id === wfState.id) || customs.find(w => w.id === wfState.id);
-    const live = _wfReadState() || wfState;                 // hydration may have landed since the bar was built
+  // On the workflow page: the workflow's own changes (your version of it).
+  if (wfState && curWf) {
+    const live = _wfReadState() || wfState;
     const customized = _navIsCustomized(live);
-    menu.appendChild(_navMenuHeader('Active · ' + ((active && active.label) || wfState.id) + (customized ? ' · customized for you' : '')));
-    menu.appendChild(_navMenuAction('x-mark', 'Leave workflow', () => _navLeaveWorkflow()));
-    menu.appendChild(_navMenuAction('plus', 'Add a page…', () => _navAddPageToWorkflow(live, active)));
+    menu.appendChild(_navMenuHeader('This workflow · ' + (curWf.label || curWf.id) + (customized ? ' · changed by you' : '')));
+    menu.appendChild(_navMenuAction('plus', 'Add a page as a tab…', () => _navAddPageToWorkflow(live, curWf)));
     if (live.kind === 'default' && customized) {
       menu.appendChild(_navMenuAction('arrow-uturn-left', 'Reset to lab default', () => _navResetWorkflowPrefs()));
     }
-    if (active && live.kind === 'default') {
-      menu.appendChild(_navMenuAction('bookmark', 'Save as my workflow…', () => _wfSaveCurrent(live, active)));
-    }
-    if (!_navIsSplitHost()) {
-      const splitHref = (document.querySelector('.nav-split-link') || {}).href || '/rm/pages/split-view.html';
-      menu.appendChild(_navMenuLink('view-columns', 'Open in split view', splitHref));
+    if (live.kind === 'default') {
+      menu.appendChild(_navMenuAction('bookmark', 'Save as my workflow…', () => _wfSaveCurrent(live, curWf)));
     }
     menu.appendChild(_navMenuDivider());
   }
 
-  // V3.811 — `enabled:false` keeps a workflow in the doc but hides it (admin drafts).
-  const visibleDefaults = defaults.filter(w => w.enabled !== false && accessibleCount(w) > 0);
-  if (visibleDefaults.length) {
+  if (vis.defaults.length) {
     menu.appendChild(_navMenuHeader('Workflows'));
-    visibleDefaults.forEach(w => menu.appendChild(_navWfEntry(w, 'default', wfState, pageMap, canAccess)));
+    vis.defaults.forEach(w => menu.appendChild(_navWfEntry(w, 'default', cur, vis.count)));
   }
-  if (customs.length) {
+  if (vis.customs.length) {
     menu.appendChild(_navMenuHeader('My workflows'));
-    customs.forEach(w => menu.appendChild(_navWfEntry(w, 'custom', wfState, pageMap, canAccess)));
+    vis.customs.forEach(w => menu.appendChild(_navWfEntry(w, 'custom', cur, vis.count)));
   }
-  if (!visibleDefaults.length && !customs.length) {
+  if (!vis.defaults.length && !vis.customs.length) {
     const empty = document.createElement('div');
     empty.className = 'nav-wf-menu-loading';
     empty.textContent = u ? 'No workflows you can open yet.' : 'Sign in to use workflows.';
@@ -1626,61 +1695,50 @@ async function _navFillWorkflowsMenu(wrap, wfState) {
   }
 }
 
-function _navWfEntry(w, kind, wfState, pageMap, canAccess) {
-  const landing = _navWorkflowLanding(w, pageMap, canAccess);
-  const n = _navCanonIds(w.pageIds).filter(id => pageMap.get(id) && canAccess(id)).length;
+/* One workflow in Workflows ▾: opens its page; the star pins it to the bar. */
+function _navWfEntry(w, kind, cur, count) {
+  const n = count(w);
+  const pinId = NAV_WF.pinId(w, kind);
+  const pinned = NavPins.has(pinId);
+  const isActive = !!(cur && cur.id === w.id && cur.kind === kind);
   const a = document.createElement('a');
-  const isActive = !!(wfState && wfState.id === w.id);
   a.className = 'nav-wf-item' + (isActive ? ' active' : '');
-  a.href = '/rm/pages/workflow-shell.html?workflow=' + encodeURIComponent(w.id)
-         + (landing ? '&active=' + encodeURIComponent(landing.id) : '');
+  a.href = NAV_WF.href(w, kind);
+  if (isActive) a.setAttribute('aria-current', 'page');
   a.innerHTML =
     '<span class="nav-wf-item-icon">' + ICON.render(w.icon || (kind === 'custom' ? 'star' : 'rectangle-stack')) + '</span>'
     + '<span class="nav-wf-item-label">' + _navEsc(w.label || w.id) + '</span>'
     + '<span class="nav-wf-item-count">' + n + ' page' + (n === 1 ? '' : 's') + '</span>';
   a.title = (w.description || w.label || w.id);
-  a.addEventListener('click', (e) => {
-    if (isActive) { e.preventDefault(); return; }
-    _navEnterWorkflow(w, kind, e);
+  const star = document.createElement('button');
+  star.type = 'button';
+  star.className = 'nav-wf-item-pin' + (pinned ? ' is-pinned' : '');
+  star.innerHTML = ICON.svg('star', { variant: pinned ? 'solid' : 'outline' });
+  star.title = pinned ? 'Unpin ' + (w.label || w.id) + ' from the bar' : 'Pin ' + (w.label || w.id) + ' to the bar';
+  star.setAttribute('aria-label', star.title);
+  star.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const now = NavPins.toggle(pinId);
+    star.classList.toggle('is-pinned', now);
+    star.innerHTML = ICON.svg('star', { variant: now ? 'solid' : 'outline' });
+    star.title = (now ? 'Unpin ' : 'Pin ') + (w.label || w.id) + (now ? ' from the bar' : ' to the bar');
   });
+  a.appendChild(star);
+  if (isActive) a.addEventListener('click', (e) => { if (!e.target.closest('.nav-wf-item-pin')) e.preventDefault(); });
   return a;
 }
 
-/* Enter a workflow: inside the shell switch in place (popouts and loaded
- * iframes survive — V3.89); elsewhere navigate to the shell. */
-function _navEnterWorkflow(w, kind, e) {
-  if (_navIsShellHost()) {
-    if (e) e.preventDefault();
-    window.dispatchEvent(new CustomEvent('rm:shell:switch-workflow', { detail: { workflowId: w.id, kind: kind } }));
-    return;
-  }
-  // Write the kind up front so the shell reads a custom workflow as custom.
-  _wfWriteState({ id: w.id, kind: kind || 'default', addedPageIds: [], removedPageIds: [], orderOverride: null, pageState: {} });
-  if (e) return;      // the <a> navigates itself
-  const pageMap = _wfBuildPageMap();
-  const landing = _navWorkflowLanding(w, pageMap, _navCanAccessFn());
-  location.href = '/rm/pages/workflow-shell.html?workflow=' + encodeURIComponent(w.id)
-    + (landing ? '&active=' + encodeURIComponent(landing.id) : '');
+/* Open a workflow (the palette's workflow rows). */
+function _navEnterWorkflow(w, kind) {
+  location.href = NAV_WF.href(w, kind || 'default');
 }
 
-/* Leave: in the shell, go to the active page's REAL url (where the strip
- * used to reload the shell); on a normal page just redraw the bar. */
+/* Leave the workflow page: open the tab you were on as a page of its own. */
 function _navLeaveWorkflow() {
-  const state = _wfReadState();
-  if (_navIsShellHost()) {
-    const active = new URLSearchParams(location.search).get('active');
-    const pageMap = _wfBuildPageMap();
-    let target = '/rm/index.html';
-    if (active) {
-      target = (state && state.pageState && state.pageState[active])
-            || (pageMap.get(active) || {}).href || target;
-    }
-    _wfClearState();
-    location.href = target;
-    return;
-  }
+  const here = window.WORKFLOW_PAGE && WORKFLOW_PAGE.currentHref && WORKFLOW_PAGE.currentHref();
   _wfClearState();
-  _wfRefreshStrip();
+  location.href = here || '/rm/index.html';
 }
 
 /* ── Palette (lazy) ── */
@@ -1717,7 +1775,6 @@ function _navPaletteContext() {
   const isAdmin = !!(fb && fb.isAdmin && fb.isAdmin());
   const isLabMember = !!(fb && fb.isLabMember && fb.isLabMember());
   const canAccess = _navCanAccessFn();
-  const chipIds = Array.from(document.querySelectorAll('.top-nav .nav-chip[data-page-id]')).map(c => c.dataset.pageId);
   return {
     pageMap: pageMap,
     descriptions: NAV_PAGE_DESCRIPTIONS,
@@ -1726,7 +1783,8 @@ function _navPaletteContext() {
     pins: NavPins,
     recents: NavRecents,
     workflowState: state,
-    workflowPageIds: state ? chipIds : [],
+    // V4.151 — on the workflow page: its pages (the bar's chips are your own now).
+    workflowPageIds: (state && window.WORKFLOW_PAGE && WORKFLOW_PAGE.pageIds) ? WORKFLOW_PAGE.pageIds() : [],
     onShell: _navIsShellHost(),
     onSplit: _navIsSplitHost(),
     isMac: _navIsMac(),
@@ -1739,7 +1797,7 @@ function _navPaletteContext() {
     navigate: (p, newTab) => _navGoTo(p, newTab),
     addToWorkflow: (id) => {
       _wfAddPage(id);
-      if (_navIsShellHost()) window.dispatchEvent(new CustomEvent('rm:shell:set-active', { detail: { pageId: id } }));
+      window.dispatchEvent(new CustomEvent('rm:wf:select', { detail: { pageId: id } }));
       _wfRefreshStrip();
     },
     switchWorkflow: (w, kind) => _navEnterWorkflow(w, kind),
@@ -1760,16 +1818,11 @@ function _navOpenPalette(opts) {
  *   split  → swap the ACTIVE pane (what the pane pickers do)
  *   else   → navigate; inside a workflow keep its context + remembered url */
 function _navGoTo(p, newTab) {
-  const state = _wfReadState();
-  const href = state
-    ? _wfDecorateHref((state.pageState && state.pageState[p.id]) || p.href, state.id)
-    : p.href;
+  const href = p.href;
   if (newTab) { window.open(href, '_blank', 'noopener'); return; }
-  if (_navIsShellHost() && state) {
-    const chipIds = Array.from(document.querySelectorAll('.top-nav .nav-chip[data-page-id]')).map(c => c.dataset.pageId);
-    if (chipIds.indexOf(p.id) < 0) _wfAddPage(p.id);
-    window.dispatchEvent(new CustomEvent('rm:shell:set-active', { detail: { pageId: p.id } }));
-    _wfRefreshStrip();
+  // V4.151 — on the workflow page, a page that is one of its tabs opens as that tab.
+  if (window.WORKFLOW_PAGE && WORKFLOW_PAGE.hasPage && WORKFLOW_PAGE.hasPage(p.id)) {
+    window.dispatchEvent(new CustomEvent('rm:wf:select', { detail: { pageId: p.id } }));
     return;
   }
   if (_navIsSplitHost()) {
@@ -1823,95 +1876,13 @@ function _navRecordVisit() {
   NavRecents.record(id);
 }
 
-/* ── V3.66 — Drag-to-reorder strip chips ──
- *
- * HTML5 drag-and-drop. Each workflow .nav-chip has draggable=true (V3.809). dragstart
- * captures the pageId being dragged; dragover indicates valid drop
- * targets (other chips); drop computes the new order and writes
- * orderOverride to sessionStorage, then refreshes the strip in place.
- *
- * The × button is excluded from drag (its dragstart handler returns
- * preventDefault, and a mousedown stopPropagation prevents the parent
- * chip's dragstart from firing when the user clicks the ×).
- *
- * For custom workflows: the reorder lives in sessionStorage's
- * orderOverride until the user clicks "Save changes" — same pattern
- * as add/remove. */
-
-let _wfDragSourceId = null;
-
-function _wfChipDragStart(e) {
-  const chip = e.currentTarget;
-  _wfDragSourceId = chip.dataset.pageId;
-  chip.classList.add('ws-page-dragging');
-  // Required for Firefox compatibility.
-  if (e.dataTransfer) {
-    e.dataTransfer.effectAllowed = 'move';
-    try { e.dataTransfer.setData('text/plain', _wfDragSourceId); } catch (err) { /* IE quirks */ }
-  }
-}
-
-function _wfChipDragEnd(e) {
-  e.currentTarget.classList.remove('ws-page-dragging');
-  document.querySelectorAll('.ws-page-drop-before, .ws-page-drop-after')
-    .forEach(el => el.classList.remove('ws-page-drop-before', 'ws-page-drop-after'));
-  _wfDragSourceId = null;
-}
-
-function _wfChipDragOver(e) {
-  if (!_wfDragSourceId) return;
-  const chip = e.currentTarget;
-  if (chip.dataset.pageId === _wfDragSourceId) return;
-  e.preventDefault();
-  if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-  // Decide before/after based on horizontal midpoint of the target chip.
-  const rect = chip.getBoundingClientRect();
-  const isBefore = (e.clientX - rect.left) < rect.width / 2;
-  chip.classList.toggle('ws-page-drop-before', isBefore);
-  chip.classList.toggle('ws-page-drop-after',  !isBefore);
-}
-
-function _wfChipDragLeave(e) {
-  e.currentTarget.classList.remove('ws-page-drop-before', 'ws-page-drop-after');
-}
-
-function _wfChipDrop(e) {
-  if (!_wfDragSourceId) return;
-  const target = e.currentTarget;
-  if (target.dataset.pageId === _wfDragSourceId) return;
-  e.preventDefault();
-  e.stopPropagation();
-
-  // Build the current effective order from the DOM (so what the user
-  // sees is what we persist).
-  const currentOrder = Array.from(document.querySelectorAll('.top-nav .nav-chip[data-page-id]'))
-    .map(el => el.dataset.pageId).filter(Boolean);
-  const fromIdx = currentOrder.indexOf(_wfDragSourceId);
-  let toIdx = currentOrder.indexOf(target.dataset.pageId);
-  if (fromIdx < 0 || toIdx < 0) return;
-
-  const rect = target.getBoundingClientRect();
-  const isBefore = (e.clientX - rect.left) < rect.width / 2;
-  // Remove dragged item; recompute insertion index after the removal.
-  currentOrder.splice(fromIdx, 1);
-  if (toIdx > fromIdx) toIdx -= 1;
-  if (!isBefore) toIdx += 1;
-  currentOrder.splice(toIdx, 0, _wfDragSourceId);
-
-  // Persist as orderOverride and refresh the strip.
-  const s = _wfReadState();
-  if (!s) return;
-  s.orderOverride = currentOrder;
-  _wfWriteState(s);
-  _navQueueWorkflowPrefsSave();      // V3.812 — persists per user
-  _wfRefreshStrip();
-}
-
 /* ── V3.65 strip mutations ── */
 
 function _wfWriteState(state) {
   if (!state) sessionStorage.removeItem(_WF_STORAGE_KEY);
   else sessionStorage.setItem(_WF_STORAGE_KEY, JSON.stringify(state));
+  // V4.151 — the workflow page redraws its tabs from the state.
+  try { window.dispatchEvent(new CustomEvent('rm:wf:state-change', { detail: { state: state } })); } catch (e) { /* old browser */ }
 }
 
 function _wfRemovePage(pageId) {
@@ -2387,9 +2358,6 @@ window.addEventListener('rm:split:state-change', (e) => {
   // V3.632 — outside a workflow the pane pickers are what needs relabeling
   // (no-op until they exist, same guard rationale as the strip below).
   _splitRefreshPickers((e && e.detail) || null);
-  if (typeof _wfRefreshStrip !== 'function') return;
-  if (!document.querySelector('.top-nav--workflow')) return;
-  _wfRefreshStrip();
 });
 
 // Re-apply gates whenever firebridge auth state changes. firebridge.onAuth

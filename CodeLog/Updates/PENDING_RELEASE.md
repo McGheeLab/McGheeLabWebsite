@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (15 changes — ready to push)
+## Pending (16 changes — ready to push)
+- **Workflows are pages with tabs (V4.151).** A workflow now opens as one page with its pages as tabs, instead of replacing the links at the top of the screen. Workflows ▾ lists every workflow and names the one you are in, and the star beside each pins it to the top bar. Every page still opens on its own. On a workflow's page, + adds a tab, × removes one, and Reset to lab default undoes your changes. Admins and mentors can pick a person at the top to see that person's work in the tabs.
 - **Feeder grants (V4.150).** A grant can now say which larger grant it feeds, such as a pilot award and the R01 its results prepare. Grant writing › Grants shows "Feeds into" on the pilot and "Feeder grant" on the R01, and so does each grant's page. The admin sets it under Details.
 - **Funding opportunities in Lab Management (V4.149).** Grant writing has a Funding tab: the lab's funding catalog from Grant Explorer, by the date each call closes, filtered by career stage, funder and concept. A concept on the research map lists the funding matched to it, and the admin can start a grant from a match.
 - **What each specialty runs on, and the lab's dates in your calendar (V4.148).** A specialty on the research map now lists the protocols, equipment and tools it uses. The Facilities document can group equipment by specialty. Grant deadlines, award end dates and the semester's start and end now appear in the Calendar's Upcoming Events and in My Week. In the CV editor, From Lab Management adds the awarded grants and published manuscripts you are on that your CV does not list yet.

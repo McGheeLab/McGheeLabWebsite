@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workflow — McGhee Lab</title>
+  <link rel="stylesheet" href="/rm/css/tokens.css">
+  <link rel="stylesheet" href="/rm/css/style.css">
+  <!-- V4.151 — a workflow is a page with tabs (CodeLog/ClaudesPlan/V4.151_workflow_pages.md).
+       The tab bars and frame panels are Lab Management's (lab-management.css). -->
+  <link rel="stylesheet" href="/rm/css/lab-management.css">
+  <link rel="stylesheet" href="/rm/css/workflow-page.css">
+  <!-- Lab Management's tab table: a link inside a tab to a Lab Management
+       tab is recognised (Lab vision, Lab progress). -->
+  <script src="/rm/js/lm-routes.js"></script>
+  <script src="/rm/js/frame-host.js"></script>
+  <script src="/rm/js/runtime-mode.js"></script>
+  <script src="/rm/js/icons.js"></script>
+</head>
+<body>
+  <div class="page lm-page wfp-page">
+    <div class="page-header wfp-header">
+      <h1 class="page-title"><span class="wfp-icon" id="wfp-icon"></span><span id="wfp-title">Workflow</span></h1>
+      <p class="wfp-desc" id="wfp-desc"></p>
+      <div class="wfp-tools">
+        <label class="wfp-person" id="wfp-person" hidden>
+          <span class="wfp-person-label">Viewing</span>
+          <select id="wfp-who" aria-label="Whose work these tabs show"></select>
+        </label>
+      </div>
+    </div>
+    <nav class="tab-bar lm-tabs wfp-tabs" id="wfp-tabs" aria-label="Workflow"></nav>
+    <div class="lm-subtabs" id="wfp-subtabs" hidden></div>
+    <div id="wfp-panels"><p class="wfp-loading">Loading the workflow…</p></div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
+
+  <!-- RM auth + shell -->
+  <script src="/rm/js/firebase-bridge.js"></script>
+  <script src="/rm/js/chat-alert-watch.js" defer></script>
+  <script src="/rm/js/profile-bootstrap.js"></script>
+  <script src="/rm/js/local-cache.js"></script>
+  <script src="/rm/js/util.js"></script>
+  <script src="/rm/js/api-firestore-adapter.js"></script>
+  <script src="/rm/js/api-routes.js"></script>
+  <script src="/rm/js/toast.js"></script>
+  <script src="/rm/js/sync-status.js"></script>
+  <script src="/rm/js/nav.js"></script>
+  <!-- The access baseline (firebridge.canAccessPage reads it). -->
+  <script src="/rm/js/page-registry.js"></script>
+
+  <script src="/rm/js/workflow-page.js"></script>
+</body>
+</html>

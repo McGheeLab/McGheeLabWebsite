@@ -15,8 +15,8 @@
  * Eleven pages became those tabs. Each of them loads THIS file first in its
  * <head>; on a page opened on its own it replaces itself with the tab that
  * holds it now. Opened inside a frame (Lab Management's own frames, Split
- * View, the workflow shell — see isEmbedded) it does nothing, because that
- * is how the tab shows it.
+ * View, a workflow page's tabs — see isEmbedded) it does nothing, because
+ * that is how the tab shows it.
  *
  * The same table answers lab-management.js's question "which tab is this
  * link for?" (tabFor), so a link clicked inside a framed page lands on the
@@ -207,18 +207,36 @@
     }
   }
 
-  // A page shown in one of Lab Management's frames: the tab already names
-  // it, so its own title (and a header holding nothing else) is hidden, and
-  // the Library's tab bar with it.
-  if (typeof window.name === 'string' && window.name.indexOf('rm-embed-lm') === 0) {
-    document.documentElement.setAttribute('data-lm-embed', '1');
-    var st = document.createElement('style');
-    st.textContent =
+  // A page shown in one of Lab Management's frames, or (V4.151) a workflow
+  // page's: the tab already names it, so its own title (and a header holding
+  // nothing else) is hidden, and the Library's tab bar with it.
+  var inLm = typeof window.name === 'string' && window.name.indexOf('rm-embed-lm') === 0;
+  var inWf = typeof window.name === 'string' && window.name.indexOf('rm-embed-wf') === 0;
+  if (inLm || inWf) {
+    var html = document.documentElement;
+    html.setAttribute('data-lm-embed', '1');
+    var css =
       'html[data-lm-embed] .page-header .page-title{display:none}' +
       'html[data-lm-embed] .page-header:not(:has(button,a,select,input,.btn)){display:none}' +
       'html[data-lm-embed] #lib-hub-tabs{display:none}' +
       // The frame is the column: the page fills it.
       'html[data-lm-embed] .page{max-width:none;padding:12px 14px 24px}';
+    // V4.151 — Lab Management itself as a workflow tab (Lab vision, Lab
+    // progress): the workflow's tab names it, so its own tab bars go, and
+    // ?part= shows one half of Vision & semester — the vision and its
+    // horizons (part=vision) or the semester foci with each person's
+    // progress (part=progress). lab-vision.js draws both; CSS picks one.
+    if (inWf && location.pathname === PAGE) {
+      html.setAttribute('data-lm-wf', '1');
+      var part = q0.get('part');
+      if (part === 'vision' || part === 'progress') html.setAttribute('data-lm-part', part);
+      css +=
+        'html[data-lm-wf] #lm-tabs,html[data-lm-wf] #lm-subtabs,html[data-lm-wf] .lm-page>.page-header{display:none!important}' +
+        'html[data-lm-part="vision"] #lv-semester{display:none!important}' +
+        'html[data-lm-part="progress"] #lv-vision{display:none!important}';
+    }
+    var st = document.createElement('style');
+    st.textContent = css;
     (document.head || document.documentElement).appendChild(st);
   }
 })(typeof window !== 'undefined' ? window : globalThis);

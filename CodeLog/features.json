@@ -126,7 +126,7 @@
    "id": "rm.shell",
    "name": "RM shell & navigation",
    "side": "rm",
-   "summary": "The one nav bar, workflows, command palette, popouts, split view, the phone shell and tab lifecycle.",
+   "summary": "The one nav bar, workflows, command palette, popouts, split view, the phone shell and tab lifecycle. V4.151: a workflow is a page with tabs (rm/pages/workflow.html, workflow-page.js; frame-host.js shared with Lab Management; NAV_WF, optional tabs/home/gate/retired on a workflow); pinned workflows are chips on the bar; Workflows ▾ names the current one; the workflow shell redirects.",
    "keywords": [
     "navigation",
     "nav",
@@ -140,7 +140,11 @@
     "sheet",
     "new version",
     "reload",
-    "stale tab"
+    "stale tab",
+    "workflow page",
+    "tab group",
+    "pinned workflow",
+    "person picker"
    ],
    "paths": [
     "rm/index.html",
@@ -165,7 +169,11 @@
     "rm/js/home.js",
     "rm/js/home-feed.js",
     "rm/js/dashboard.js",
-    "rm/js/mobile-drawers.js"
+    "rm/js/mobile-drawers.js",
+    "rm/pages/workflow.html",
+    "rm/js/frame-host.js",
+    "rm/css/workflow-page.css",
+    "scripts/tests/v4151-workflow-page.*.mjs"
    ]
   },
   {

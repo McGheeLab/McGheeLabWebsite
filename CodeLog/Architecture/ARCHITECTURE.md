@@ -1,6 +1,8 @@
 # Architecture
 
-**Version:** V4.150 (Feeder grants: `links.feeds_grant_ids[]` on a grant card, the larger grant's feeders derived (`RESEARCH_DATA.feedsInto` / `feedersOf`); `rm/js/lab-grants.js` shows "Feeds into" / "Feeder grant" on the Grants rows and in the grant review's Funding & compliance, and sets it under Details. New `scripts/seed_grant_card.js` (run by Alex) puts a grant on the map from a card file kept beside the proposal in the Writing repository (first use: the submitted UACC IPA, a feeder of the CRC R01). No rules change. Plan: [V4.150_feeder_grants.md](../ClaudesPlan/V4.150_feeder_grants.md))
+**Version:** V4.151 (Workflows are pages with tabs: new `rm/pages/workflow.html` + `rm/js/workflow-page.js` (`WORKFLOW_PAGE`) and `rm/js/frame-host.js` (`FRAME_HOST`, the framed-tab rules shared with Lab Management). nav.js `NAV_WF`; one list of seeds, `_WF_DEFAULT_SEEDS`, which page-registry.js reads; optional `tabs` / `home` / `gate` / `retired` on a workflow; `wf:` pins on the bar. Chip mode and the workflow shell are retired (`workflow-shell.html` redirects). No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
+
+**Prior:** V4.150 (Feeder grants: `links.feeds_grant_ids[]` on a grant card, the larger grant's feeders derived (`RESEARCH_DATA.feedsInto` / `feedersOf`); `rm/js/lab-grants.js` shows "Feeds into" / "Feeder grant" on the Grants rows and in the grant review's Funding & compliance, and sets it under Details. New `scripts/seed_grant_card.js` (run by Alex) puts a grant on the map from a card file kept beside the proposal in the Writing repository (first use: the submitted UACC IPA, a feeder of the CRC R01). No rules change. Plan: [V4.150_feeder_grants.md](../ClaudesPlan/V4.150_feeder_grants.md))
 
 **Prior:** V4.149 (Lab Management, phase 5: Grant writing › Funding, new `rm/js/lab-funding.js` (`LAB_FUNDING`), native sub-tab `funding` with a `concept` param. The admin imports Grant Explorer's `funding_rm.json` (strict check) into `labPlan/fundingCatalog` (+ `-n` parts under 600 KB) and onto concept cards as `funding_matches[]`; the concept sidebar lists them (no read) and Start a grant calls `LAB_GRANTS.newGrant(seed)`. `LAB_MANAGEMENT.setParams()` added. No rules change. Plan: [V4.149_lab_funding.md](../ClaudesPlan/V4.149_lab_funding.md))
 
@@ -1206,6 +1208,46 @@ in `healDmMemberships()`. UI: a Groups section in the overview list and the desk
 (checkbox rows + "N selected · Create group" bar, `rerenderList()` keeps the list's scroll), a group form
 (`renderGroupFormHTML`, inline validation), the header's Members / Make-a-group buttons. Harness:
 `scripts/tests/v3836-chat-panel-selftest.html` (host) + `…-frame.html` (real chat.js over an in-page Firestore stub).
+
+## Workflows as pages (V4.151)
+
+Replaces the chip mode in the V3.809 table below (a workflow taking over the bar's chips) and the V3.64 workflow
+shell. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md).
+
+**The page.** [rm/pages/workflow.html](../../rm/pages/workflow.html) + [rm/js/workflow-page.js](../../rm/js/workflow-page.js):
+`?wf=<id>[&kind=custom]&tab=<key>&sub=<key>&who=<uid>`, or `&page=<pageId>` for the tab that shows a page. It loads the
+workflow (`_navLoadDefaultWorkflows`, or `_wfFetchWorkflow` for a custom one), hydrates the user's overlay
+(`_navHydrateWorkflowPrefs`), takes `_wfEffectivePageIds` filtered by access (`_navCanAccessFn`, `_splitPageAllowed`)
+and lays it out with `NAV_WF.layout`. Each tab is a slot: a note (whose work it shows) over a frame host. Frames are
+named `rm-embed-wf-<key>`, so nav.js draws no bar in them and lm-routes.js gives them the embed look. A link inside a
+frame stays in its tab (`belongs`), selects another of the workflow's tabs with that URL, or takes the window there.
+A tab switch the user makes pushes history; `popstate` restores. `window.WORKFLOW_PAGE = {state, select, pageIds,
+hasPage, currentHref}` is what nav.js's palette and Go to use. A workflow with `home` is that page (`location.replace`).
+
+**Frames.** [rm/js/frame-host.js](../../rm/js/frame-host.js) `FRAME_HOST.ensure(host, {src, name, title, belongs,
+leave})`: the rules lab-management.js had (created on first show, dropped 60 s after it is hidden, a `?solo=1` notice
+after 15 s, sized to the window). lab-management.js and workflow-page.js both use it.
+
+**Data.** A workflow keeps `pageIds`, the flat list that the access baseline (`PAGE_REGISTRY.defaultPageIdSet`, read
+by `firebridge.canAccessPage`), the permissions matrix and every count read. Optional `tabs: [{id, label?, icon?,
+params?, group?, groupIcon?}]` lays out the page: rows that share a `group` become one tab with sub-tabs at the group's
+first row, and one page id may appear in two rows with different `params`. Where `tabs` and `pageIds` disagree,
+`pageIds` wins (rows not in it are dropped, missing ids appended). Optional `home`, `gate: 'admin'` and `retired` (out
+of every list, still in the baseline). The seeds are one list, nav.js `_WF_DEFAULT_SEEDS`; page-registry.js's
+`DEFAULT_WORKFLOWS` is that list and its baseline is the union of every seed's `pageIds` and `tabs` ids.
+workflow-state.js merges the seeds under `labConfig/defaultWorkflows` (Firestore wins on id).
+
+**The bar.** Always pins and recents. `wf:<id>` / `wfc:<id>` entries in `NavPins` are workflow chips
+(`_navMakeWfChip`; labels from `NAV_WF.labelFor`, localStorage `rm.nav.wfLabels.v1`); `_navRefineWfChips` drops the
+ones the user cannot see. The first-load seed runs once per person (`wfSeeded` on `navPrefs/pins`, set only after a
+cloud read finds none). Workflows ▾ (`_navFillWorkflowsMenu`): on the workflow page, a header with Add a page, Reset
+and Save as; then every visible workflow with a star (`.nav-wf-item-pin`). `mcgheelab.activeWorkflow` is written only
+on workflow.html; every other page clears it. Events: `rm:wf:state-change` (overlay edits), `rm:wf:select {pageId}`
+(the palette's add, Go to).
+
+**Person picker.** Admin: `users` minus guests, alumni and self; a mentor: `users` where `mentor_uids` array-contains
+them; cached 10 minutes in sessionStorage `rm.wf.roster.v1`. The parameter per page: team-focus `uid`, pmr `uid`,
+outcomes `who`; my-week becomes `outcomes.html?view=week&who=`. Other pages carry a note that they show your own.
 
 ## Navigation: one bar everywhere (V3.809)
 

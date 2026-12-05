@@ -23,7 +23,9 @@
  * stands in for the real one, so the bar renders exactly as it does for a
  * lab member, without Google sign-in. Each scenario rewrites the URL with
  * history.replaceState (same origin) to put nav.js on a different page or
- * shell, calls _wfRefreshStrip() to redraw, and asserts on the DOM. Nothing
+ * shell, calls _wfRefreshStrip() to redraw, and asserts on the DOM. V4.151:
+ * workflows are pages (workflow.html), so the bar never changes into a
+ * workflow's chips; C/D/I check the menu, the stars and the overlay. Nothing
  * here navigates: the paths that would (Leave in the shell, Enter on a
  * normal page) are exercised through the event-dispatching surfaces (split,
  * shell) instead. The document title ends up "V3809 PASS (n)" or
@@ -175,51 +177,60 @@ async function runSelfTest() {
     ok(shown.reduce((w, c) => w + c.offsetWidth + 6, 0) <= row.clientWidth + 1, 'visible chips fit inside the row');
     localStorage.removeItem('rm.nav.recent.v1');
 
-    /* ── C. workflow mode on a normal page ── */
-    section('C. Workflow mode on /rm/pages/library.html');
+    /* ── C. V4.151 — workflows are pages: the bar never becomes one ── */
+    section('C. Workflows are pages (V4.151), on /rm/pages/library.html');
     _wfDefaultsCache = null;
-    await go('/rm/pages/library.html', { session: { id: 'paper-writing', kind: 'default', addedPageIds: [], removedPageIds: [], orderOverride: null, pageState: {} }, wait: 500 });
-    ok(nav().classList.contains('top-nav--workflow'), 'bar tinted as workflow');
-    eq(chips().map(c => c.dataset.pageId), SEED_PW, 'chips = Paper Writing seed pages');
-    eq(chipIds().filter(x => x.endsWith('*')), ['library*'], 'current page chip active');
-    eq(nav().querySelector('.nav-wf-trigger .nav-label').textContent, 'Paper Writing', 'Workflows ▾ shows the workflow name');
-    ok(!nav().querySelector('.nav-chip-save'), 'no Save chip (edits persist by themselves)');
-    ok(chips().every(c => c.getAttribute('href').indexOf('workflow=paper-writing') >= 0), 'chip links carry ?workflow=');
-    ok(chips().every(c => c.draggable), 'chips draggable');
-    ok(!chips()[0].querySelector('.nav-chip-pin') && !!chips()[0].querySelector('.nav-chip-remove'), 'workflow chips have × not ★');
-    const st = JSON.parse(sessionStorage.getItem('mcgheelab.activeWorkflow'));
-    eq(st.pageState.library, '/rm/pages/library.html', 'current url remembered on its chip');
-    // remove a page
-    chips().find(c => c.dataset.pageId === 'pmr').querySelector('.nav-chip-remove').click();
-    await sleep(500);
-    ok(!chips().some(c => c.dataset.pageId === 'pmr'), '× removes the chip');
-    ok(!nav().querySelector('.nav-chip-save'), 'still no Save chip after an edit');
-    eq(JSON.parse(sessionStorage.getItem('mcgheelab.activeWorkflow')).removedPageIds, ['pmr'], 'removal persisted in session state');
-    await sleep(600);
-    const prefW = __writes.filter(w => w.path === 'userData/u-test/workflowPrefs/paper-writing');
-    ok(prefW.length === 1 && prefW[0].op === 'set', 'one overlay write to userData/{uid}/workflowPrefs/paper-writing (debounced)');
-    eq(prefW[0] && prefW[0].payload.removedPageIds, ['pmr'], 'overlay carries the removal');
-    ok(nav().querySelector('.nav-dropdown-wf--customized'), 'Workflows trigger marked customized');
-    ok(nav().querySelector('.nav-split-link').getAttribute('href').indexOf('left=%2Frm%2Fpages%2Flibrary.html') >= 0, '⊟ pre-fills left = current page');
-    // menu
+    await go('/rm/pages/library.html?workflow=paper-writing', { session: { id: 'paper-writing', kind: 'default', addedPageIds: [], removedPageIds: [], orderOverride: null, pageState: {} }, wait: 500 });
+    ok(!nav().classList.contains('top-nav--workflow'), 'the bar never turns into a workflow');
+    ok(chips().every(c => !c.querySelector('.nav-chip-remove')), 'the chips are your own (★, no ×)');
+    ok(sessionStorage.getItem('mcgheelab.activeWorkflow') === null, 'a workflow state outside the workflow page is cleared');
+    ok(location.search.indexOf('workflow=') < 0, 'an old ?workflow= is dropped from the address');
+    eq(nav().querySelector('.nav-wf-trigger .nav-label').textContent, 'Workflows', 'Workflows ▾ names no workflow here');
     nav().querySelector('.nav-wf-trigger').click(); await sleep(400);
-    const menuText = Array.from(nav().querySelectorAll('.nav-wf-menu > *')).map(e => e.textContent.trim().replace(/\s+/g, ' '));
-    ok(menuText[0].indexOf('Active · Paper Writing') === 0, 'menu header names the active workflow');
-    ok(menuText.some(t => t === 'Leave workflow') && menuText.some(t => t.indexOf('Add a page') === 0), 'menu has Leave + Add a page');
-    ok(menuText[0].indexOf('customized for you') > 0, 'menu header says customized for you');
-    ok(menuText.some(t => t === 'Reset to lab default'), 'menu offers Reset to lab default');
-    ok(menuText.some(t => t.indexOf('Save as my workflow') === 0), 'menu still offers Save as my workflow… (a separate copy)');
-    ok(menuText.some(t => /^Paper Writing\s*\d+ pages$/.test(t)), 'menu lists the default workflows with page counts');
-    ok(nav().querySelector('.nav-wf-menu .nav-wf-item.active'), 'the active workflow is marked in the list');
-    ok(menuText.some(t => t === 'New workflow…') && menuText.some(t => t === 'All workflows on Home'), 'menu footer links');
-    // palette in add mode via +
-    nav().querySelector('.nav-chip-add').click();
+    const wfItems = () => Array.from(nav().querySelectorAll('.nav-wf-menu a.nav-wf-item:not(.nav-wf-item--muted)'));
+    const pwItem = wfItems().find(a => /Paper Writing/.test(a.textContent));
+    ok(pwItem && pwItem.getAttribute('href') === '/rm/pages/workflow.html?wf=paper-writing', 'Paper Writing opens its workflow page');
+    ok(pwItem && /\d+ pages/.test(pwItem.textContent), 'with its page count');
+    const lmItem = wfItems().find(a => /Lab Management/.test(a.textContent));
+    ok(lmItem && lmItem.getAttribute('href') === '/rm/pages/research.html', 'Lab Management opens Lab Management itself');
+    ok(!wfItems().some(a => /Task Scheduling/.test(a.textContent)), 'Task Scheduling is retired');
+    ok(!wfItems().some(a => /Inbox/.test(a.textContent)), 'Inbox & archive is the admin\'s');
+    ok(!Array.from(nav().querySelectorAll('.nav-wf-menu .nav-wf-action')).length, 'no workflow actions off the workflow page (nothing to leave)');
+    ok(wfItems().every(a => a.querySelector('.nav-wf-item-pin')), 'every workflow has a star');
+    const menuFoot = Array.from(nav().querySelectorAll('.nav-wf-menu > *')).map(e => e.textContent.trim().replace(/\s+/g, ' '));
+    ok(menuFoot.some(t => t === 'New workflow…') && menuFoot.some(t => t === 'All workflows on Home'), 'menu footer links');
+    pwItem.querySelector('.nav-wf-item-pin').click(); await sleep(150);
+    ok(NavPins.has('wf:paper-writing'), 'the star pins wf:paper-writing');
+    const wfChip = nav().querySelector('.nav-chip--wf[data-page-id="wf:paper-writing"]');
+    ok(!!wfChip && wfChip.getAttribute('href') === '/rm/pages/workflow.html?wf=paper-writing', 'a chip that opens the workflow page');
+    ok(wfChip && wfChip.querySelector('.nav-label').textContent === 'Paper Writing', 'named for the workflow');
+    ok(__toasts.some(t => /Pinned Paper Writing/.test(t)), 'the pin toasts the workflow\'s name');
+    wfChip.querySelector('.nav-chip-pin').click(); await sleep(150);
+    ok(!nav().querySelector('.nav-chip--wf[data-page-id="wf:paper-writing"]'), 'its own star unpins it');
+    document.querySelectorAll('.nav-dropdown.open').forEach(d => d.classList.remove('open'));
+
+    /* ── D. the workflow page host ── */
+    section('D. On the workflow page (workflow.html?wf=…)');
+    window.WORKFLOW_PAGE = { pageIds: () => SEED_PW.slice(), hasPage: id => SEED_PW.indexOf(id) >= 0, currentHref: () => '/rm/pages/library.html' };
+    const wfEvents = []; window.addEventListener('rm:wf:select', e => wfEvents.push(e.detail.pageId));
+    await go('/rm/pages/workflow.html?wf=paper-writing', { session: null, wait: 500 });
+    const wst = JSON.parse(sessionStorage.getItem('mcgheelab.activeWorkflow') || 'null');
+    ok(wst && wst.id === 'paper-writing' && wst.kind === 'default', 'the page\'s ?wf= is the active workflow (session state)');
+    ok(location.search === '?wf=paper-writing', 'its address is kept');
+    ok(!nav().classList.contains('top-nav--workflow') && chips().every(c => !c.querySelector('.nav-chip-remove')), 'the bar is still your own');
+    await sleep(200);
+    eq(nav().querySelector('.nav-wf-trigger .nav-label').textContent, 'Paper Writing', 'Workflows ▾ names the workflow');
+    nav().querySelector('.nav-wf-trigger').click(); await sleep(400);
+    const dText = Array.from(nav().querySelectorAll('.nav-wf-menu > *')).map(e => e.textContent.trim().replace(/\s+/g, ' '));
+    ok(dText[0].indexOf('This workflow · Paper Writing') === 0, 'menu header names it');
+    ok(dText.some(t => t.indexOf('Add a page as a tab') === 0) && dText.some(t => t.indexOf('Save as my workflow') === 0), 'menu has Add a page + Save as');
+    ok(nav().querySelector('.nav-wf-menu .nav-wf-item.active'), 'the workflow is marked in the list');
+    nav().querySelectorAll('.nav-wf-menu .nav-wf-action')[0].click();
     await (async () => { for (let i = 0; i < 40 && !document.querySelector('.nav-palette-back.open'); i++) await sleep(100); })();
-    ok(!!document.querySelector('.nav-palette-back.open'), 'palette opens from + (lazy-loaded nav-palette.js)');
+    ok(!!document.querySelector('.nav-palette-back.open'), 'Add a page opens the palette (lazy-loaded nav-palette.js)');
     ok(document.querySelector('.nav-palette-mode') && !document.querySelector('.nav-palette-mode').hidden, 'palette in Add-to-workflow mode');
     const addRows = Array.from(document.querySelectorAll('.nav-palette-row .nav-palette-row-label')).map(l => l.textContent.trim());
-    ok(addRows.indexOf('Manuscript Builder') < 0 && addRows.indexOf('Manuscripts') < 0 && addRows.indexOf('Library') < 0, 'pages already in the workflow are not offered');
-    ok(addRows.indexOf('PMR') >= 0, 'the removed page is offered again');
+    ok(addRows.indexOf('Manuscripts') < 0 && addRows.indexOf('Library') < 0, 'pages already in the workflow are not offered');
     document.querySelector('.nav-palette-input').value = 'proto';
     document.querySelector('.nav-palette-input').dispatchEvent(new Event('input'));
     await sleep(50);
@@ -227,53 +238,23 @@ async function runSelfTest() {
     document.querySelector('.nav-palette-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await sleep(500);
     ok(!document.querySelector('.nav-palette-back.open'), 'palette closes on Enter');
-    ok(chips().some(c => c.dataset.pageId === 'protocols'), 'Protocols added as a chip');
-    eq(JSON.parse(sessionStorage.getItem('mcgheelab.activeWorkflow')).addedPageIds, ['protocols'], 'addition persisted');
+    eq(JSON.parse(sessionStorage.getItem('mcgheelab.activeWorkflow')).addedPageIds, ['protocols'], 'the addition is in the session state');
+    ok(wfEvents.indexOf('protocols') >= 0, 'and the page is asked to show it (rm:wf:select)');
     await sleep(600);
-    eq((__store['userData/u-test/workflowPrefs/paper-writing'] || {}).addedPageIds, ['protocols'], 'overlay doc now carries the addition too');
-    // leave on a normal page → personal bar, no navigation
-    _navLeaveWorkflow(); await sleep(300);
-    ok(!nav().classList.contains('top-nav--workflow'), 'Leave returns to the personal bar in place');
-    ok(sessionStorage.getItem('mcgheelab.activeWorkflow') === null, 'workflow state cleared');
-    eq(location.pathname, '/rm/pages/library.html', 'no navigation happened');
-
-    /* ── D. shell host ── */
-    section('D. Workflow shell host');
-    // Scenario C's edits were persisted as an overlay (that IS the feature) —
-    // start the shell scenarios from the lab default.
-    await sleep(500); delete __store['userData/u-test/workflowPrefs/paper-writing'];
-    events.length = 0;
-    await go('/rm/pages/workflow-shell.html?workflow=paper-writing&active=paper-builder', { session: null, wait: 500 });
-    ok(nav().classList.contains('top-nav--workflow'), 'shell renders the workflow bar');
-    eq(chipIds().filter(x => x.endsWith('*')), ['paper-builder*'], 'active chip = ?active');
-    ok(sessionStorage.getItem('mcgheelab.activeWorkflow') !== null, '?workflow adopted into session (url param stripped)');
-    ok(location.search.indexOf('workflow=') < 0 && location.search.indexOf('active=paper-builder') >= 0, 'url keeps ?active, drops ?workflow');
-    chips().find(c => c.dataset.pageId === 'chat').click(); await sleep(500);
-    eq(events.map(e => e.type + ':' + (e.detail && e.detail.pageId)), ['rm:shell:set-active:chat'], 'chip click dispatches set-active instead of navigating');
-    eq(chipIds().filter(x => x.endsWith('*')), ['chat*'], 'bar re-rendered with the new active chip');
-    const recShell = JSON.parse(localStorage.getItem('rm.nav.recent.v1') || '{"pages":{}}');
-    ok(recShell.pages.chat, 'a shell chip switch counts as a visit to chat');
-    // palette 'go' in the shell → set-active (+ add when missing)
-    events.length = 0;
-    _navOpenPalette({ mode: 'go' });
-    await (async () => { for (let i = 0; i < 40 && !document.querySelector('.nav-palette-back.open'); i++) await sleep(100); })();
-    const secTitles = Array.from(document.querySelectorAll('.nav-palette-section')).map(s => s.textContent);
-    ok(secTitles.indexOf('Pinned') >= 0 && secTitles.indexOf('This workflow') >= 0, 'empty palette shows Pinned + This workflow sections (' + secTitles.slice(0, 4).join(', ') + '…)');
-    document.querySelector('.nav-palette-input').value = 'equip';
-    document.querySelector('.nav-palette-input').dispatchEvent(new Event('input'));
+    eq((__store['userData/u-test/workflowPrefs/paper-writing'] || {}).addedPageIds, ['protocols'], 'your version is saved (workflowPrefs overlay)');
+    // Go to a page that is a tab here → the tab, not a navigation
+    wfEvents.length = 0;
+    _navGoTo({ id: 'library', href: '/rm/pages/library.html' });
     await sleep(50);
-    document.querySelector('.nav-palette-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    await sleep(500);
-    eq(events.map(e => e.type + ':' + (e.detail && e.detail.pageId)), ['rm:shell:set-active:equipment'], 'Go to a page outside the workflow → set-active');
-    ok(chips().some(c => c.dataset.pageId === 'equipment' && c.classList.contains('active')), 'the page joined the workflow chips and is active');
-    // menu entry click in shell → switch-workflow event, no navigation
-    events.length = 0;
-    nav().querySelector('.nav-wf-trigger').click(); await sleep(400);
-    const entry = Array.from(nav().querySelectorAll('.nav-wf-menu a.nav-wf-item')).find(a => a.textContent.indexOf('Meetings') >= 0);
-    ok(!!entry, 'menu lists Meetings workflow');
-    if (entry) { entry.click(); await sleep(100); }
-    eq(events.map(e => e.type + ':' + (e.detail && e.detail.workflowId)), ['rm:shell:switch-workflow:meetings'], 'picking a workflow in the shell switches in place');
-    eq(location.pathname, '/rm/pages/workflow-shell.html', 'still on the shell');
+    eq(wfEvents, ['library'], 'Go to a page that is a tab here selects the tab');
+    delete window.WORKFLOW_PAGE;
+    await sleep(500); delete __store['userData/u-test/workflowPrefs/paper-writing'];
+    sessionStorage.clear();
+
+    /* ── D2. the old shell ── */
+    section('D2. The old workflow shell');
+    const shellHtml = await (await fetch('/rm/pages/workflow-shell.html')).text();
+    ok(/location\.replace/.test(shellHtml) && /\/rm\/pages\/workflow\.html\?/.test(shellHtml), 'workflow-shell.html redirects to the workflow page');
 
     /* ── E. split host ── */
     section('E. Split view host');
@@ -292,15 +273,6 @@ async function runSelfTest() {
     document.querySelector('.nav-palette-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await sleep(200);
     eq(events.map(e => e.type + ':' + e.detail.side + ':' + e.detail.href), ['rm:split:swap:left:/rm/pages/huddle.html'], 'Go to on the split host swaps the active pane');
-    // workflow chips on the split host carry open/active markers
-    await go('/rm/pages/split-view.html?left=%2Frm%2Fpages%2Ftasks.html&right=%2Frm%2Fpages%2Fchat.html&active=right', { session: { id: 'paper-writing', kind: 'default', addedPageIds: [], removedPageIds: [], orderOverride: null, pageState: {} }, wait: 500 });
-    const openL = chips().find(c => c.classList.contains('nav-chip--open-left'));
-    const openR = chips().find(c => c.classList.contains('nav-chip--open-right'));
-    eq([openL && openL.dataset.pageId, openR && openR.dataset.pageId], ['tasks', 'chat'], 'open-in-pane markers on the right chips');
-    ok(openR && openR.classList.contains('nav-chip--active-split'), 'active pane chip outlined');
-    events.length = 0;
-    chips().find(c => c.dataset.pageId === 'pmr').click(); await sleep(100);
-    eq(events.map(e => e.type + ':' + e.detail.side + ':' + e.detail.href), ['rm:split:swap:right:/rm/pages/pmr.html'], 'closed chip click swaps the active pane');
     sessionStorage.clear();
 
     /* ── F. keyboard ── */
@@ -354,10 +326,6 @@ async function runSelfTest() {
     await go('/rm/pages/chat.html', { session: null }); await waitPopouts();
     ok(getComputedStyle(document.getElementById('shell-popout-left')).display === 'none', 'Chat side hidden on the Chat page');
     ok(getComputedStyle(document.getElementById('shell-popout-right')).display !== 'none' && document.getElementById('shell-popout-right').querySelector('.shell-popout-pill-label').textContent === 'Tasks', 'Tasks pill shown on the Chat page');
-    // the shells mount their own — nav must not
-    resetPopouts();
-    await go('/rm/pages/workflow-shell.html?workflow=paper-writing&active=paper-builder', { session: null, wait: 700 });
-    ok(!document.getElementById('shell-popout-left'), 'not mounted by nav.js on the workflow shell host');
     resetPopouts(); sessionStorage.clear();
     await go('/rm/pages/tasks.html', { session: null, wait: 300 });
     /* ── H. pins: a slow cloud read must not revert a fresh toggle (V3.812) ── */
@@ -386,23 +354,26 @@ async function runSelfTest() {
     cur.querySelector('.nav-chip-pin').click(); await sleep(60);
     ok(NavPins.has('library') && __toasts.some(t => /Pinned Library/.test(t)), 'pinning the current page works and toasts');
 
-    /* ── I. your version of a default workflow: hydrate + reset (V3.812) ── */
+    /* ── I. your version of a default workflow: hydrate + reset (V3.812, on the workflow page since V4.151) ── */
     section('I. Workflow overlay');
     NavPins.set(['my-week', 'tasks', 'chat'], { silent: true });
     __store['userData/u-test/workflowPrefs/paper-writing'] = { addedPageIds: ['protocols'], removedPageIds: ['pmr', 'chat'], orderOverride: ['library', 'paper-builder'] };
     sessionStorage.clear(); __writes.length = 0;
-    await go('/rm/pages/tasks.html?workflow=paper-writing', { wait: 600 });
-    eq(chips().map(c => c.dataset.pageId), ['library', 'paper-builder', 'library__tab__comments', 'tasks', 'lab-notebook', 'protocols'], 'a fresh tab shows YOUR version: order override first, removed gone, added at the end');
-    ok(nav().querySelector('.nav-dropdown-wf--customized'), 'trigger marked customized on load');
-    ok(JSON.parse(sessionStorage.getItem('mcgheelab.activeWorkflow')).prefsLoaded === true, 'session state marked hydrated');
+    await go('/rm/pages/workflow.html?wf=paper-writing', { wait: 300 });
+    await _navHydrateWorkflowPrefs(_wfReadState());      // workflow-page.js does this before its first draw
+    const hs = _wfReadState();
+    eq(_wfEffectivePageIds(SEED_PW, hs), ['library', 'paper-builder', 'library__tab__comments', 'tasks', 'lab-notebook', 'protocols'], 'a fresh tab reads YOUR version: order override first, removed gone, added at the end');
+    ok(hs.prefsLoaded === true, 'session state marked hydrated');
     eq(__writes.filter(w => w.path.indexOf('workflowPrefs') >= 0).length, 0, 'hydrating writes nothing');
+    _wfRefreshStrip(); await sleep(400);
     nav().querySelector('.nav-wf-trigger').click(); await sleep(400);
+    const iText = Array.from(nav().querySelectorAll('.nav-wf-menu > *')).map(e => e.textContent.trim().replace(/\s+/g, ' '));
+    ok(iText[0].indexOf('changed by you') > 0, 'menu header says changed by you');
     const reset = Array.from(nav().querySelectorAll('.nav-wf-menu .nav-wf-action')).find(b => b.textContent.trim() === 'Reset to lab default');
     ok(!!reset, 'menu offers Reset to lab default');
     reset.click(); await sleep(700);
-    eq(chips().map(c => c.dataset.pageId), SEED_PW, 'reset shows the lab default again');
+    eq(_wfEffectivePageIds(SEED_PW, _wfReadState()), SEED_PW, 'reset reads the lab default again');
     ok(__writes.some(w => w.op === 'delete' && w.path === 'userData/u-test/workflowPrefs/paper-writing'), 'reset deletes the overlay doc');
-    ok(!nav().querySelector('.nav-dropdown-wf--customized'), 'customized mark cleared');
     ok(__toasts.some(t => /Back to the lab default/.test(t)), 'reset toasts');
     sessionStorage.clear(); localStorage.removeItem('rm.nav.pins.v1');
     await go('/rm/pages/tasks.html', { session: null, wait: 300 });
@@ -419,7 +390,7 @@ async function runSelfTest() {
   if (demo === '#demo-workflow') {
     localStorage.clear();
     sessionStorage.setItem('mcgheelab.activeWorkflow', JSON.stringify({ id: 'paper-writing', kind: 'default', addedPageIds: [], removedPageIds: ['pmr'], orderOverride: null, pageState: {} }));
-    history.replaceState(null, '', '/rm/pages/library.html');
+    history.replaceState(null, '', '/rm/pages/workflow.html?wf=paper-writing');
     _wfDefaultsCache = null; renderNav(); await sleep(700);
     nav().querySelector('.nav-wf-trigger').click();
     document.body.dataset.demo = 'ready';

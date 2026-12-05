@@ -21,7 +21,7 @@
  *     window.name starts 'rm-embed-lm-', which tells nav.js to hide the bar
  *     and lm-routes.js not to redirect and to hide the page's own title.
  *
- * Frame rules:
+ * Frame rules (V4.151: frame-host.js, shared with the workflow page):
  *   - created the first time its tab is opened;
  *   - sized to the window below the tab bar; it scrolls inside;
  *   - DROPPED 60 s after its tab is hidden. The old pages keep live Firestore
@@ -41,9 +41,8 @@
 
   var R = window.LM_ROUTES;
   if (!R) { console.warn('[lab-management] lm-routes.js not loaded'); return; }
+  if (!window.FRAME_HOST) { console.warn('[lab-management] frame-host.js not loaded'); return; }
 
-  var DROP_AFTER_MS = 60000;
-  var FAIL_AFTER_MS = 15000;
   var BASE_TITLE = 'Lab Management — McGhee Lab';
 
   var state = {
@@ -236,6 +235,10 @@
   }
 
   /* ── frames ──────────────────────────────────────────────────── */
+  /* V4.151 — the frame rules live in frame-host.js (the workflow page uses
+   * them too); this file says which page a slot shows and where its links go. */
+
+  var FH = window.FRAME_HOST;
 
   function slotEntry(k) {
     var parts = k.split('/');
@@ -253,127 +256,24 @@
   }
 
   function ensureFrame(k) {
-    var host = hosts[k];
-    clearDrop(host);
-    var src = frameSrc(k);
-    if (host._frame && host._frame.isConnected) {
-      if (host._src !== src) {       // same tab, new topic / item
-        host._src = src;
-        host._loaded = false;
-        host._frame.src = src;
-        armFail(host, k);
-      }
-      return;
-    }
-    host.innerHTML = '';
     var e = slotEntry(k);
-    var f = document.createElement('iframe');
-    f.name = 'rm-embed-lm-' + k.replace('/', '-');   // before src: it names the browsing context
-    f.className = 'lm-frame';
-    f.title = (e.sub || e.tab).label;
-    f.addEventListener('load', function () { onFrameLoad(k, f); });
-    f.src = src;
-    host.appendChild(f);
-    host._frame = f;
-    host._src = src;
-    host._loaded = false;
-    armFail(host, k);
-    sizeHost(host);
-  }
-
-  function dropFrame(host) {
-    clearDrop(host);
-    clearFail(host);
-    if (host._frame) { try { host._frame.remove(); } catch (e) { /* gone */ } }
-    host._frame = null;
-    host._src = null;
-    host._loaded = false;
-    host.innerHTML = '';
-  }
-  function scheduleDrop(host) {
-    if (!host || !host._frame || host._dropTimer) return;
-    host._dropTimer = setTimeout(function () { host._dropTimer = null; dropFrame(host); }, DROP_AFTER_MS);
-  }
-  function clearDrop(host) {
-    if (host && host._dropTimer) { clearTimeout(host._dropTimer); host._dropTimer = null; }
-  }
-
-  function armFail(host, k) {
-    clearFail(host);
-    host._failTimer = setTimeout(function () {
-      host._failTimer = null;
-      if (host._loaded || !host._frame) return;
-      var e = slotEntry(k);
-      var solo = (host._src || '').replace(/([?&])embed=1/, '$1solo=1');
-      var n = document.createElement('div');
-      n.className = 'lm-frame-fail';
-      n.innerHTML = icon('exclamation-triangle') + '<span>' + esc((e.sub || e.tab).label) +
-        ' is taking a while to load.</span> <a href="' + esc(solo) + '">Open it on its own</a>';
-      host.insertBefore(n, host.firstChild);
-      host._failEl = n;
-    }, FAIL_AFTER_MS);
-  }
-  function clearFail(host) {
-    if (host._failTimer) { clearTimeout(host._failTimer); host._failTimer = null; }
-    if (host._failEl) { host._failEl.remove(); host._failEl = null; }
-  }
-
-  function sizeHost(host) {
-    if (!host || host.hidden) return;
-    var top = host.getBoundingClientRect().top + window.scrollY;
-    host.style.height = Math.max(480, Math.round(window.innerHeight - top - 12)) + 'px';
-  }
-
-  function stripEmbed(href) {
-    try {
-      var u = new URL(href, location.origin);
-      u.searchParams.delete('embed');
-      return u.pathname + u.search + u.hash;
-    } catch (e) { return href; }
-  }
-
-  /* A frame finished loading a document. If that document is no longer the
-   * page this tab shows (the framed page set location itself, or a sign-in
-   * bounce), follow it out; otherwise route its links. */
-  function onFrameLoad(k, f) {
-    var host = hosts[k];
-    if (!host || host._frame !== f) return;
-    var w, href;
-    try { w = f.contentWindow; href = w.location.href; } catch (e) { host._loaded = true; clearFail(host); return; }
-    if (!href || href === 'about:blank') return;
-    var e = slotEntry(k);
-    var t = R.tabFor(href);
-    if (!t || t.tab !== e.tab.key || (e.sub && t.sub !== e.sub.key)) {
-      var dest = R.map(href) || stripEmbed(href);
-      dropFrame(host);
-      go(dest);
-      return;
-    }
-    host._loaded = true;
-    clearFail(host);
-    routeFrameLinks(w, k);
-  }
-
-  /* Bubble phase on the frame's window: the page's own handlers (which
-   * preventDefault on the anchors they own) have run by then. */
-  function routeFrameLinks(w, k) {
-    var e = slotEntry(k);
-    w.addEventListener('click', function (ev) {
-      if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-      var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
-      if (!a) return;
-      var target = (a.getAttribute('target') || '').toLowerCase();
-      if ((target && target !== '_self') || a.hasAttribute('download')) return;
-      var url;
-      try { url = new URL(a.getAttribute('href'), w.location.href); } catch (err) { return; }
-      if (url.origin !== location.origin) return;
-      if (url.pathname === w.location.pathname && url.search === w.location.search) return;   // a #hash in the page
-      var t = R.tabFor(url.href);
-      if (t && t.tab === e.tab.key && (!e.sub || t.sub === e.sub.key)) return;              // stays in this tab (another topic, another item)
-      ev.preventDefault();
-      go(R.map(url.href) || stripEmbed(url.href));
+    FH.ensure(hosts[k], {
+      src: frameSrc(k),
+      name: 'rm-embed-lm-' + k.replace('/', '-'),
+      title: (e.sub || e.tab).label,
+      className: 'lm-frame',
+      failClass: 'lm-frame-fail',
+      // Still this tab: another topic, another item — the frame moves, the window stays.
+      belongs: function (href) {
+        var t = R.tabFor(href);
+        return !!(t && t.tab === e.tab.key && (!e.sub || t.sub === e.sub.key));
+      },
+      // Another tab switches in place; any other page opens in the window.
+      leave: function (href) { go(R.map(href) || href); },
     });
   }
+  function scheduleDrop(host) { FH.scheduleDrop(host); }
+  function sizeHost(host) { FH.size(host); }
 
   /* Open a URL from this page: a tab switches in place; a card on the map
    * that is not the one drawn, or any other page, navigates. */
@@ -509,10 +409,7 @@
     go: go,
     state: state,
     _hosts: hosts,                         // the self-test reads frame state
-    _setTimings: function (drop, fail) {   // the self-test shortens the clocks
-      if (drop != null) DROP_AFTER_MS = drop;
-      if (fail != null) FAIL_AFTER_MS = fail;
-    },
+    _setTimings: function (drop, fail) { FH.setTimings(drop, fail); },   // the self-test shortens the clocks
   };
 
   init();

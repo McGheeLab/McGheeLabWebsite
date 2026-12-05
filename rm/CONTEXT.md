@@ -171,7 +171,27 @@
 
 ### Framed tab
 - **What it is** — A tab that shows a folded page in a same-origin frame in embed mode (`window.name` `rm-embed-lm-<tab>[-<sub>]`), because the page's script is global and cannot share a document. Native tabs (Vision & semester, the map, Grant writing › Grants, › Current & pending and › Funding) are drawn in the page itself.
-- **Avoid** — "iframe page", "embedded page" (Split View and the workflow shell also embed pages; say *framed tab* for Lab Management's).
+- **Avoid** — "iframe page", "embedded page" (Split View and workflow pages also embed pages; say *framed tab* for Lab Management's and a workflow page's).
+
+---
+
+## Workflows (V4.151)
+
+### Workflow page
+- **What it is** — A workflow opened as one page (`rm/pages/workflow.html?wf=<id>`) whose pages are its tabs, each shown in a frame. The pages stay pages and still open on their own. Lab Management is the workflow whose page is `research.html` (`home`).
+- **Avoid** — "workflow shell" (the V3.64 page it replaced; `workflow-shell.html` now redirects), "workflow mode" or "chip mode" (a workflow no longer changes the top bar).
+
+### Tab group
+- **What it is** — Pages of a workflow that share one tab, as its sub-tabs: rows of the workflow's `tabs` list with the same `group` (Student research's Week, Huddle and Results).
+- **Avoid** — "section", "folder", "nav group" (the groups of NAV_ITEMS — Activity, Research … — are a different thing).
+
+### Pinned workflow
+- **What it is** — A workflow on the top bar as a chip, from the star in Workflows ▾: `wf:<id>` (or `wfc:<id>` for your own) in `navPrefs/pins.pageIds`.
+- **Avoid** — "favourite workflow", "workflow chip" for the old chip mode.
+
+### Person picker
+- **What it is** — "Viewing" at the top of a workflow page, for admins (every lab member) and mentors (their mentees): the tabs that can show another person's work show it; the others say they show your own.
+- **Avoid** — "impersonate", "view as" (nothing is done as that person; the reads are the ones the rules already allow).
 
 ---
 

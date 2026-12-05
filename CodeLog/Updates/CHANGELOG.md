@@ -4,6 +4,67 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.151] — 2026-12-05 — A workflow is a page with tabs
+
+Plan: [CodeLog/ClaudesPlan/V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md) (one plan for V4.151–V4.153).
+Alex: "we seriously need to consolidate the activity pages in a similar way"; "baked into a page with tabs instead of
+replacing the quicklinks on the top … keep pages independent as well for flexibility. This allows us to have multiple
+workflows on the navigation link to quickly switch between workflows". No rules change.
+
+### Added
+- `rm/pages/workflow.html`, `rm/js/workflow-page.js` (`WORKFLOW_PAGE`), `rm/css/workflow-page.css`: a workflow opens as
+  one page with its pages as tabs, drawn with Lab Management's tab bars. URL `?wf=<id>[&kind=custom]&tab=<key>&sub=<key>&who=<uid>`,
+  or `&page=<pageId>` for the tab that shows that page. A tab shows its page in a frame in embed mode. A link inside a
+  tab to another of the workflow's pages switches tabs; any other link leaves. × on a tab and + after the last one
+  edit your version of the workflow (the V3.812 overlay, `userData/{uid}/workflowPrefs/{id}`); on this page Workflows ▾
+  keeps Add a page, Reset to lab default and Save as my workflow.
+- A person picker on the workflow page: an admin sees every lab member, a mentor their mentees (`users` where
+  `mentor_uids` contains them; cached 10 minutes in sessionStorage). A tab that can show another person shows them
+  (Team Focus `uid`, PMR `uid`, Outcomes `who`; My Week becomes that person's week in Outcomes' week view); a tab that
+  cannot says it shows your own.
+- `rm/js/frame-host.js` (`FRAME_HOST`): the framed-tab rules from `lab-management.js` (a frame is created on first
+  show, dropped 60 s after it is hidden, offers "Open it on its own" after 15 s, and is sized to the window), shared by
+  Lab Management and the workflow page.
+- A workflow's layout: optional `tabs`, rows `{id, label?, icon?, params?, group?, groupIcon?}`. Rows that share a
+  `group` are one tab with sub-tabs, placed at the group's first row. `pageIds` stays the flat list that the access
+  baseline, the permissions matrix and every count read; where the two disagree, `pageIds` wins. Also optional: `home`
+  (the workflow is that page; Lab Management → `research.html`), `gate: 'admin'`, `retired`. Helpers on
+  `window.NAV_WF` (`layout`, `flatIds`, `href`, `currentId`, `RETIRED`).
+- Pinned workflows: a star beside each entry in Workflows ▾ pins it, and a pinned workflow is a chip on the bar
+  (`wf:<id>` / `wfc:<id>` in `navPrefs/pins.pageIds`; labels cached in localStorage `rm.nav.wfLabels.v1`). Once per
+  person (`wfSeeded`, set only after a cloud read finds none), an admin gets Lab Management and Student research pinned
+  and a lab member Student research.
+- Workflows **Lab Management** (`home: research.html`) and **Inbox & archive** (admins: Overview, Email, Explorer,
+  Year, Member Activity).
+
+### Changed
+- `rm/js/nav.js`: the bar always shows your pinned and recent pages. A workflow no longer replaces them; chip mode,
+  `top-nav--workflow`, the chip drag handlers and the `?workflow=` link decoration are gone. Workflows ▾ links to each
+  workflow's page, names the one you are in (on `workflow.html` and on Lab Management) and carries the stars. The
+  session state `mcgheelab.activeWorkflow` lives only on the workflow page; every other page clears it. Recent pages
+  that are Lab Management tabs are not drawn beside a pinned Lab Management. Outcomes added to NAV_ITEMS (Activity);
+  descriptions for My actions, Outcomes and Scan a label.
+- One list of seeds, nav.js `_WF_DEFAULT_SEEDS`. `rm/js/page-registry.js` `DEFAULT_WORKFLOWS` is that list, and its
+  access baseline is every seed's `pageIds` and `tabs` ids, retired seeds included. `rm/js/workflow-state.js` merges
+  the seeds under `labConfig/defaultWorkflows` (Firestore wins on id) and drops retired ones.
+- `rm/js/lab-management.js`: frames through `FRAME_HOST`; behaviour unchanged.
+- `rm/js/lm-routes.js`: frames named `rm-embed-wf-…` get the embed look. Lab Management inside a workflow frame hides
+  its own tab bars, and `part=vision` / `part=progress` shows half of Vision & semester.
+- `rm/pages/workflow-shell.html` redirects to the workflow page (`?workflow=X&active=Y` → `workflow.html?wf=X&page=Y`).
+  `rm/js/workflow-shell.js` is no longer loaded by any page.
+- **Retired:** Task Scheduling & Activity Reports (out of every list; its pages stay in the access baseline). Its
+  `task-market` page id, which matched no page, is now `tasks__tab__market`.
+- `sw.js` 1122 (one bump for V4.151–V4.153).
+
+### Tests
+- New `scripts/tests/v4151-workflow-page.run.mjs` / `.browser.mjs` (static server, stub Firestore): 52 checks. They
+  cover the frames, Lab vision and Lab progress, switching tabs in place, leaving the workflow, the person picker for
+  an admin and for a mentor, × and Reset, the pin seed, the old shell's redirect, Lab Management's entry, and a retired
+  workflow.
+- `v3809-nav-selftest`: the chip-mode sections rewritten for workflow pages; 102 passed. Also passed: `nav-recents.test`
+  48 (it found the missing Scan a label description), `lm-routes.test` 123, `v4145` 60, `v4146` 67, `v4147` 91,
+  `v4148` 29 + 14, `v4149` 67. `v4142-chat` was not run; it loads only chat.js, which did not change.
+
 ## [V4.150] — 2026-12-04 — Feeder grants, and the UACC IPA on the map
 
 Plan: [CodeLog/ClaudesPlan/V4.150_feeder_grants.md](../ClaudesPlan/V4.150_feeder_grants.md). Alex: "add the UACC IPA

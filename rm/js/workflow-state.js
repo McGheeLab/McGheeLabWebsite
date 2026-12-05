@@ -168,28 +168,30 @@
   /* ── Firestore loaders ── */
 
   var _defaultWorkflowsCache = null;
+  /* V4.151 — the seeds merged with the lab's list, Firestore winning on id
+   * (as nav.js does; this used to REPLACE the seeds, so a new seed never
+   * showed once the doc existed), retired workflows dropped. */
   async function loadDefaultWorkflows() {
     if (_defaultWorkflowsCache) return _defaultWorkflowsCache;
     var seed = (window.PAGE_REGISTRY && window.PAGE_REGISTRY.DEFAULT_WORKFLOWS) || [];
+    var stored = [];
     try {
-      if (typeof firebridge === 'undefined' || !firebridge.db) {
-        _defaultWorkflowsCache = seed;
-        return seed;
-      }
-      var snap = await firebridge.db().collection('labConfig').doc('defaultWorkflows').get();
-      if (snap.exists) {
-        var data = snap.data() || {};
-        var arr = Array.isArray(data.workflows) ? data.workflows : [];
-        if (arr.length) {
-          _defaultWorkflowsCache = arr;
-          return arr;
+      if (typeof firebridge !== 'undefined' && firebridge.db) {
+        var snap = await firebridge.db().collection('labConfig').doc('defaultWorkflows').get();
+        if (snap.exists) {
+          var data = snap.data() || {};
+          stored = Array.isArray(data.workflows) ? data.workflows : [];
         }
       }
     } catch (err) {
       console.warn('[workflow-state] defaults read failed (using seed):', err.message);
     }
-    _defaultWorkflowsCache = seed;
-    return seed;
+    var byId = new Map();
+    seed.forEach(function (w) { if (w && w.id) byId.set(w.id, w); });
+    stored.forEach(function (w) { if (w && w.id) byId.set(w.id, w); });
+    var retired = (window.NAV_WF && NAV_WF.isRetired) ? NAV_WF.isRetired : function (w) { return !!w.retired; };
+    _defaultWorkflowsCache = Array.from(byId.values()).filter(function (w) { return !retired(w); });
+    return _defaultWorkflowsCache;
   }
 
   async function loadDefaultWorkflow(id) {
