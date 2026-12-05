@@ -174,7 +174,10 @@
     "rm/js/frame-host.js",
     "rm/css/workflow-page.css",
     "scripts/tests/v4151-workflow-page.*.mjs"
-   ]
+   ],
+   "distinct_from": {
+    "scientia.slash-workflows": "RM's workflows are sets of pages: a workflow page shows them as tabs and the bar can pin it. Scientia's slash workflows are steps run by one /command inside the notebook. They share the word, not data or code."
+   }
   },
   {
    "id": "rm.platform",
