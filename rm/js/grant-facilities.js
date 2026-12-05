@@ -62,6 +62,23 @@
     }
   }
 
+  /* V4.148 — the research map's specialty cards, for "Group equipment by: Research specialty". One query; a card
+   * that is still a proposal (or declined) is left out. Order: the card's `order`, then its title. */
+  async function loadSpecialties() {
+    try {
+      var snap = await firebridge.db().collection('researchFoci').where('level', '==', 'specialty').get();
+      return snap.docs.map(function (d) { return Object.assign({ id: d.id }, d.data()); })
+        .filter(function (c) { return !c.approval || !c.approval.status || c.approval.status === 'approved'; })
+        .filter(function (c) { return c.status !== 'archived'; })
+        .sort(function (a, b) {
+          return (Number(a.order) || 0) - (Number(b.order) || 0) || String(a.title || '').localeCompare(String(b.title || ''));
+        });
+    } catch (e) {
+      console.warn('[grant-facilities] specialties load failed:', e);
+      return [];
+    }
+  }
+
   async function loadPeople() {
     try {
       var snap = await firebridge.db().collection('users').get();
@@ -93,27 +110,66 @@
 
   /* ---- Auto-generators ---- */
 
-  function autoEquipmentSection(inventoryItems, equipmentItems) {
+  function instrumentLi(e) {
+    var bits = [];
+    bits.push('<strong>' + esc(e.name || '(unnamed)') + '</strong>');
+    if (e.description) bits.push(esc(e.description));
+    if (e.location) bits.push('Location: ' + esc(e.location));
+    return '<li>' + bits.join(' — ') + '</li>';
+  }
+  function inventoryLi(it) {
+    var bits = [];
+    bits.push('<strong>' + esc(it.name || '(unnamed)') + '</strong>');
+    if (it.vendor) bits.push(esc(it.vendor));
+    if (it.catalogue_number) bits.push('cat# ' + esc(it.catalogue_number));
+    if (it.description) bits.push(esc(it.description));
+    var locs = (it.locations || []).map(function (l) { return l.name; }).filter(Boolean);
+    if (locs.length) bits.push('Location: ' + esc(locs.join(', ')));
+    return '<li>' + bits.join(' — ') + '</li>';
+  }
+
+  /* opts (V4.148): { groupBy: 'specialty', specialties: [card] } puts each instrument and major inventory item that a
+   * specialty card links (links.equipment_ids / links.inventory_ids, research-resources.js) under that specialty's
+   * heading: under the first specialty in map order that links it, naming the others. What no specialty links
+   * follows, laid out as before. Without opts (or groupBy 'category') the section is exactly the pre-V4.148 one. */
+  function autoEquipmentSection(inventoryItems, equipmentItems, opts) {
     var html = '<p>The lab maintains the following major equipment available for this project:</p>';
 
-    // 1. Bookable shared instruments (richer descriptions, take priority).
-    if (equipmentItems.length) {
-      html += '<h3>Shared instruments</h3><ul>';
-      equipmentItems.forEach(function (e) {
-        var bits = [];
-        bits.push('<strong>' + esc(e.name || '(unnamed)') + '</strong>');
-        if (e.description) bits.push(esc(e.description));
-        if (e.location) bits.push('Location: ' + esc(e.location));
-        html += '<li>' + bits.join(' — ') + '</li>';
-      });
-      html += '</ul>';
-    }
-
-    // 2. Inventory items in category 'equipment' OR unit_price ≥ 5000.
+    // Inventory items in category 'equipment' OR unit_price ≥ 5000.
     var majorInv = inventoryItems.filter(function (it) {
       return it.category === 'equipment' || (Number(it.unit_price || 0) >= 5000);
     });
 
+    if (opts && opts.groupBy === 'specialty' && (opts.specialties || []).length) {
+      var eqById = {}, invById = {};
+      equipmentItems.forEach(function (e) { eqById[e.id] = e; });
+      majorInv.forEach(function (it) { invById[it.id] = it; });
+      var home = {}, also = {};   // 'eq:<id>' / 'inv:<id>' → first specialty title; → [other titles]
+      opts.specialties.forEach(function (c) {
+        var L = c.links || {};
+        (L.equipment_ids || []).forEach(function (id) { if (eqById[id]) { var k = 'eq:' + id; if (!home[k]) home[k] = c.id; else (also[k] = also[k] || []).push(c.title || c.id); } });
+        (L.inventory_ids || []).forEach(function (id) { if (invById[id]) { var k = 'inv:' + id; if (!home[k]) home[k] = c.id; else (also[k] = also[k] || []).push(c.title || c.id); } });
+      });
+      var note = function (k) { return also[k] ? ' <em>(also used for ' + esc(also[k].join(', ')) + ')</em>' : ''; };
+      opts.specialties.forEach(function (c) {
+        var mine = [];
+        equipmentItems.forEach(function (e) { if (home['eq:' + e.id] === c.id) mine.push(instrumentLi(e).replace(/<\/li>$/, note('eq:' + e.id) + '</li>')); });
+        majorInv.forEach(function (it) { if (home['inv:' + it.id] === c.id) mine.push(inventoryLi(it).replace(/<\/li>$/, note('inv:' + it.id) + '</li>')); });
+        if (mine.length) html += '<h3>' + esc(c.title || c.id) + '</h3><ul>' + mine.join('') + '</ul>';
+      });
+      equipmentItems = equipmentItems.filter(function (e) { return !home['eq:' + e.id]; });
+      majorInv = majorInv.filter(function (it) { return !home['inv:' + it.id]; });
+      if (equipmentItems.length || majorInv.length) html += '<h3>Other equipment</h3>';
+    }
+
+    // 1. Bookable shared instruments (richer descriptions, take priority).
+    if (equipmentItems.length) {
+      html += '<h3>Shared instruments</h3><ul>';
+      equipmentItems.forEach(function (e) { html += instrumentLi(e); });
+      html += '</ul>';
+    }
+
+    // 2. The major inventory items, by subcategory.
     if (majorInv.length) {
       // Group by subcategory (fallback to category).
       var groups = {};
@@ -125,21 +181,12 @@
       var keys = Object.keys(groups).sort();
       keys.forEach(function (k) {
         html += '<h3>' + esc(k.charAt(0).toUpperCase() + k.slice(1)) + '</h3><ul>';
-        groups[k].forEach(function (it) {
-          var bits = [];
-          bits.push('<strong>' + esc(it.name || '(unnamed)') + '</strong>');
-          if (it.vendor) bits.push(esc(it.vendor));
-          if (it.catalogue_number) bits.push('cat# ' + esc(it.catalogue_number));
-          if (it.description) bits.push(esc(it.description));
-          var locs = (it.locations || []).map(function (l) { return l.name; }).filter(Boolean);
-          if (locs.length) bits.push('Location: ' + esc(locs.join(', ')));
-          html += '<li>' + bits.join(' — ') + '</li>';
-        });
+        groups[k].forEach(function (it) { html += inventoryLi(it); });
         html += '</ul>';
       });
     }
 
-    if (!equipmentItems.length && !majorInv.length) {
+    if (!equipmentItems.length && !majorInv.length && html.indexOf('<h3>') === -1) {
       html += '<p class="gd-empty">No equipment found in <code>equipment</code> or <code>inventory</code> collections.</p>';
     }
 
@@ -242,10 +289,12 @@
     var inv = await loadInventory();
     var eq = await loadEquipment();
     var people = await loadPeople();
+    var groupBy = (partial && partial.group_by === 'specialty') ? 'specialty' : 'category';   // V4.148
+    var specialties = groupBy === 'specialty' ? await loadSpecialties() : [];
 
     var sections = {
       facilities:     autoFacilitiesSection(people),
-      equipment:      autoEquipmentSection(inv, eq),
+      equipment:      autoEquipmentSection(inv, eq, { groupBy: groupBy, specialties: specialties }),
       computing:      autoComputingSection(),
       office:         autoOfficeSection(),
       otherResources: autoOtherResourcesSection(),
@@ -261,6 +310,7 @@
     var data = Object.assign({
       label: 'Facilities & Other Resources',
       scope: 'all',
+      group_by: groupBy,
       sections: sections,
       autoSections: Object.assign({}, sections),  // remember the auto-generated version for stale-detection
       sourceHashes: sourceHashes,
@@ -287,10 +337,12 @@
     var inv = await loadInventory();
     var eq = await loadEquipment();
     var people = await loadPeople();
+    var groupBy = doc.group_by === 'specialty' ? 'specialty' : 'category';   // V4.148
+    var specialties = groupBy === 'specialty' ? await loadSpecialties() : [];
 
     var fresh = {
       facilities:     autoFacilitiesSection(people),
-      equipment:      autoEquipmentSection(inv, eq),
+      equipment:      autoEquipmentSection(inv, eq, { groupBy: groupBy, specialties: specialties }),
       computing:      autoComputingSection(),
       office:         autoOfficeSection(),
       otherResources: autoOtherResourcesSection(),
@@ -338,6 +390,7 @@
     remove: remove,
     autoFacilities: autoFacilitiesSection,
     autoEquipment: autoEquipmentSection,
+    loadSpecialties: loadSpecialties,   // V4.148
     autoComputing: autoComputingSection,
     autoOffice: autoOfficeSection,
     autoOtherResources: autoOtherResourcesSection,
@@ -462,6 +515,31 @@
     renderPaper();
     var label = $('gd-active-label');
     if (label) label.value = fresh.label || '';
+    var gb = $('gd-group-by');
+    if (gb) gb.value = fresh.group_by === 'specialty' ? 'specialty' : 'category';
+  }
+
+  /* V4.148 — "Group equipment by": saves the choice on the doc, then regenerates. A hand-edited equipment section
+   * is kept, as Regenerate always does; the message says so. */
+  async function onGroupByChanged() {
+    if (!state.active) return;
+    var v = $('gd-group-by').value === 'specialty' ? 'specialty' : 'category';
+    try {
+      await window.GRANT_FACILITIES.save(state.active.id, { group_by: v });
+      state.active.group_by = v;
+      var edited = state.active.sections && state.active.autoSections &&
+        state.active.sections.equipment && state.active.sections.equipment !== state.active.autoSections.equipment;
+      var result = await window.GRANT_FACILITIES.regenerate(state.active.id);
+      state.active.sections = result.sections;
+      state.active.autoSections = result.autoSections;
+      state.active.sourceHashes = result.sourceHashes;
+      renderPaper();
+      setStatus('saved');
+      if (edited) alert('The equipment section has hand edits, so it was kept. Clear it and press Regenerate to rebuild it grouped this way.');
+    } catch (e) {
+      console.error('[grant-facilities] group-by change failed:', e);
+      setStatus('error');
+    }
   }
 
   async function createNew() {
@@ -520,6 +598,7 @@
 
       $('gd-new-btn').addEventListener('click', createNew);
       $('gd-regen-btn').addEventListener('click', regenActive);
+      if ($('gd-group-by')) $('gd-group-by').addEventListener('change', onGroupByChanged);   // V4.148
       $('gd-delete-btn').addEventListener('click', deleteActive);
       $('gd-active-label').addEventListener('input', onLabelChanged);
       $('gd-print-btn').addEventListener('click', function () { window.print(); });

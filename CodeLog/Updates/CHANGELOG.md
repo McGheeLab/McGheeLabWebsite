@@ -4,6 +4,64 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.148] — 2026-12-05 — Lab Management: resources on specialty cards, the lab's dates in the Calendar and My Week, the CV from Lab Management (phase 4)
+
+Plan: [CodeLog/ClaudesPlan/V4.148_lab_card_resources.md](../ClaudesPlan/V4.148_lab_card_resources.md) (phase 4 of
+[V4.145_lab_management.md](../ClaudesPlan/V4.145_lab_management.md)). Alex: "finish out all the phases". No rules change.
+
+### Added
+- **A specialty card lists what it runs on** (new `rm/js/research-resources.js`, `window.RESEARCH_RESOURCES`;
+  `rm/css/research-resources.css`). The sidebar section "Protocols, equipment & tools" has three groups:
+  - Protocols: `links.protocol_ids[]`, linking to `protocols.html?protocol=`.
+  - Equipment: the bookable instruments (`links.equipment_ids[]`, from `equipment`) and the major inventory items
+    (`links.inventory_ids[]`; kind item, category equipment or unit price ≥ $5,000, the Facilities document's rule).
+  - Tools: the `items` whose new `research_card_ids[]` names the card. The link lives on the item because an item's
+    id is `slugify(title)` and changes when it is renamed; a card id never does.
+  - A deleted or unreadable link is marked ("deleted", "not open to you") rather than dropped. A student sees the
+    section only when something is linked.
+- **The editor** (the pencil; whoever may edit the card): every protocol, instrument, major inventory item and tool,
+  linked ones first, archived protocols and retired instruments offered only while linked, and a filter. Save is one
+  card `update` (dotted `links.*`, so the card's other links stay) plus one `items` update per tool whose tick
+  changed (`arrayUnion` / `arrayRemove`), then `api.invalidate('items.json')`.
+- **Facilities: "Group equipment by" Type | Research specialty** (`grant-facilities.js`, stored as `group_by` on the
+  doc). By specialty, each instrument and major item a specialty links sits under that specialty (the first in map
+  order, naming the others); the rest follows as before. Hand edits are kept, as Regenerate always does, and the
+  page says so.
+- **The lab's dates** (new `rm/js/lab-deadlines.js`, `window.LAB_DEADLINES`): an in-preparation or submitted grant's
+  deadline, an awarded grant's end, and the start and end of each semester an admin configured. The admin sees every
+  approved grant; anyone else sees the grants they are on.
+  - **Calendar › Upcoming Events** merges them into its day groups with a "Lab" chip and a link to the card. One
+    `researchFoci` query (`level in [grant, concept]`) per 10 minutes per tab (sessionStorage holds only the dates
+    and who is on each grant).
+  - **My Week**: a chip on the day in the week view, a label in the month view, and "Lab dates, next two weeks" under
+    the day strip. No read of its own: `FOCUS_AREAS.listFociForPicker()` rows now carry the grant fields.
+- **CV editor › From Lab Management** (new `rm/js/cv-lab-pull.js`, `window.CV_LAB_PULL`): the awarded and completed
+  grants you are on and the published Manuscript Builder papers that list you, less what the CV already has (award
+  number or title). Grants come in with agency, role (from `member_roles`, else PI for the creator, else
+  Collaborator), amount, dates, status and award number. Papers come in with the lab authors in order and the target
+  journal; the row says what is left to fill in (papers carry no year or DOI). Written through the editor's own save,
+  by the CV's owner only.
+
+### Changed
+- `rm/js/research-data.js`: `hydrate()` defaults for the three new link arrays. `rm/js/research.js`: the specialty
+  sidebar section, its hydration, the `edit-resources` act. `rm/pages/research.html` loads the module and its CSS.
+- `rm/js/focus-areas.js`: picker rows carry `grant_meta` (deadline, end), `member_uids`, `created_by`, the effort uids,
+  the approval status and `funding_matches`.
+- `rm/js/calendar.js`, `rm/js/my-week.js`, `rm/css/my-week.css`, `rm/js/cv-editor.js`, `rm/css/grant-doc.css`, and the
+  pages `calendar.html`, `my-week.html`, `cv-editor.html`, `grant-facilities.html`. `sw.js` 1119.
+
+### Tests
+- New `scripts/tests/v4148-card-resources.run.mjs` + `.browser.mjs` (29, the real `research.js` over the fake
+  Firestore): the section and its links, what it reads (one get per linked doc, one items query, no listener), the
+  editor's lists and filter, the save (3 writes, the other links kept, the tool links on the items), a student, a
+  collaborator refused the equipment, 390 px.
+- New `scripts/tests/v4148-lab-dates.run.mjs` + `.browser.mjs` (14, the real Calendar and My Week pages): the dates
+  merged and linked, a proposal left out, one query then none for 10 minutes, a student's dates, My Week's three
+  views with no read of their own.
+- New `scripts/tests/lab-deadlines.test.mjs` (27, node): `fromCards`, the session cache's fields, the Facilities
+  grouping, the CV mapping.
+- New `scripts/tests/card-resources-rules.test.mjs` (Firestore emulator, 29; no rule changed).
+
 ## [V4.147] — 2026-12-04 — Lab Management: the grant pipeline, Current & pending, and the monthly money summary (phase 3)
 
 Plan: [CodeLog/ClaudesPlan/V4.147_lab_grants_money.md](../ClaudesPlan/V4.147_lab_grants_money.md) (phase 3 of

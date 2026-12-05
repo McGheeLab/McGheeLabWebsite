@@ -445,7 +445,14 @@
           // V3.717 — the raw links ride along so listGrantChildrenForPicker
           // can walk the card graph without a second whole-collection read.
           links: x.links || {},
+          // V4.148 — and what LAB_DEADLINES.fromCards needs, so My Week shows the lab's dates with no read of its own.
+          grant_meta: x.grant_meta ? { target_deadline: x.grant_meta.target_deadline || '', period_end: x.grant_meta.period_end || '' } : null,
+          member_uids: Array.isArray(x.member_uids) ? x.member_uids : [],
+          created_by: x.created_by || '',
+          effort_uids: Object.keys(x.member_effort || {}),
+          approval_status: (x.approval && x.approval.status) || '',
         };
+        if (Array.isArray(x.funding_matches)) card.funding_matches = x.funding_matches;   // V4.149 — the admin's funding dates
         rows.push(card);
         if (!window.ROADMAP_DATA) return;
         ROADMAP_DATA.flattenAnalyses(x.roadmap).forEach(function (a) {

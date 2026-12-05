@@ -78,6 +78,7 @@
     composerOpen: false,  // V3.567 — composer is a pop-up sheet, folded by default
     date: null,
     items: [],            // viewed WEEK's items
+    deadlines: [],        // V4.148 — the lab's dates (LAB_DEADLINES.fromCards over the picker rows); not dayPlans
     monthItems: [],       // V3.563 — items across the viewed month's calendar grid
     pending: [],          // past planned items awaiting confirmation
     outcomeQueue: [],     // V3.623 — past items still missing an outcome
@@ -402,6 +403,39 @@
           firebridge.getUser().uid, SEMESTERS.currentOrFallback(localToday()).id);
       } catch (e) { state.semFocuses = []; }
     }
+    // V4.148 — the lab's dates (grant deadlines, award ends, semester start and end) out of the rows read above:
+    // no read of their own. Kept apart from state.items, which holds dayPlans only.
+    state.deadlines = [];
+    if (window.LAB_DEADLINES) {
+      try {
+        if (window.SEMESTERS && SEMESTERS.load) await SEMESTERS.load();
+        var me = firebridge.getUser();
+        state.deadlines = LAB_DEADLINES.fromCards(
+          (state.researchFoci || []).filter(function (r) { return r.key === r.id; }),
+          (window.SEMESTERS && SEMESTERS.list) ? SEMESTERS.list() : [],
+          { uid: me && me.uid, isAdmin: !!(firebridge.isAdmin && firebridge.isAdmin()) });
+      } catch (e) { state.deadlines = []; }
+    }
+  }
+
+  /* V4.148 — a lab date on a day (week view, day strip) or in a month cell. A link in the week view; a plain label
+   * in the month view, whose cell is itself a button. Never `data-id`: that attribute means a dayPlan here. */
+  function labDatesOn(d) { return (state.deadlines || []).filter(function (x) { return x.date === d; }); }
+  function labIcon(x) {
+    var k = window.LAB_DEADLINES && LAB_DEADLINES.KINDS[x.kind];
+    return k ? ICON.svg(k.icon) : ICON.svg('flag');
+  }
+  function labChip(x, withDate) {
+    var when = withDate ? '<span class="md-lab-when">' + esc(fmtDateLabel(x.date).full) + '</span> ' : '';
+    return '<a class="md-lab-dl" data-lab-dl="' + esc(x.kind) + '" href="' + esc(x.url || '#') + '" title="' + esc(x.label + ': ' + x.title) + '">' +
+      labIcon(x) + '<span class="md-lab-txt">' + when + '<strong>' + esc(x.label) + '</strong> · ' + esc(x.title) + '</span></a>';
+  }
+  function renderLabStrip() {
+    var from = state.date, to = shiftDate(state.date, 13);
+    var list = (state.deadlines || []).filter(function (x) { return x.date >= from && x.date <= to; });
+    if (!list.length) return '';
+    return '<div class="md-lab-strip"><div class="md-lab-strip-h">' + ICON.svg('flag') + ' Lab dates, next two weeks</div>' +
+      list.map(function (x) { return labChip(x, true); }).join('') + '</div>';
   }
 
   /* Open subtasks from the buckets system, for the task picker's second
@@ -527,6 +561,7 @@
         nudge +
         inbox +
         renderWeek() +
+        renderLabStrip() +   // V4.148
         renderFocusPanel() +
         renderPending() +
         '<div class="md-section-title">' + esc(fmtDateLabel(state.date).rel) + '’s plan</div>' +
@@ -681,9 +716,10 @@
       var d = shiftDate(mon, i);
       var items = state.items.filter(function (it) { return it.date === d; });
       var lbl = fmtDateLabel(d);
-      var itemsHtml = items.length
+      var itemsHtml = labDatesOn(d).map(function (x) { return labChip(x, false); }).join('') +   // V4.148
+        (items.length
         ? items.map(renderMiniItem).join('')
-        : '<button type="button" class="md-wv-add" data-date="' + d + '" data-open="1">' + ICON.svg('plus') + ' plan something</button>';
+        : '<button type="button" class="md-wv-add" data-date="' + d + '" data-open="1">' + ICON.svg('plus') + ' plan something</button>');
       days += '<div class="md-wv-day' + (d === today ? ' md-wv-today' : '') + (d === state.date ? ' md-wv-sel' : '') + '">' +
         '<button type="button" class="md-wv-dayhead" data-date="' + d + '">' +
           '<span class="md-wv-dname">' + dayNames[i] + '</span>' +
@@ -743,6 +779,11 @@
           oc + (TYPE_ICONS[it.type] ? ICON.render(TYPE_ICONS[it.type]) : '•') + ' ' + esc(it.title) + '</span>';
       }).join('');
       var more = items.length > 3 ? '<span class="md-mo-more">+' + (items.length - 3) + '</span>' : '';
+      // V4.148 — the lab's dates lead the cell, as labels (the cell is a button).
+      var lab = labDatesOn(cell.date).map(function (x) {
+        return '<span class="md-mo-pill md-mo-lab" title="' + esc(x.label + ': ' + x.title) + '">' + labIcon(x) + ' ' + esc(x.title) + '</span>';
+      }).join('');
+      pills = lab + pills;
       // A compact count badge shows on narrow screens where the title
       // pills are hidden (phone is the default layout).
       var count = items.length ? '<span class="md-mo-count">' + items.length + '</span>' : '';

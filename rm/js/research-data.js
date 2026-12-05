@@ -33,7 +33,8 @@
  *     media: [ {id, kind:'image'|'video'|'html', order, caption, …} ],  // V3.546-547
  *     links: { specialty_ids[], concept_ids[], grant_ids[], aim_ids[],
  *              output_ids[], theme_id,
- *              draft_refs:[{id,title,kind}], patents:[{…}], training_slugs[] }, // V3.548, V3.717
+ *              draft_refs:[{id,title,kind}], patents:[{…}], training_slugs[],     // V3.548, V3.717
+ *              protocol_ids[], equipment_ids[], inventory_ids[] },            // V4.148: on SPECIALTY cards
  *     grant_meta: { agency, mechanism, submit_to, submission_url,
  *                   target_deadline, scope_html, promoted_draft_id,
  *                   award_number, period_start, period_end },           // V3.717: on GRANT cards
@@ -251,6 +252,10 @@
     d.links.draft_refs = Array.isArray(d.links.draft_refs) ? d.links.draft_refs : [];
     d.links.patents = Array.isArray(d.links.patents) ? d.links.patents : [];
     d.links.training_slugs = Array.isArray(d.links.training_slugs) ? d.links.training_slugs : [];
+    // V4.148 — a specialty's protocols, bookable instruments and major inventory (research-resources.js).
+    d.links.protocol_ids = Array.isArray(d.links.protocol_ids) ? d.links.protocol_ids : [];
+    d.links.equipment_ids = Array.isArray(d.links.equipment_ids) ? d.links.equipment_ids : [];
+    d.links.inventory_ids = Array.isArray(d.links.inventory_ids) ? d.links.inventory_ids : [];
     d.grant_meta = d.grant_meta || null;
     /* V3.721 — on a GRANT card: where its bibliography comes from,
      * { kind:'draft_citations', draft_id }. Never the list itself — the

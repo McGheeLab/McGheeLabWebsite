@@ -567,6 +567,45 @@
    ]
   },
   {
+   "id": "rm.lab-card-resources",
+   "name": "Resources on cards, lab dates, CV from Lab Management",
+   "side": "rm",
+   "summary": "V4.148: Lab Management phase 4. A specialty card lists the protocols, bookable instruments, major inventory and tools it runs on (research-resources.js; links.protocol_ids/equipment_ids/inventory_ids on the card, research_card_ids on items). Facilities can group equipment by specialty. Grant deadlines, award ends and semesters appear in Calendar › Upcoming Events and My Week (lab-deadlines.js). The CV editor's From Lab Management adds awarded grants and published manuscripts (cv-lab-pull.js).",
+   "keywords": [
+    "specialty",
+    "protocols",
+    "equipment",
+    "tools",
+    "facilities",
+    "deadline",
+    "calendar",
+    "my week",
+    "semester",
+    "cv",
+    "lab dates"
+   ],
+   "paths": [
+    "rm/js/research-resources.js",
+    "rm/css/research-resources.css",
+    "rm/js/lab-deadlines.js",
+    "rm/js/cv-lab-pull.js",
+    "scripts/tests/v4148-*.mjs",
+    "scripts/tests/lab-deadlines.test.mjs",
+    "scripts/tests/card-resources-rules.test.mjs"
+   ],
+   "extends": "rm.lab-management",
+   "related": [
+    "rm.research",
+    "rm.lab-grants",
+    "rm.projects",
+    "rm.protocols",
+    "rm.equipment",
+    "rm.calendar",
+    "rm.my-week",
+    "rm.cv"
+   ]
+  },
+  {
    "id": "rm.outputs",
    "name": "Outputs",
    "side": "rm",

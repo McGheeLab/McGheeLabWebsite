@@ -149,6 +149,14 @@
 - **What it is** — `reports/rm_summary.json`, written by `LabManagement/Budgets/scripts/export_rm_summary.py` at the end of each monthly `update.py`: per **pot** of money (a fund: the ONR grant, the startup-side accounts), its account numbers, balance, spending per month, months left, when it runs out this fiscal year and the award end. No people, pay lines or account role text. Uploaded on Finances › Grant accounts, which accepts only that shape (`rm/js/finance-summary.js`), and stored at `userData/{uid}/financeSummary/current` (owner-only).
 - **Avoid** — "budget" (the Budget & burn rate tab is a different, per-user model), "the ledger" (the Budgets folder's raw rows, which never leave it), "account" for a pot (a pot can hold several accounts).
 
+### Specialty resources (V4.148)
+- **What it is** — On a specialty card, "Protocols, equipment & tools" (`rm/js/research-resources.js`): the protocols (`links.protocol_ids`), bookable instruments (`links.equipment_ids`, the `equipment` collection), major inventory items (`links.inventory_ids`: kind item, category equipment or ≥ $5,000) and tools (`items` whose `research_card_ids` names the card) the capability runs on. The Facilities document can group its equipment by these links (`group_by: 'specialty'`).
+- **Avoid** — "equipment" for an inventory consumable, "project" for a tool (the Tools tab's items are both; say "tool"), storing a tool's id on the card (it changes when the tool is renamed).
+
+### Lab dates (V4.148)
+- **What it is** — The dates Lab Management knows (`rm/js/lab-deadlines.js`): an in-preparation or submitted grant's deadline, an awarded grant's end, a configured semester's start and end, and (V4.149) the admin's matched funding deadlines. Shown in Calendar › Upcoming Events and My Week; never written to anyone's calendar.
+- **Avoid** — "events" (they are not calendar events and are not synced to Google or Outlook), "deadlines" for award ends.
+
 ### Folded page
 - **What it is** — One of the eleven old pages that became a tab. Its file still exists: opened on its own it moves to its tab; inside a frame it is how the tab shows it. Its old page id is read as the tab's (`firebridge.canonicalPageId`).
 - **Avoid** — "retired page", "deprecated page" (it is still served, and still the code behind its tab).

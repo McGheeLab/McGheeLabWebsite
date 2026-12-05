@@ -601,6 +601,8 @@
             sectionCombine(f, canEdit) +
             (f.level === 'output' || f.level === 'aim' ? sectionOutputs(f, canEdit) : '') +
             sectionChildren(f, canEdit) +
+            // V4.148 — a specialty lists the protocols, equipment and tools it runs on (research-resources.js).
+            (window.RESEARCH_RESOURCES ? RESEARCH_RESOURCES.sectionHtml(f, canEdit) : '') +
             sectionTheme(f, canEdit) +
             sectionTrainings(f, canEdit) +
             sectionPeople(f, canEdit) +
@@ -622,6 +624,7 @@
       RESEARCH_ROADMAP.hydrateSection(root, f, state);
     }
     mountNotebooks(f);
+    if (window.RESEARCH_RESOURCES) RESEARCH_RESOURCES.hydrate(root, f);   // V4.148
   }
 
   /* V3.600 — the experiment → analysis → figure roadmap. Aim and output
@@ -1113,6 +1116,7 @@
     if (act === 'edit') { if (window.RESEARCH_COMPOSER) RESEARCH_COMPOSER.openEdit(detail, afterMutation); return; }
     if (act === 'edit-overview') { if (window.RESEARCH_COMPOSER) RESEARCH_COMPOSER.openOverview(detail, afterMutation); return; }
     if (act === 'add-media') { if (window.RESEARCH_MEDIA) RESEARCH_MEDIA.openUploader(detail, afterMutation); return; }
+    if (act === 'edit-resources') { if (window.RESEARCH_RESOURCES) RESEARCH_RESOURCES.openEditor(detail, afterMutation); return; }   // V4.148
     if (act === 'edit-links') { if (window.RESEARCH_LINKS) RESEARCH_LINKS.openEditor(detail, state.foci, t.getAttribute('data-part'), afterMutation); return; }
     if (act === 'new-paper') { if (window.RESEARCH_CREATE) RESEARCH_CREATE.openPaper(detail, afterMutation); return; }
     if (act === 'link-outputs') { if (window.RESEARCH_LINKS) RESEARCH_LINKS.openOutputLinker(detail, state.foci, afterMutation); return; }

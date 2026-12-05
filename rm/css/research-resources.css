@@ -1,0 +1,24 @@
+/* research-resources.css — V4.148: a specialty card's "Protocols, equipment & tools" section and its picker
+ * (rm/js/research-resources.js). Tokens only, so light and dark both follow. */
+
+.rr-group { margin: 0 0 var(--sp-2); }
+.rr-group h4 {
+  margin: var(--sp-2) 0 4px; font-size: var(--fs-xs); color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: .03em;
+}
+.rr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.rr-item { display: flex; align-items: baseline; gap: 6px; font-size: var(--fs-sm); line-height: 1.4; min-width: 0; flex-wrap: wrap; }
+.rr-item > svg { width: 16px; height: 16px; flex: none; align-self: center; color: var(--text-muted); }
+.rr-item > a, .rr-item > span { line-height: 1.4; }
+.rr-item a { color: var(--primary); text-decoration: none; overflow-wrap: anywhere; }
+.rr-item a:hover { text-decoration: underline; }
+.rr-note { color: var(--text-muted); font-size: var(--fs-xs); }
+.rr-warn { color: var(--amber); font-weight: 600; }
+
+.rr-intro { margin: 0 0 var(--sp-2); color: var(--text-muted); font-size: var(--fs-sm); }
+.rr-filter {
+  width: 100%; box-sizing: border-box; margin: 0 0 var(--sp-2); padding: 6px 9px; font: inherit;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text);
+}
+.rr-choices { max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; }
+.rr-choices .rf-check[hidden] { display: none; }

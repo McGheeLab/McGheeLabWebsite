@@ -1061,3 +1061,20 @@ details.md-oc-attach[open] > summary::before { content: '－'; }
   padding: var(--sp-2) var(--sp-4) var(--sp-4);
   box-shadow: 0 -10px 12px -10px rgba(0,0,0,.25);
 }
+
+/* V4.148 — the lab's dates from Lab Management (grant deadlines, award ends, semester start and end). */
+.md-lab-dl {
+  display: flex; align-items: center; gap: 6px; padding: 3px var(--sp-2); border-radius: 8px;
+  background: var(--surface); border: 1px dashed var(--amber); color: var(--text); text-decoration: none;
+  font-size: var(--fs-xs); min-width: 0;
+}
+.md-lab-dl svg { width: 14px; height: 14px; flex: none; color: var(--amber); }
+.md-lab-dl:hover { border-style: solid; }
+.md-lab-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-lab-when { color: var(--text-muted); }
+.md-mo-lab { display: block; border: 1px dashed var(--amber); background: var(--surface); }
+.md-mo-lab svg { width: 10px; height: 10px; vertical-align: -1px; color: var(--amber); }
+.md-lab-strip { display: grid; gap: 4px; margin: var(--sp-2) 0; }
+.md-lab-strip-h { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+.md-lab-strip-h svg { width: 14px; height: 14px; }
+

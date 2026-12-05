@@ -45,6 +45,8 @@
 }
 
 .grantdoc-toolbar .grantdoc-spacer { flex: 1 1 auto; }
+/* V4.148 — Facilities: "Group equipment by" (Type | Research specialty). */
+.grantdoc-toolbar .grantdoc-groupby { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted, #555); }
 
 .grantdoc-toolbar select,
 .grantdoc-toolbar input[type="text"] {

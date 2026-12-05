@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (12 changes — ready to push)
+## Pending (13 changes — ready to push)
+- **What each specialty runs on, and the lab's dates in your calendar (V4.148).** A specialty on the research map now lists the protocols, equipment and tools it uses. The Facilities document can group equipment by specialty. Grant deadlines, award end dates and the semester's start and end now appear in the Calendar's Upcoming Events and in My Week. In the CV editor, From Lab Management adds the awarded grants and published manuscripts you are on that your CV does not list yet.
 - **Grants, and current & pending support (V4.147).** Lab Management › Grant writing › Grants now lists every grant by where it stands and when it is due, with its draft, its people and its animal and human-subjects protocols, which turn amber two months before they expire. + New grant also starts its draft in the Manuscript Builder. A new Current & pending tab lists, for any grant you are on, what SciENcv's Current and Pending Support form asks, ready to copy.
 - **The lab's vision and this semester's foci (V4.146).** Lab Management now opens on Vision & semester: the lab's vision and its goals for five years, this year and this semester, and the research-map cards that are this semester's foci, each with who is working on it, how their weeks went and what is in their way. In your PMR, a barrier can now say which focus it holds up. The research map is the next tab.
 - **Lab Management: one page instead of eleven (V4.145).** Research, Outputs, Projects, Topics, Grants, Biosketches, Facilities and the finance pages are now tabs of one Lab Management page: the research map, Grant writing, Topics, Tools and Finances. Old links and bookmarks open the right tab. Students find Receipts under Finances.

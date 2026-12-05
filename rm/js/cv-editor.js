@@ -394,6 +394,7 @@
       bar.appendChild(CV_ONBOARDING.healthChip(onboardingCtx()));
     }
     bar.appendChild(mkBtn('Pull from library', openLibraryPull, '#b45309', 'books'));
+    if (typeof CV_LAB_PULL !== 'undefined') bar.appendChild(mkBtn('From Lab Management', openLabPull, '#0f766e', 'compass'));   // V4.148
     bar.appendChild(mkBtn('⊕ ORCID sync',     openORCIDDialog,  '#059669'));
     bar.appendChild(mkBtn('⇓ Import BibTeX',   openBibTeXDialog, '#2563eb'));
     bar.appendChild(mkBtn('↻ Refresh citations', runCitationRefresh, '#7c3aed'));
@@ -1057,6 +1058,13 @@
       profileName: name,
       onDone: render,
     });
+  }
+
+  /* V4.148 — awarded grants and published manuscripts from Lab Management that this CV lacks (cv-lab-pull.js). */
+  function openLabPull() {
+    if (!firebridge.isReady()) { notSignedIn(); return; }
+    if (typeof CV_LAB_PULL === 'undefined') return;
+    CV_LAB_PULL.open({ getDoc: function () { return state.doc; }, save: savePayload, onDone: render });
   }
 
   function openORCIDDialog() {

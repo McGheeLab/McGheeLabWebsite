@@ -73,6 +73,21 @@ async function renderOutlookEvents() {
     return;
   }
 
+  // V4.148 — the lab's dates (grant deadlines, award ends, semester start and end) from Lab Management, merged into
+  // the same day groups. Their own read; a failure leaves the calendar as it was.
+  if (window.LAB_DEADLINES) {
+    try {
+      const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+      const pad = (n) => String(n).padStart(2, '0');
+      const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      const lab = await LAB_DEADLINES.load({ from: ymd(t0), to: ymd(new Date(t0.getTime() + 89 * 86400_000)) });
+      lab.forEach((x, i) => events.push({
+        id: 'lab-' + i, title: x.title, start: x.date, end: '', all_day: true, location: '', recurring: false,
+        lab: { kind: x.kind, label: x.label, url: x.url },
+      }));
+    } catch (e) { /* the calendar's own events still show */ }
+  }
+
   if (events.length === 0) {
     content.innerHTML = '<div class="empty-state">No upcoming events in the next 90 days.<br><small style="color:#6b7280">If you haven\'t connected Google Calendar yet, authorize from the email-review page.</small></div>';
     return;
@@ -161,6 +176,19 @@ function renderOutlookRows() {
 }
 
 function renderOutlookEventHtml(ev, showDate) {
+  if (ev.lab) {
+    // V4.148 — a Lab Management date: all day, labelled, and opens its card.
+    const dateStr = showDate && ev.start
+      ? new Date(ev.start + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' · '
+      : '';
+    return `<div class="outlook-event outlook-event-lab" data-lab-kind="${escapeCalHtml(ev.lab.kind)}">
+    <div class="outlook-event-time">${dateStr}All day</div>
+    <div class="outlook-event-details">
+      <div class="outlook-event-title"><span class="chip chip-muted" style="font-size:10px">Lab · ${escapeCalHtml(ev.lab.label)}</span>
+        ${ev.lab.url ? `<a href="${escapeCalHtml(ev.lab.url)}">${escapeCalHtml(ev.title || '')}</a>` : escapeCalHtml(ev.title || '')}</div>
+    </div>
+  </div>`;
+  }
   const timeStr = ev.all_day
     ? 'All day'
     : new Date(ev.start).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
