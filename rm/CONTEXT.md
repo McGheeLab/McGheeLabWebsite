@@ -141,6 +141,10 @@
 - **What it is** — Lab Management › Grant writing › Grants (`rm/js/lab-grants.js`): every grant card grouped by its manual status (Proposals, In preparation, Submitted, Awarded, Completed) and ordered by deadline or period end, with its Manuscript Builder draft, people and IACUC/IRB protocols (`links.compliance_ids`). For the admin only, the accounts that pay for it (`grant_meta.account_numbers`) and each pot's standing from the **monthly summary**.
 - **Avoid** — "grant list" (the V4.145 rail it replaced), "grant builder" (the old `grant-builder.html` editor of `grantDrafts`).
 
+### Feeder grant (V4.150)
+- **What it is** — A grant whose results are meant to carry a larger one: a pilot award whose data become an R01's preliminary data. The feeder names the larger grant in `links.feeds_grant_ids`; the larger grant's feeders are derived (`RESEARCH_DATA.feedersOf`). Grants rows and the grant review say "Feeds into …" and "Feeder grant: …"; the admin sets it under Details.
+- **Avoid** — "child grant" or "sub-award" (a feeder is its own grant, not part of the larger one; a child of a grant is an aim or output, `links.grant_ids`), "parent grant".
+
 ### Current & pending (on Lab Management)
 - **What it is** — Grant writing › Current & pending (`?tab=grants&sub=support`): for one person, the fields of the Current and Pending (Other) Support Common Form for every approved grant card they are on (in `member_uids`, in `member_effort`, or its creator) — awarded = Current, submitted = Pending, in preparation only when ticked — in the form's order, each with a copy button. Person-months come from `member_effort: { uid: { pm: [per budget period], overlap } }`. A worksheet for typing into SciENcv; NIH and NSF accept only SciENcv's certified PDF.
 - **Avoid** — "Other Support document", "C&P export" (nothing here is the submitted form), "effort %" (the form takes person-months).

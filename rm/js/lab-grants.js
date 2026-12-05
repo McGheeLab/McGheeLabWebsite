@@ -22,9 +22,15 @@
  *   The grant's review page (research-grant-review.js) gets the same
  *   protocols and money line through LAB_GRANTS.fillReview(section, grant).
  *
+ *   V4.150 — feeder grants: a grant names the larger grants it is meant to
+ *   carry (a pilot award and the R01 its data prepare). Its row and its
+ *   review say "Feeds into …"; the larger grant's say "Feeder grant: …".
+ *   The admin sets it under Details. RESEARCH_DATA.feedsInto / feedersOf.
+ *
  * Data (admin-written, on the grant card; the existing researchFoci rule):
  *   grant_meta.account_numbers[]   the admin's Grant accounts rows, by number
  *   links.compliance_ids[]         compliance docs (IACUC / IRB)
+ *   links.feeds_grant_ids[]        V4.150: the grants this one feeds
  *   grant_meta.amount_total        USD, the whole period, indirect included
  *   grant_meta.major_goals         overall objectives, ≤ 1500 characters
  *   grant_meta.place_of_performance
@@ -294,6 +300,21 @@
     return shown + (uids.length > 4 ? '<span class="lg-more">+' + (uids.length - 4) + '</span>' : '');
   }
 
+  /* V4.150 — the grants this one feeds, and the grants that feed it. Both
+   * read the map's cards, so a grant that is not on the map is not named. */
+  function feedsHtml(f) {
+    var map = state.map || window.RESEARCH_MAP || null;
+    var all = map ? (map.foci || map.all || []) : [];
+    var into = RD.feedsInto(f, all), from = RD.feedersOf(f, all);
+    if (!into.length && !from.length) return '';
+    function link(g) { return '<a href="' + fociUrl(g.id) + '">' + esc(titleOf(g)) + '</a>'; }
+    return '<div class="lg-feeds">' +
+      (into.length ? '<span class="lg-feeds-into">' + icon('arrow-turn-right-up') + ' Feeds into ' + into.map(link).join(', ') + '</span>' : '') +
+      (from.length ? '<span class="lg-feeds-from">' + icon('arrow-turn-down-right') + ' Feeder grant' + (from.length > 1 ? 's' : '') + ': ' +
+        from.map(function (g) { return link(g) + ' ' + statusPill(g); }).join(', ') + '</span>' : '') +
+    '</div>';
+  }
+
   /* One chip per protocol on the grant. */
   function complianceHtml(f, today) {
     var ids = ((f.links || {}).compliance_ids || []);
@@ -368,6 +389,7 @@
       '<div class="lg-row-main">' +
         '<a class="lg-title" href="' + fociUrl(f.id) + '"><span class="lg-icon">' + iconOf(f) + '</span><span>' + esc(titleOf(f)) + '</span></a> ' + statusPill(f) +
         '<div class="lg-agency">' + esc([gmOf(f).agency, gmOf(f).mechanism].filter(Boolean).join(' · ') || 'Agency not set') + '</div>' +
+        feedsHtml(f) +
       '</div>' +
       '<div class="lg-cell lg-when"><span class="lg-label">When</span>' + whenHtml(f, today) + '</div>' +
       '<div class="lg-cell lg-draft"><span class="lg-label">Draft</span>' + draftHtml(f) + '</div>' +
@@ -584,6 +606,10 @@
     var links = f.links || {};
     var accts = gm.account_numbers || [];
     var comp = links.compliance_ids || [];
+    var feeds = links.feeds_grant_ids || [];
+    // V4.150 — what it may feed: every other grant on the map but the ones that already feed it.
+    var feeders = RD.feedersOf(f, grants()).map(function (g) { return g.id; });
+    var feedable = grants().filter(function (g) { return g.id !== f.id && feeders.indexOf(g.id) === -1; });
     var projects = (state.money && state.money.projects) || [];
     var people = [];
     function addP(u) { if (u && people.indexOf(u) === -1) people.push(u); }
@@ -653,6 +679,16 @@
                   return '<label class="rf-inline-check"><input type="checkbox" data-lg-acct value="' + esc(n) + '" checked> <code>' + esc(n) + '</code> <span class="lg-muted">(no longer in Grant accounts)</span></label>';
                 })).join('') + '</div>'
               : '<p class="lg-muted">No accounts yet. Add them on Finances › Grant accounts.</p>') +
+          '</fieldset>' +
+          '<fieldset class="rf-template"><legend>Feeds into</legend>' +
+            '<p class="lg-muted lg-feeds-hint">The larger grants this one is meant to carry, such as the R01 a pilot award prepares.</p>' +
+            (feedable.length
+              ? '<div class="lg-ticks">' + feedable.map(function (g) {
+                  var meta = [gmOf(g).agency, gmOf(g).mechanism].filter(Boolean).join(' · ');
+                  return '<label class="rf-inline-check"><input type="checkbox" data-lg-feeds value="' + esc(g.id) + '"' + (feeds.indexOf(g.id) !== -1 ? ' checked' : '') + '> ' +
+                    esc(titleOf(g)) + (meta ? ' <span class="lg-muted">' + esc(meta) + '</span>' : '') + '</label>';
+                }).join('') + '</div>'
+              : '<p class="lg-muted">No other grant on the map.</p>') +
           '</fieldset>' +
           '<fieldset class="rf-template"><legend>IACUC and IRB protocols</legend>' +
             ((state.compliance || []).length
@@ -733,6 +769,7 @@
       if (bad) { showErr(bad); return; }
       var acctNums = Array.prototype.map.call(m.body.querySelectorAll('[data-lg-acct]:checked'), function (el) { return el.value; });
       var compIds = Array.prototype.map.call(m.body.querySelectorAll('[data-lg-comp]:checked'), function (el) { return el.value; });
+      var feedIds = Array.prototype.map.call(m.body.querySelectorAll('[data-lg-feeds]:checked'), function (el) { return el.value; });
       var patch = { member_effort: effort };
       var gmNext = { account_numbers: acctNums, amount_total: amt, major_goals: obj, place_of_performance: place };
       if (f.grant_meta && typeof f.grant_meta === 'object') {
@@ -740,8 +777,8 @@
       } else {
         patch.grant_meta = Object.assign({ target_deadline: 'TBD' }, gmNext);
       }
-      if (f.links && typeof f.links === 'object') patch['links.compliance_ids'] = compIds;
-      else patch.links = { compliance_ids: compIds };
+      if (f.links && typeof f.links === 'object') { patch['links.compliance_ids'] = compIds; patch['links.feeds_grant_ids'] = feedIds; }
+      else patch.links = { compliance_ids: compIds, feeds_grant_ids: feedIds };
       var btn = m.body.querySelector('[data-lg-d="save"]');
       btn.disabled = true; showErr('');
       try {
@@ -860,7 +897,8 @@
     start();
     if (!state.member) { sec.remove(); return; }
     var hasComp = ((grant.links || {}).compliance_ids || []).length > 0;
-    if (!hasComp && !state.isAdmin) { sec.remove(); return; }
+    var feeds = feedsHtml(grant);   // V4.150 — shown to every lab member
+    if (!hasComp && !feeds && !state.isAdmin) { sec.remove(); return; }
     sec.innerHTML = '<h2>Funding &amp; compliance</h2><p class="rf-empty-sm">Loading…</p>';
     await Promise.all([hasComp ? loadCompliance() : null, state.isAdmin ? loadMoney([grant]) : null]);
     if (!sec.isConnected) return;
@@ -869,7 +907,7 @@
     sec.innerHTML = '<div class="rf-sec-head"><h2>' + icon('banknotes') + ' Funding &amp; compliance</h2>' +
       (state.isAdmin ? '<button type="button" class="rf-btn rf-btn-sm" data-lg-act="details" data-id="' + esc(grant.id) + '">' + icon('pencil-square') + ' Details</button>' : '') +
       '</div>' +
-      '<div class="lg-extra lg-review">' + (comp ? '<div class="lg-chips">' + comp + '</div>' : '') +
+      '<div class="lg-extra lg-review">' + feeds + (comp ? '<div class="lg-chips">' + comp + '</div>' : '') +
         (mon || (state.isAdmin ? '<p class="lg-muted">No account linked. Use Details to link one, and to fill in what Current &amp; pending needs.</p>' : '')) +
       '</div>';
     if (!sec._lgWired) { sec._lgWired = true; sec.addEventListener('click', onClick); }

@@ -25,6 +25,7 @@
  *   E. + New grant and Start the draft make the draft with no dialog;
  *   F. a student: no money, no Details, no picker, no finance reads; the protocols still show;
  *   G. the grant review's Funding & compliance section;
+ *   K. V4.150 feeder grants: "Feeds into" / "Feeder grant" on the rows and the review, set under Details;
  *   J. Finances › Grant accounts: the monthly summary refused when it is not the exporter's shape (nothing saved),
  *      saved when it is, shown as a table and on the account it covers, kept across a reload, removed;
  *   H. phone width: nothing overflows; I. no uncaught error.
@@ -85,6 +86,7 @@ const STUB = `
     member_effort: { admin: { pm: [1.2, 1.2, 1.2], overlap: '' }, stuA: { pm: [6, 6, 6], overlap: '' } } });
   grant('g2', { title: 'CAREER award', status: 'submitted', one_liner: 'A career of measuring cells',
     grant_meta: { agency: 'NSF', mechanism: 'CAREER', target_deadline: day(-3), period_start: (thisYear + 1) + '-07-01', period_end: (thisYear + 6) + '-06-30' },
+    links: { concept_ids: ['k1'], feeds_grant_ids: ['g1'] },   // V4.150: a feeder of g1
     member_uids: ['stuA'] });
   grant('g3', { title: 'DoD idea', grant_meta: { agency: 'DoD', target_deadline: day(10) } });
   grant('g4', { title: 'Foundation ask', grant_meta: { agency: 'Foundation', target_deadline: day(100) } });

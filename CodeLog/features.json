@@ -532,7 +532,7 @@
    "id": "rm.lab-grants",
    "name": "Grant pipeline and Current & pending",
    "side": "rm",
-   "summary": "V4.147: Lab Management › Grant writing. Grants: every grant card by status and deadline, with its draft, people and IACUC/IRB protocols (60-day expiry warning); for the admin, the linked accounts and each pot's balance, burn and runway from the monthly summary; + New grant makes the card and its Manuscript Builder draft together. Current & pending: per person, the SciENcv Current and Pending (Other) Support Common Form fields for every grant they are on, with copy buttons. Finances › Grant accounts takes the no-names monthly summary exported from LabManagement/Budgets (finance-summary.js validates its shape; stored in the uploader's own userData).",
+   "summary": "V4.147: Lab Management › Grant writing. Grants: every grant card by status and deadline, with its draft, people and IACUC/IRB protocols (60-day expiry warning); for the admin, the linked accounts and each pot's balance, burn and runway from the monthly summary; + New grant makes the card and its Manuscript Builder draft together. Current & pending: per person, the SciENcv Current and Pending (Other) Support Common Form fields for every grant they are on, with copy buttons. Finances › Grant accounts takes the no-names monthly summary exported from LabManagement/Budgets (finance-summary.js validates its shape; stored in the uploader's own userData). V4.150: feeder grants — a grant names the larger grants it feeds (links.feeds_grant_ids; feeders derived by RESEARCH_DATA.feedersOf), shown on the rows and the grant review, set under Details; scripts/seed_grant_card.js puts a grant on the map from a card file kept beside the proposal (first use: the UACC IPA, a feeder of the CRC R01).",
    "keywords": [
     "grant",
     "pipeline",
@@ -547,7 +547,10 @@
     "account",
     "balance",
     "runway",
-    "monthly summary"
+    "monthly summary",
+    "feeder grant",
+    "feeds into",
+    "pilot award"
    ],
    "paths": [
     "rm/js/lab-grants.js",
@@ -555,7 +558,9 @@
     "rm/js/finance-summary.js",
     "scripts/tests/lab-grants-rules.test.mjs",
     "scripts/tests/finance-summary.test.mjs",
-    "scripts/tests/v4147-lab-grants.*.mjs"
+    "scripts/tests/v4147-lab-grants.*.mjs",
+    "scripts/seed_grant_card.js",
+    "scripts/tests/seed-grant-card.test.mjs"
    ],
    "extends": "rm.lab-management",
    "related": [

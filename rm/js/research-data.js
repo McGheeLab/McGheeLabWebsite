@@ -34,7 +34,8 @@
  *     links: { specialty_ids[], concept_ids[], grant_ids[], aim_ids[],
  *              output_ids[], theme_id,
  *              draft_refs:[{id,title,kind}], patents:[{…}], training_slugs[],     // V3.548, V3.717
- *              protocol_ids[], equipment_ids[], inventory_ids[] },            // V4.148: on SPECIALTY cards
+ *              protocol_ids[], equipment_ids[], inventory_ids[],            // V4.148: on SPECIALTY cards
+              feeds_grant_ids[] },                                         // V4.150: on GRANT cards (feedsInto)
  *     grant_meta: { agency, mechanism, submit_to, submission_url,
  *                   target_deadline, scope_html, promoted_draft_id,
  *                   award_number, period_start, period_end },           // V3.717: on GRANT cards
@@ -256,6 +257,8 @@
     d.links.protocol_ids = Array.isArray(d.links.protocol_ids) ? d.links.protocol_ids : [];
     d.links.equipment_ids = Array.isArray(d.links.equipment_ids) ? d.links.equipment_ids : [];
     d.links.inventory_ids = Array.isArray(d.links.inventory_ids) ? d.links.inventory_ids : [];
+    // V4.150 — on a GRANT card: the larger grants it feeds (feedsInto / feedersOf).
+    d.links.feeds_grant_ids = Array.isArray(d.links.feeds_grant_ids) ? d.links.feeds_grant_ids : [];
     d.grant_meta = d.grant_meta || null;
     /* V3.721 — on a GRANT card: where its bibliography comes from,
      * { kind:'draft_citations', draft_id }. Never the list itself — the
@@ -441,6 +444,28 @@
       if (hit) out.push(x);
     });
     return out;
+  }
+
+  /* V4.150 — feeder grants. A grant whose results are meant to carry a
+   * larger one (a pilot award whose data become an R01's preliminary data)
+   * names that grant in links.feeds_grant_ids. Like every parent list, the
+   * larger grant's feeders are DERIVED by scanning, never stored on it. This
+   * is deliberately not links.grant_ids: that key makes a card a child of the
+   * grant (childrenOf, grantIdsForCard), which would fold the pilot's own
+   * aims and people into the R01's review. Both return grant cards only, in
+   * the order of allFoci, and never the card itself. */
+  function feedsInto(card, allFoci) {
+    if (!card || card.level !== 'grant') return [];
+    var ids = ((card.links || {}).feeds_grant_ids || []);
+    return (allFoci || []).filter(function (x) {
+      return x.level === 'grant' && x.id !== card.id && ids.indexOf(x.id) !== -1;
+    });
+  }
+  function feedersOf(card, allFoci) {
+    if (!card || card.level !== 'grant') return [];
+    return (allFoci || []).filter(function (x) {
+      return x.level === 'grant' && x.id !== card.id && ((x.links || {}).feeds_grant_ids || []).indexOf(card.id) !== -1;
+    });
   }
 
   /* ── reads ──────────────────────────────────────────────────── */
@@ -662,6 +687,8 @@
     childrenOf: childrenOf,
     grantIdsForCard: grantIdsForCard,
     cardsUnderGrant: cardsUnderGrant,
+    feedsInto: feedsInto,
+    feedersOf: feedersOf,
     slugify: slugify,
     newId: newId,
     esc: esc,

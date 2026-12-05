@@ -4,6 +4,44 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.150] — 2026-12-04 — Feeder grants, and the UACC IPA on the map
+
+Plan: [CodeLog/ClaudesPlan/V4.150_feeder_grants.md](../ClaudesPlan/V4.150_feeder_grants.md). Alex: "add the UACC IPA
+as a submitted grant in Lab Management and make it a grant writing document, also add this as a feeder grant for the
+CRC R01 source and sink grant". No rules change.
+
+### Added
+- **Feeder grants.** A grant card names the larger grants it is meant to carry in `links.feeds_grant_ids[]` (a pilot
+  award and the R01 its data prepare); the larger grant's feeders are derived by scanning
+  (`RESEARCH_DATA.feedsInto` / `feedersOf`), never stored on it. Not `links.grant_ids`, which would make the pilot a
+  child of the R01 and roll its aims and people into the R01's review.
+- Lab Management › Grant writing › Grants: under a grant's funder line, "Feeds into <grant>" and "Feeder grant:
+  <grant> <status>", linked. The grant's review shows the same lines in Funding & compliance, for every lab member
+  (the section now stays for a member when the grant has such links and no protocols).
+- Details (admin): a **Feeds into** list of every other grant on the map, except the ones that already feed this one;
+  saved in the same single update as the rest of Details.
+- `scripts/seed_grant_card.js` (Alex runs it): puts a grant written outside RM on the map from a **card file** — the
+  grant card in any status, its aims, its builder draft (found by title, its status set), the grant it feeds (the card
+  file's match rules, else `--feeds`) and that grant's concepts. The card file is checked strictly and a wrong one
+  writes nothing. Dry run by default; `--commit` writes; idempotent; emulator-only when `FIRESTORE_EMULATOR_HOST` is
+  set. Card files carry a proposal's text and stay in the Writing repository, beside the proposal; this repository is
+  public. First use: the UACC IPA (submitted 2026-12-01) as a feeder of the CRC R01, from
+  `Writing/grants/UACC IPA Source-Sink/rm/grant_card.json`, with the proposal imported as its grant-writing document
+  from the paper bundle beside it.
+
+### Changed
+- `rm/js/research-data.js` (`links.feeds_grant_ids` normalized), `rm/js/lab-grants.js`, `rm/css/lab-grants.css`.
+  `sw.js` 1121.
+
+### Tests
+- `scripts/tests/v4147-lab-grants.*`: section K (10 checks: both lines on the rows, Details' list leaves out the grant
+  itself and its feeders, tick and untick store in one write, the other links kept, a student sees a feeder's line on
+  its review); 91 passed.
+- New `scripts/tests/seed-grant-card.test.mjs` (emulator, 31 checks, a made-up card file): seven ways a card file is
+  refused; the dry run writes nothing; `--commit` makes the cards, links and draft status; a second run changes
+  nothing; how the grant it feeds and the draft are found or refused; `--no-draft` / `--draft`; a card that exists
+  gains only the links; the UACC IPA's real card file when it is beside the repo, pass or fail only.
+
 ## [V4.149] — 2026-12-05 — Lab Management: funding opportunities from Grant Explorer (phase 5)
 
 Plan: [CodeLog/ClaudesPlan/V4.149_lab_funding.md](../ClaudesPlan/V4.149_lab_funding.md) (phase 5, the last, of

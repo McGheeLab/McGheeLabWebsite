@@ -140,6 +140,42 @@ export default async function run(page) {
     await waitFor(() => document.querySelectorAll('[data-lg-grant="g1"] .lg-chips .lg-chip').length === 1, null, 5000);
     check('C the row redraws: one protocol now', (await texts(row('g1') + ' .lg-chips .lg-chip')).length === 1);
 
+    /* K — feeder grants (V4.150): g2 (CAREER award) feeds g1 (R01 tissue mechanics) */
+    const k2 = await text(row('g2') + ' .lg-feeds');
+    check('K a feeder\'s row says what it feeds, linked to it', /Feeds into R01 tissue mechanics/.test(k2 || '') &&
+      await page.evaluate((s) => /research\.html\?id=g1$/.test((document.querySelector(s + ' .lg-feeds a') || { getAttribute: () => '' }).getAttribute('href') || ''), row('g2')), k2);
+    const k1 = await text(row('g1') + ' .lg-feeds');
+    check('K the larger grant\'s row names its feeder and the feeder\'s status', /Feeder grant: CAREER award submitted/.test(k1 || ''), k1);
+    check('K a grant that feeds nothing and is fed by nothing has no line', !(await page.evaluate((s) => !!document.querySelector(s + ' .lg-feeds'), row('g3'))));
+    await page.click(row('g1') + ' [data-lg-act="details"]');
+    await waitFor(() => !!document.querySelector('[data-lg-details]'), null, 6000);
+    const kf1 = await page.evaluate(() => Array.from(document.querySelectorAll('[data-lg-feeds]')).map((e) => e.value + (e.checked ? '*' : '')));
+    check('K Details offers every other grant but itself and the grants that feed it', kf1.indexOf('g1') === -1 && kf1.indexOf('g2') === -1 && kf1.indexOf('g3') !== -1 && kf1.indexOf('g8') !== -1 && !kf1.some((v) => /\*$/.test(v)), kf1);
+    await page.click('[data-lg-d="cancel"]');
+    await waitFor(() => !document.querySelector('[data-lg-details]'), null, 4000);
+    await page.click(row('g3') + ' [data-lg-act="details"]');
+    await waitFor(() => !!document.querySelector('[data-lg-details]'), null, 6000);
+    await page.check('[data-lg-feeds][value="g1"]');
+    let wk = (await counts()).writes;
+    await page.click('[data-lg-d="save"]');
+    await waitFor(() => !document.querySelector('[data-lg-details]'), null, 6000);
+    const g3k = await stored('researchFoci/g3');
+    check('K ticking a grant under Details stores it, in one write, the card\'s links kept', JSON.stringify(g3k.links.feeds_grant_ids) === '["g1"]' &&
+      JSON.stringify(g3k.links.concept_ids) === '["k1"]' && (await counts()).writes - wk === 1, g3k.links);
+    check('K the larger grant now lists both feeders', await waitFor(() => /Feeder grants: CAREER award submitted, DoD idea in_preparation/.test(
+      ((document.querySelector('[data-lg-grant="g1"] .lg-feeds') || {}).textContent || '').replace(/\s+/g, ' ')), null, 5000), await text(row('g1') + ' .lg-feeds'));
+    await page.click(row('g2') + ' [data-lg-act="details"]');
+    await waitFor(() => !!document.querySelector('[data-lg-details]'), null, 6000);
+    check('K Details shows what a grant feeds, ticked', await page.evaluate(() => !!document.querySelector('[data-lg-feeds][value="g1"]:checked')));
+    await page.uncheck('[data-lg-feeds][value="g1"]');
+    await page.click('[data-lg-d="save"]');
+    await waitFor(() => !document.querySelector('[data-lg-details]'), null, 6000);
+    const g2k = await stored('researchFoci/g2');
+    check('K unticking it removes it: the feeder\'s line goes, the larger grant keeps the other feeder', JSON.stringify(g2k.links.feeds_grant_ids) === '[]' &&
+      await waitFor(() => !document.querySelector('[data-lg-grant="g2"] .lg-feeds') &&
+        /Feeder grant: DoD idea/.test(((document.querySelector('[data-lg-grant="g1"] .lg-feeds') || {}).textContent || '').replace(/\s+/g, ' ')), null, 5000), g2k.links);
+    const wAfterK = (await counts()).writes;   // C's one write and K's two
+
     /* D — Current & pending */
     await page.click('[data-lm-subtab="support"]');
     check('D Current & pending opens, its address says so', await waitFor(() => /sub=support/.test(location.search) && !!document.querySelector('#lm-grants-support-root .lg-support'), null, 6000));
@@ -181,7 +217,7 @@ export default async function run(page) {
     check('D Ana: the award and the submitted one; not her own undecided proposal; the tick reset', JSON.stringify(stuCur) === '["g1","g2"]', stuCur);
     check('D Ana\'s own person-months', /Year \d{4}: 6\.00/.test(await text(cp('g1') + ' .lg-cp-f:nth-child(9) dd')));
     c = await counts();
-    check('D the picker read the users list once; nothing written', c.api.filter((r) => r === 'lab/users.json').length === 1 && c.writes === 1 + w0, c.api);
+    check('D the picker read the users list once; nothing written', c.api.filter((r) => r === 'lab/users.json').length === 1 && c.writes === wAfterK, c.api);
     if (SHOTS) await page.screenshot({ path: SHOTS + '/lg-support.png', fullPage: true });
 
     /* E — + New grant and Start the draft: the draft with the card, no dialog */
@@ -236,6 +272,18 @@ export default async function run(page) {
     await waitFor(() => !!window.__rev, null, 6000);
     const rev = await main(() => window.__rev);
     check('G a student: the grant\'s protocols; a grant without any has no section', /Funding & compliance/.test(rev.g1 || '') && /IACUC 2024-0101/.test(rev.g1 || '') && !/balance|Details/.test(rev.g1 || '') && rev.g3 === false, rev);
+    await main(() => {
+      window.__rev = null;
+      const s = document.createElement('section'); document.body.appendChild(s);
+      window.LAB_GRANTS.fillReview(s, window.RESEARCH_MAP.byId('g2')).then(() => {
+        window.__rev = { t: s.isConnected ? s.textContent.replace(/\s+/g, ' ') : null };
+        s.remove();
+      });
+      return 1;
+    });
+    await waitFor(() => !!window.__rev, null, 6000);
+    const revK = await main(() => window.__rev);
+    check('K a student: a feeder\'s review says what it feeds, though it has no protocols', /Feeds into R01 tissue mechanics/.test(revK.t || '') && !/balance|Details/.test(revK.t || ''), revK);
     await persona('admin', true);
     await open('?tab=grants');
     await settled();

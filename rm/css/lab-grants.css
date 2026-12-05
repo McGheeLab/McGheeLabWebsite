@@ -44,6 +44,15 @@
 .lg-title:hover { color: var(--primary); text-decoration: underline; }
 .lg-icon { display: inline-flex; }
 .lg-agency { color: var(--text-muted); font-size: var(--fs-xs); margin-top: 2px; }
+/* V4.150 — feeder grants: "Feeds into …" / "Feeder grant: …" under the agency line, and in the grant review */
+.lg-feeds { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: var(--fs-xs); color: var(--text-muted); margin-top: 3px; }
+.lg-feeds > span { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.lg-feeds svg { width: 14px; height: 14px; flex: none; }
+.lg-feeds a { color: var(--primary); text-decoration: none; overflow-wrap: anywhere; }
+.lg-feeds a:hover { text-decoration: underline; }
+.lg-feeds .rf-status { font-size: var(--fs-xs); }
+.lg-review .lg-feeds { font-size: var(--fs-sm); margin-top: 0; }
+.lg-feeds-hint { margin: 0 0 6px; font-size: var(--fs-xs); }
 .lg-due { display: inline-flex; align-items: center; gap: 4px; }
 .lg-when-rel { font-size: var(--fs-xs); }
 .lg-draft-link { color: var(--primary); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
