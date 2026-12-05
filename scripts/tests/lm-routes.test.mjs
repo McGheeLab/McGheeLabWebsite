@@ -121,6 +121,7 @@ eq(R.build('map', null, { outputs: '1' }), P + '?outputs=1', 'build All outputs:
 eq(R.build('vision'), P, 'build Vision: the bare page');
 eq(R.build('vision', null, { sem: 'sem-2027-spring' }), P + '?sem=sem-2027-spring', 'build Vision on a semester');
 eq(R.build('grants', 'biosketches'), P + '?tab=grants&sub=biosketches', 'build a sub');
+eq(R.build('grants', 'support'), P + '?tab=grants&sub=support', 'V4.147: Current & pending is a sub of Grant writing');
 eq(R.build('grants', 'receipts'), P + '?tab=grants', 'a sub of another tab is dropped');
 eq(R.build('tools', null, { item: 'i 1', bogus: 'x' }), P + '?tab=tools&item=i+1', 'build keeps only known keys');
 

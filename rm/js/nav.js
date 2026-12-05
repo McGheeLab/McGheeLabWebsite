@@ -176,7 +176,7 @@ const NAV_PAGE_DESCRIPTIONS = {
   // type for the pages that became tabs (research foci, outputs, projects,
   // biosketch, facilities, accounts, receipts…) so the palette still finds them.
   'research':                           'Lab Management — the lab’s vision and this semester’s foci, the research map (specialties, concepts, grants, aims, outputs), grant writing, topics, tools and finances, one page.',
-  'research__tab__grants':              'Lab Management › Grant writing — the lab\'s grants, biosketches, facilities documents.',
+  'research__tab__grants':              'Lab Management › Grant writing — the grant pipeline (deadlines, drafts, protocols, and the PI\'s accounts), Current & pending for SciENcv, biosketches, facilities documents.',
   'research__tab__topics':              'Lab Management › Topics — the lab\'s reading topics, synthesis notes and key labs, with bulk import.',
   'research__tab__tools':               'Lab Management › Tools — lab software, utilities and projects: members, repos, subtasks.',
   'library':                            'Captured papers (Chrome extension or PDF drop), tags, citations, the reader.',

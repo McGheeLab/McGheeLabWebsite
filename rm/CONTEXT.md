@@ -118,7 +118,7 @@
 ## Lab Management (V4.145)
 
 ### Lab Management
-- **What it is** — The one page (`rm/pages/research.html`) that holds the research map and the lab's running: tabs Vision & semester (V4.146, the first), Research map, Grant writing, Topics, Tools, Finances. Replaced the Research Foci, Outputs, Projects, Topics, Grants, Biosketches, Facilities Doc, Receipts & Budget, Grant Accounts, Budget and Analytics pages.
+- **What it is** — The one page (`rm/pages/research.html`) that holds the research map and the lab's running: tabs Vision & semester (V4.146, the first), Research map, Grant writing (Grants and Current & pending, V4.147; Biosketches; Facilities), Topics, Tools, Finances. Replaced the Research Foci, Outputs, Projects, Topics, Grants, Biosketches, Facilities Doc, Receipts & Budget, Grant Accounts, Budget and Analytics pages.
 - **Avoid** — "Research page" (it was renamed; the URL kept the old name), "dashboard" (that is the home page), "lab admin" (a separate nav group for procurement, travel, compliance).
 
 ### Tab / sub-tab (of Lab Management)
@@ -137,12 +137,24 @@
 - **What it is** — A research-map card the admin picked for a semester, with a one-line goal. It gathers the work beneath it: each student whose **semester focus** (Team Focus: `focusAreas` with `horizon: 'semester'`) sits on the card or below it on the map — the innermost picked card wins — with their weekly foci as marks, and the open PMR barriers tagged to it.
 - **Avoid** — "semester focus" for the lab's pick (that is a student's, in Team Focus), "priority", "goal" alone (the goal is the line under it).
 
+### Grant pipeline (V4.147)
+- **What it is** — Lab Management › Grant writing › Grants (`rm/js/lab-grants.js`): every grant card grouped by its manual status (Proposals, In preparation, Submitted, Awarded, Completed) and ordered by deadline or period end, with its Manuscript Builder draft, people and IACUC/IRB protocols (`links.compliance_ids`). For the admin only, the accounts that pay for it (`grant_meta.account_numbers`) and each pot's standing from the **monthly summary**.
+- **Avoid** — "grant list" (the V4.145 rail it replaced), "grant builder" (the old `grant-builder.html` editor of `grantDrafts`).
+
+### Current & pending (on Lab Management)
+- **What it is** — Grant writing › Current & pending (`?tab=grants&sub=support`): for one person, the fields of the Current and Pending (Other) Support Common Form for every approved grant card they are on (in `member_uids`, in `member_effort`, or its creator) — awarded = Current, submitted = Pending, in preparation only when ticked — in the form's order, each with a copy button. Person-months come from `member_effort: { uid: { pm: [per budget period], overlap } }`. A worksheet for typing into SciENcv; NIH and NSF accept only SciENcv's certified PDF.
+- **Avoid** — "Other Support document", "C&P export" (nothing here is the submitted form), "effort %" (the form takes person-months).
+
+### Monthly summary (finance)
+- **What it is** — `reports/rm_summary.json`, written by `LabManagement/Budgets/scripts/export_rm_summary.py` at the end of each monthly `update.py`: per **pot** of money (a fund: the ONR grant, the startup-side accounts), its account numbers, balance, spending per month, months left, when it runs out this fiscal year and the award end. No people, pay lines or account role text. Uploaded on Finances › Grant accounts, which accepts only that shape (`rm/js/finance-summary.js`), and stored at `userData/{uid}/financeSummary/current` (owner-only).
+- **Avoid** — "budget" (the Budget & burn rate tab is a different, per-user model), "the ledger" (the Budgets folder's raw rows, which never leave it), "account" for a pot (a pot can hold several accounts).
+
 ### Folded page
 - **What it is** — One of the eleven old pages that became a tab. Its file still exists: opened on its own it moves to its tab; inside a frame it is how the tab shows it. Its old page id is read as the tab's (`firebridge.canonicalPageId`).
 - **Avoid** — "retired page", "deprecated page" (it is still served, and still the code behind its tab).
 
 ### Framed tab
-- **What it is** — A tab that shows a folded page in a same-origin frame in embed mode (`window.name` `rm-embed-lm-<tab>[-<sub>]`), because the page's script is global and cannot share a document. Native tabs (the map, Grant writing › Grants) are drawn in the page itself.
+- **What it is** — A tab that shows a folded page in a same-origin frame in embed mode (`window.name` `rm-embed-lm-<tab>[-<sub>]`), because the page's script is global and cannot share a document. Native tabs (Vision & semester, the map, Grant writing › Grants and › Current & pending) are drawn in the page itself.
 - **Avoid** — "iframe page", "embedded page" (Split View and the workflow shell also embed pages; say *framed tab* for Lab Management's).
 
 ---

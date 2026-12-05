@@ -4,6 +4,94 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.147] — 2026-12-04 — Lab Management: the grant pipeline, Current & pending, and the monthly money summary (phase 3)
+
+Plan: [CodeLog/ClaudesPlan/V4.147_lab_grants_money.md](../ClaudesPlan/V4.147_lab_grants_money.md) (phase 3 of
+[V4.145_lab_management.md](../ClaudesPlan/V4.145_lab_management.md)). Alex: "all things related to grant writing" and
+"We need to add a finances section". Current & pending is a worksheet for SciENcv, not a document: NIH has accepted
+only SciENcv's certified PDF since May 8, 2026 (NOT-OD-26-079), and NSF before that.
+
+### Added
+- **Grant writing › Grants is a pipeline** (new `rm/js/lab-grants.js`, `window.LAB_GRANTS`; `rm/css/lab-grants.css`).
+  It replaces research.js's grant rail and reads the cards from research.js's own load (`RESEARCH_MAP`).
+  - The groups, in order: Proposals, In preparation, Submitted, Awarded, Completed. Within a group, rows sort by
+    deadline, or by period end for awarded and completed grants.
+  - Each row has the agency and mechanism, a deadline countdown or the period with "ends in N months", and the draft
+    with its live status, linking to the Manuscript Builder.
+  - Each row also has its people and its IACUC/IRB protocols (`links.compliance_ids`). A protocol chip turns amber 60
+    days before expiry and red once expired.
+  - Admin only: the accounts that pay for the grant (`grant_meta.account_numbers`) and, from the monthly summary, the
+    pot's balance, spending per month, months left, the month it runs out and the award end. An account in no pot
+    shows the receipts filed to it, labelled as receipts. An award without an account shows **Link an account**.
+  - **+ New grant** creates the card and its Manuscript Builder draft together. **Start the draft** does the same
+    for a grant without one. `RESEARCH_CREATE.promoteGrantIdea(card, onDone, {quiet: true})` skips the confirm
+    dialogs.
+- **Details** (admin), opened from a pipeline row, a Current & pending entry or the grant's review. One write
+  (`RESEARCH_DATA.update`, dotted paths, so the card's other fields are kept). It holds:
+  - the accounts, from the admin's Grant accounts list;
+  - the protocols;
+  - for Current & pending: total amount (`grant_meta.amount_total`), overall objectives (`major_goals`, ≤ 1500
+    characters, with a counter), place of performance (`place_of_performance`, default Tucson, AZ, USA), and
+    person-months per budget period with an overlap statement per person (`member_effort: { uid: { pm: [..],
+    overlap } }`).
+- **Grant writing › Current & pending** (`?tab=grants&sub=support`, `#lm-grants-support-root`):
+  - It covers every approved grant card the person is on: in `member_uids`, in `member_effort`, or its creator.
+    Awarded grants (and completed grants whose period is still running) are Current; submitted grants are Pending.
+    In-preparation grants are Pending only when ticked "include as pending".
+  - Each entry shows the Common Form's fields in its order with a copy button: title, status, award number, source,
+    place, start and end (MM/YYYY), total amount, person-months by year, overall objectives, overlap. Missing
+    required fields are marked. **Copy all** copies the list as text.
+  - The admin picks the person (`lab/users.json`); anyone else sees their own.
+- **Finances › Grant accounts: Monthly summary** (`rm/js/projects-grants.js` + new `rm/js/finance-summary.js`).
+  - **Upload monthly summary** takes `reports/rm_summary.json` from the Budgets folder. `FINANCE_SUMMARY.validate`
+    accepts only the exporter's keys at every level, so `people`, `lines`, `per_pay_period`, `role` or an account
+    name rejects the whole file, and it saves a clean copy.
+  - The file is stored through the new user route `finance/summary.json` (`userData/{uid}/financeSummary/current`,
+    owner-only).
+  - The panel shows a table per pot, and each account's card says where its pot stands. **Remove** deletes it.
+- The grant's review (`research-grant-review.js`) opens with **Funding & compliance**, filled by
+  `LAB_GRANTS.fillReview`: the protocols for everyone, plus the money and Details for the admin. The section is
+  removed when there is nothing to show.
+- Outside this repo, not deployed: `LabManagement/Budgets/scripts/export_rm_summary.py` is the last step of
+  `update.py` and writes `reports/rm_summary.json`, a list of fixed keys per pot. It refuses to write the file if any
+  text contains a word from a person's name. The folder's `CLAUDE.md` records the one exception to "nothing leaves".
+
+### Changed
+- `rm/js/lm-routes.js`: Grant writing gets the `support` sub-tab (Current & pending, `clipboard-document-list`),
+  after Grants.
+- `rm/js/lab-management.js`: a native sub-tab gets `#lm-<tab>-root` (the sub named like its tab) or
+  `#lm-<tab>-<sub>-root`.
+- `rm/js/research.js`: `renderGrantList` and its click wiring are gone. `RESEARCH_MAP` also carries `statusPill` and
+  `reload` (`afterMutation`), which lab-grants.js calls after it changes a card.
+- `rm/js/api-routes.js`: `finance/summary.json`.
+- `rm/pages/research.html` loads `finance-summary.js` and `lab-grants.js` (before `lab-management.js`) and
+  `lab-grants.css`. `rm/pages/projects-grants.html` loads `finance-summary.js` and `lab-grants.css`.
+- `rm/js/nav.js`: the Grant writing blurb. `sw.js` 1118.
+
+### Tests
+- New `scripts/tests/v4147-lab-grants.run.mjs` + `.browser.mjs` (82, headless Chromium, no Firebase). These run the
+  real `research-data.js`, `research-create.js`, `research-composer.js`, `finance-summary.js`, `lab-grants.js`,
+  `lab-management.js` and `projects-grants.js` over the fake Firestore and cover:
+  - the pipeline: groups and order, countdowns, drafts, people, protocol chips, and the pot and runway;
+  - receipts for an account in no pot, and the no-summary note;
+  - the reads, each once, and no listeners;
+  - Details: what is ticked, a column per year, the 1500 limit, one write, the card's other fields kept;
+  - Current & pending: Current, Pending and Being written; the fields in order; missing fields marked; the person
+    picker; the Copy all text;
+  - + New grant and Start the draft: no dialog;
+  - a student's view: no money, no Details, no finance reads;
+  - the review section;
+  - the upload: the projection file and a file with people refused, nothing saved; a good file saved clean, shown,
+    kept across a reload, removed;
+  - a 390 px screen.
+- New `scripts/tests/finance-summary.test.mjs` (23): the exporter's shape passes as a clean copy, each forbidden or
+  unknown key rejects it, accounts match with or without a sub-account suffix, and the real file beside the repo
+  validates. Only pass or fail is printed, never a value.
+- New `scripts/tests/lab-grants-rules.test.mjs` (Firestore emulator, 18; no rule changed). The monthly summary is
+  its owner's alone: not an admin's, a mentor's or a student's. Only the admin writes the new card fields, and lab
+  members read them. Lab members read protocols; guests do not.
+- `lm-routes.test.mjs` (116) and `v4145-lab-management` (60) cover the new sub-tab.
+
 ## [V4.146] — 2026-12-04 — Lab Management: Vision & semester (phase 2)
 
 Plan: [CodeLog/ClaudesPlan/V4.146_lab_vision_semester.md](../ClaudesPlan/V4.146_lab_vision_semester.md) (phase 2 of

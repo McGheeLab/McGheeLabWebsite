@@ -196,7 +196,8 @@ export default async function run(page) {
     /* N — Grant writing */
     await page.goto(B + P + '?tab=grants');
     await ready();
-    check('N Grants is the first sub-tab, drawn in the page', JSON.stringify(await subs()) === JSON.stringify(['grants*', 'biosketches', 'facilities']) &&
+    // V4.147 — Current & pending (lab-grants.js) is the second native sub-tab.
+    check('N Grants is the first sub-tab, drawn in the page', JSON.stringify(await subs()) === JSON.stringify(['grants*', 'support', 'biosketches', 'facilities']) &&
       await page.evaluate(() => { const g = document.getElementById('grants-stub'); return !!g && g.offsetParent !== null; }), await subs());
     check('N the address names it', await waitPath(/tab=grants&sub=grants$/), await path());
     await page.click('[data-lm-subtab="biosketches"]');

@@ -6,7 +6,8 @@
  *   ?tab=map        Research map — the research foci hub. ?id=<card> opens a card and
  *                   ?outputs=1 the "All outputs" table under it, without naming the tab,
  *                   so every card link stored before V4.146 still opens the map
- *   ?tab=grants     Grant writing — &sub=grants (default) | biosketches | facilities
+ *   ?tab=grants     Grant writing — &sub=grants (default) | support (Current & pending, V4.147)
+ *                   | biosketches | facilities
  *   ?tab=topics     Topics        — &theme=<id> passes through
  *   ?tab=tools      Tools         — &item=<id> passes through
  *   ?tab=finances   Finances      — &sub=accounts | budget | analytics | receipts
@@ -47,6 +48,7 @@
     { key: 'map', label: 'Research map', icon: 'compass', native: true, pass: ['id', 'outputs'] },
     { key: 'grants', label: 'Grant writing', icon: 'banknotes', subs: [
       { key: 'grants', label: 'Grants', icon: 'banknotes', native: true },
+      { key: 'support', label: 'Current & pending', icon: 'clipboard-document-list', native: true },
       { key: 'biosketches', label: 'Biosketches', icon: 'identification', src: '/rm/pages/grant-biosketch.html' },
       { key: 'facilities', label: 'Facilities', icon: 'building-office', src: '/rm/pages/grant-facilities.html' },
     ] },

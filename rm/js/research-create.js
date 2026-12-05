@@ -11,9 +11,13 @@
  *                                   the composer. Kept as a stable entry
  *                                   point; the standalone-idea path creates a
  *                                   grant card pre-linked to its concept.
- *   promoteGrantIdea(foci, onDone)— turn a grant card into a real
+ *   promoteGrantIdea(foci, onDone, opts)— turn a grant card into a real
  *                                   paper_type:'grant' draft in the builder,
  *                                   stamping grant_meta.promoted_draft_id.
+ *                                   opts.quiet (V4.147, Lab Management's
+ *                                   "+ New grant"): no confirm dialogs, no
+ *                                   offer to open the builder; resolves to the
+ *                                   draft row, or null when it failed.
  *
  * Paper/grant rows are appended to projects/papers.json exactly the way the
  * builder's own createPaper() does (same field shape, paper-builder.js:263)
@@ -250,10 +254,11 @@
 
   /* ── Promote grant idea → real grant draft ──────────────────── */
 
-  async function promoteGrantIdea(f, onDone) {
+  async function promoteGrantIdea(f, onDone, opts) {
+    var quiet = !!(opts && opts.quiet);
     var gm = f.grant_meta || {};
-    if (gm.promoted_draft_id) { toast('info', 'Already promoted.'); return; }
-    if (!confirm('Create a grant draft in the Manuscript Builder for "' + f.title + '"?')) return;
+    if (gm.promoted_draft_id || (quiet && f.source_draft_id)) { if (!quiet) toast('info', 'Already promoted.'); return null; }
+    if (!quiet && !confirm('Create a grant draft in the Manuscript Builder for "' + f.title + '"?')) return null;
     var slug = RD.slugify(f.id + '-grant') || RD.slugify(f.title);
     try {
       var row = await appendPaperRow({
@@ -272,11 +277,13 @@
       if (f.level === 'grant') await RD.update(f.id, { source_draft_id: row.id });
       toast('success', 'Grant draft created.');
       if (onDone) await onDone();
-      if (confirm('Open the grant in the builder?')) {
+      if (!quiet && confirm('Open the grant in the builder?')) {
         window.location.href = '/rm/pages/paper-builder.html?paper=' + encodeURIComponent(slug);
       }
+      return row;
     } catch (err) {
-      toast('error', 'Promote failed: ' + (err && err.message));
+      toast('error', (quiet ? 'The grant card was saved, but its draft was not created: ' : 'Promote failed: ') + (err && err.message));
+      return null;
     }
   }
 

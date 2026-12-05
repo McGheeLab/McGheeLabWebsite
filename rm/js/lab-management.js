@@ -8,8 +8,9 @@
  *
  * Two kinds of tab content:
  *   - native: Vision & semester (#lm-vision-root, lab-vision.js), the
- *     research map (#research-root) and Grant writing › Grants
- *     (#lm-grants-root) — research.js renders those two. Each paint
+ *     research map (#research-root, research.js), and Grant writing ›
+ *     Grants (#lm-grants-root) and › Current & pending
+ *     (#lm-grants-support-root), lab-grants.js (V4.147). Each paint
  *     dispatches `lm:show` { tab, sub, params } on document, so a native
  *     tab loads when it is first shown, not when the page opens.
  *   - framed: an old page in a same-origin frame in embed mode. Tools and
@@ -116,8 +117,13 @@
           div.className = 'lm-sub' + (s.src ? ' lm-frame-host' : '');
           div.setAttribute('data-lm-sub', s.key);
           div.hidden = true;
-          // Grant writing › Grants: research.js renders the grant list here.
-          if (s.native && t.key === 'grants') div.innerHTML = '<div id="lm-grants-root"><p class="rf-loading">Loading the lab’s grants…</p></div>';
+          // A native sub-tab's script fills #lm-<tab>-root (the tab's first
+          // sub, named like its tab) or #lm-<tab>-<sub>-root: Grant writing ›
+          // Grants and › Current & pending are lab-grants.js's (V4.147).
+          if (s.native) {
+            div.innerHTML = '<div id="lm-' + t.key + (s.key === t.key ? '' : '-' + s.key) + '-root" class="lm-native-root">' +
+              '<p class="rf-loading">Loading…</p></div>';
+          }
           if (s.src) hosts[slotKey(t.key, s.key)] = div;
           panel.appendChild(div);
         });

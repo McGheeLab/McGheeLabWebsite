@@ -4,7 +4,8 @@
  * grant is the unit the lab's work is actually spent against, so its page
  * answers "what is happening under this grant?" — not "what is this card?".
  *
- * Four sections, in the order a PI reads them:
+ * Four sections, in the order a PI reads them (V4.147: after Funding &
+ * compliance, which lab-grants.js fills — protocols, and the PI's money):
  *   Aims     — the target results the grant needs, each with its roadmap
  *              progress and the outputs synthesizing it.
  *   Outputs  — the papers and patents under it.
@@ -307,6 +308,9 @@
 
     host.innerHTML =
       '<div class="rf-gr">' +
+        // V4.147 — Funding & compliance: the grant's IACUC/IRB protocols and,
+        // for the PI, its account and money (lab-grants.js fills or removes it).
+        (window.LAB_GRANTS ? '<section class="rf-sec rf-gr-sec rf-gr-money" data-lg-review></section>' : '') +
         '<section class="rf-sec rf-gr-sec"><div class="rf-sec-head"><h2>' +
           ICON.render(RD.LEVELS.aim.icon) + ' Aims <span class="rf-band-count">' + aims.length + '</span></h2>' +
           (canEdit
@@ -365,6 +369,7 @@
       '</div>';
 
     hydrateDraftStatuses(host, drafts);
+    if (window.LAB_GRANTS) LAB_GRANTS.fillReview(host.querySelector('[data-lg-review]'), grant);
     // One library read fills both the count and the list, after paint rather
     // than blocking the review on it.
     if (hasRefs && window.RESEARCH_REFS) {

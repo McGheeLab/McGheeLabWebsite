@@ -1,0 +1,182 @@
+/* lab-grants.css — V4.147: Lab Management › Grant writing (rm/js/lab-grants.js) — the Grants pipeline, Current &
+ * pending, the Details dialog, the grant review's Funding & compliance section — and the Monthly summary panel on
+ * Finances › Grant accounts (projects-grants.js). Tokens only (style.css), so light and dark both follow. */
+
+.lg { display: grid; gap: var(--sp-4); max-width: 1180px; margin: 0 auto; }
+.lg-head { display: flex; align-items: flex-start; gap: var(--sp-3); flex-wrap: wrap; }
+.lg-head > div { flex: 1 1 420px; min-width: 0; }
+.lg-h { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-lg); margin: 0 0 4px; }
+.lg-sub { margin: 0; color: var(--text-muted); font-size: var(--fs-sm); max-width: 76ch; }
+.lg-actions { display: inline-flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-left: auto; }
+.lg-actions .rf-btn { display: inline-flex; align-items: center; gap: 5px; }
+
+.lg-muted { color: var(--text-muted); }
+.lg-warn { color: var(--amber); font-weight: 600; }
+.lg-danger { color: var(--red); font-weight: 600; }
+
+/* ── the pipeline ─────────────────────────────────────────────── */
+.lg-group { display: grid; gap: var(--sp-2); }
+.lg-group-h { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-base); margin: 0; }
+.lg-group-hint { margin: -4px 0 0; font-size: var(--fs-xs); }
+
+.lg-row {
+  display: grid; gap: 6px var(--sp-3); align-items: start;
+  grid-template-columns: minmax(220px, 2.2fr) minmax(150px, 1.2fr) minmax(150px, 1.3fr) minmax(120px, 1fr) auto;
+  grid-template-areas: "main when draft people tools" "extra extra extra extra extra";
+  background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--rf-accent, var(--primary));
+  border-radius: 8px; padding: var(--sp-2) var(--sp-3); box-shadow: var(--shadow);
+}
+.lg-row-main { grid-area: main; min-width: 0; }
+.lg-when { grid-area: when; }
+.lg-draft { grid-area: draft; }
+.lg-people { grid-area: people; }
+.lg-tools { grid-area: tools; }
+.lg-extra { grid-area: extra; display: grid; gap: 6px; }
+.lg-row-main, .lg-cell { min-width: 0; font-size: var(--fs-sm); }
+.lg-label {
+  display: block; font-size: var(--fs-xs); color: var(--text-muted); text-transform: uppercase;
+  letter-spacing: .03em; margin-bottom: 2px;
+}
+.lg-title {
+  display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--text);
+  text-decoration: none; font-size: var(--fs-base);
+}
+.lg-title:hover { color: var(--primary); text-decoration: underline; }
+.lg-icon { display: inline-flex; }
+.lg-agency { color: var(--text-muted); font-size: var(--fs-xs); margin-top: 2px; }
+.lg-due { display: inline-flex; align-items: center; gap: 4px; }
+.lg-when-rel { font-size: var(--fs-xs); }
+.lg-draft-link { color: var(--primary); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.lg-draft-link:hover { text-decoration: underline; }
+.lg-draft-status {
+  font-size: var(--fs-xs); border-radius: 999px; padding: 0 7px; text-transform: capitalize;
+  background: color-mix(in srgb, var(--text-muted) 14%, transparent); color: var(--text-muted);
+}
+.lg-people .lg-person { display: inline-block; margin-right: 8px; }
+.lg-more { font-size: var(--fs-xs); color: var(--text-muted); }
+.lg-tools .rf-btn { display: inline-flex; align-items: center; gap: 4px; }
+
+.lg-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lg-chip {
+  display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); border-radius: 999px;
+  padding: 1px 9px; border: 1px solid var(--border); color: var(--text-muted); background: var(--bg);
+}
+.lg-chip-warn { border-color: color-mix(in srgb, var(--amber) 45%, transparent); color: var(--amber); background: var(--amber-bg); }
+.lg-chip-bad { border-color: color-mix(in srgb, var(--red) 45%, transparent); color: var(--red); background: var(--red-bg); }
+.lg-chip-ok { border-color: color-mix(in srgb, var(--green) 45%, transparent); color: var(--green); background: var(--green-bg); }
+
+.lg-money { display: grid; gap: 3px; justify-items: start; font-size: var(--fs-sm); padding-top: 6px; border-top: 1px dashed var(--border); }
+.lg-money-none { border-top: 0; padding-top: 0; }
+.lg-accts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-xs); color: var(--text-muted); }
+.lg-acct code, .lg-pot code { font-size: var(--fs-xs); }
+.lg-pot { display: block; line-height: 1.5; }
+.lg-pot svg { vertical-align: -3px; }
+
+/* ── Current & pending ───────────────────────────────────────── */
+.lg-picker { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
+.lg-picker select {
+  font: inherit; font-size: var(--fs-sm); padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface); color: var(--text); min-height: 30px; max-width: 220px;
+}
+.lg-cp-sec { display: grid; gap: var(--sp-2); }
+.lg-cp {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: var(--sp-3);
+  box-shadow: var(--shadow);
+}
+.lg-cp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: var(--sp-2); }
+.lg-cp-head .rf-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.lg-cp-n {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; border-radius: 50%;
+  background: var(--bg); border: 1px solid var(--border); font-size: var(--fs-xs); font-weight: 700;
+}
+.lg-cp-title { font-weight: 700; color: var(--text); text-decoration: none; }
+.lg-cp-title:hover { color: var(--primary); text-decoration: underline; }
+.lg-pill { font-size: var(--fs-xs); font-weight: 600; border-radius: 999px; padding: 1px 8px; }
+.lg-pill-current { background: var(--green-bg); color: var(--green); }
+.lg-pill-pending { background: var(--amber-bg); color: var(--amber); }
+
+.lg-cp-fields { margin: 0; display: grid; gap: 0; }
+.lg-cp-f {
+  display: grid; grid-template-columns: minmax(150px, 230px) minmax(0, 1fr) 32px; gap: var(--sp-2); align-items: start;
+  padding: 5px 0; border-top: 1px solid var(--border); font-size: var(--fs-sm);
+}
+.lg-cp-f:first-child { border-top: 0; }
+.lg-cp-f dt { color: var(--text-muted); font-size: var(--fs-xs); padding-top: 2px; }
+.lg-cp-f dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.lg-pre { white-space: pre-line; }
+.lg-missing dt { color: var(--amber); font-weight: 600; }
+.lg-missing-text { color: var(--amber); font-style: italic; }
+.lg-copy {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
+  border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text-muted); cursor: pointer;
+}
+.lg-copy:hover, .lg-copy:focus-visible { border-color: var(--border); background: var(--bg); color: var(--primary); }
+.lg-include { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.lg-include label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.lg-note {
+  display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border-radius: 8px;
+  background: var(--bg); border: 1px solid var(--border); color: var(--text-muted); font-size: var(--fs-sm);
+}
+
+/* ── Details ──────────────────────────────────────────────────── */
+.lg-details fieldset { margin-bottom: var(--sp-3); }
+.lg-ticks { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.lg-ticks code { font-size: var(--fs-xs); }
+/* Number inputs match research.css's .rf-field inputs; in the effort table every input is a little tighter. */
+.lg-details input[type=number] {
+  font: inherit; font-size: var(--fs-sm); padding: 8px 11px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg); color: var(--text); width: 100%; box-sizing: border-box;
+}
+.rf-modal-body .lg-effort input { padding: 6px 9px; }
+.lg-effort-wrap { overflow-x: auto; margin-top: var(--sp-2); }
+.lg-effort { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
+.lg-effort caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
+.lg-effort th, .lg-effort td { padding: 3px 4px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.lg-effort thead th { font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+.lg-effort tbody th { font-weight: 500; white-space: nowrap; }
+.lg-effort td input[type=number] { min-width: 64px; max-width: 90px; }
+.lg-effort td:last-child { min-width: 180px; }
+.lg-effort-tools { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin-top: var(--sp-2); font-size: var(--fs-sm); }
+.lg-effort-tools .rf-btn { display: inline-flex; align-items: center; gap: 4px; }
+.lg-effort-tools label { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ── the grant's review ───────────────────────────────────────── */
+.rf-gr-money .rf-sec-head .rf-btn { display: inline-flex; align-items: center; gap: 4px; }
+.lg-review .lg-money { border-top: 0; padding-top: 0; }
+
+/* ── Finances › Grant accounts: the monthly summary ──────────── */
+.fs-panel { margin-bottom: 16px; padding: 16px 20px; }
+.fs-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.fs-head > div:first-child { flex: 1 1 360px; min-width: 0; }
+.fs-title { font-size: 17px; margin: 0 0 4px; }
+.fs-sub { margin: 0; color: var(--text-muted); font-size: 13px; max-width: 80ch; }
+.fs-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.fs-errors {
+  margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px;
+  background: var(--red-bg); color: var(--text); border: 1px solid color-mix(in srgb, var(--red) 40%, transparent);
+}
+.fs-errors ul { margin: 6px 0 0; padding-left: 20px; }
+.fs-table-wrap { overflow-x: auto; margin-top: 12px; }
+.fs-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.fs-table th, .fs-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.fs-table th { font-size: 12px; color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+.fs-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fs-neg { color: var(--red); font-weight: 600; }
+.fs-proj-line { font-size: 13px; margin-top: 4px; }
+
+/* ── narrow ───────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .lg-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "main main" "when draft" "people tools" "extra extra";
+  }
+  .lg-tools { justify-self: end; align-self: end; }
+}
+@media (max-width: 600px) {
+  .lg-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "main" "when" "draft" "people" "extra" "tools"; }
+  .lg-tools { justify-self: start; }
+  .lg-actions { margin-left: 0; }
+  .lg-cp-f { grid-template-columns: minmax(0, 1fr) 32px; }
+  .lg-cp-f dt { grid-column: 1 / -1; padding-top: 0; }
+  .lg-cp-head .rf-btn { margin-left: 0; }
+}

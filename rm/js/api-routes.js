@@ -460,6 +460,13 @@
     scope: 'user', subcollection: 'financeProjects', wrapKey: 'projects',
     cache: MEDIUM,
   });
+  // V4.147 — the monthly summary from LabManagement/Budgets: balance, burn
+  // and runway per pot of money, no names (rm/js/finance-summary.js checks
+  // the shape before it is saved). Owner-read only, under the userData rule.
+  api.registerRoute('finance/summary.json', {
+    scope: 'user', subcollection: 'financeSummary', doc: 'current',
+    cache: MEDIUM,
+  });
 
   // Library preferences — per-user highlight color palette.
   api.registerRoute('library/highlight_colors.json', {
