@@ -2954,8 +2954,8 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "40be68be65627cebea7e2eb50de44ecdfcf10dc3f4437a233a97b4af4820484e",
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "0f3bb4fb9d78216b3bd839c143601e5db224f3300c26e57be748ccf3b3731f12",
    "size": 84,
    "via": "verify"
   },
@@ -3048,6 +3048,12 @@
    "sha256": "1f53acae37497e76e53a89ee8f427fe0c356d78b470d7eb416375c4e278e9807",
    "size": 58509,
    "via": "baseline"
+  },
+  "rm/css/lab-vision.css": {
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "ead2889c9a179cd2dcfc3a31e8a0ab7f01879daf1c4d67b0a81a819609399993",
+   "size": 8979,
+   "via": "verify"
   },
   "rm/css/label-mode.css": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
@@ -3998,9 +4004,9 @@
    "via": "baseline"
   },
   "rm/js/lab-management.js": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "b3c3a959147351f7e7eae6f320f7351bc43584fd13c60f0cec29f081c9421d68",
-   "size": 21306,
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "73a938c29185252d5879b8353ca95519f915186523c1cb3a35d8ea26ca355362",
+   "size": 22251,
    "via": "verify"
   },
   "rm/js/lab-notebook.js": {
@@ -4014,6 +4020,12 @@
    "sha256": "fe748fa73807bbe91423ece4b5afdc075a44051356853fce9694b558866a39ad",
    "size": 13708,
    "via": "baseline"
+  },
+  "rm/js/lab-vision.js": {
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "a696c6651d8430c75c8dc172358f8b28b15bf4dba548fca3129ceed2e9de3350",
+   "size": 40843,
+   "via": "verify"
   },
   "rm/js/label-id.js": {
    "deployedAt": "2026-10-21T17:10:35-07:00",
@@ -4172,9 +4184,9 @@
    "via": "baseline"
   },
   "rm/js/library-themes.js": {
-   "deployedAt": "2026-10-23T10:34:36-07:00",
-   "sha256": "474f0434a61d924e56def238b9c6b79c9e92fa6ab79d34b7ba1bd4b4fa2b9fda",
-   "size": 97367,
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "b2679b07f1f21157f91b3e28bde57421dc2ca2fabe94b20d801a6f9a9267f051",
+   "size": 97375,
    "via": "verify"
   },
   "rm/js/library-upload.js": {
@@ -4202,9 +4214,9 @@
    "via": "baseline"
   },
   "rm/js/lm-routes.js": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "29311439e42ec8ad335b11e51bcb68453e93bd30c5e324034b8d25f25dc39185",
-   "size": 10262,
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "64f73da0d5349777ee08bfb99d48c741eaefa2d20529268d445e645a6ea76cb0",
+   "size": 11106,
    "via": "verify"
   },
   "rm/js/local-cache.js": {
@@ -4280,9 +4292,9 @@
    "via": "baseline"
   },
   "rm/js/nav.js": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "2e4e96545f20a076c8d61b56ccd1172890c218056edd41d9bde33f8c244a195c",
-   "size": 113678,
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "8536c82717ecfb99ef94d87e2634f166982513d3c0176947b04a6a71374e6a1b",
+   "size": 113710,
    "via": "verify"
   },
   "rm/js/notebook-blocks.js": {
@@ -4700,9 +4712,9 @@
    "via": "verify"
   },
   "rm/js/pmr.js": {
-   "deployedAt": "2026-12-04T09:12:28-07:00",
-   "sha256": "b7de6421ac97574de2b6e67a7b5be589e7ec2b31cf9c984c98c29bff2ad1af50",
-   "size": 242149,
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "ca936f7dd025ae2970060b864e22ad4ce766dbb7c0346e220da46a304a905330",
+   "size": 245796,
    "via": "verify"
   },
   "rm/js/popover-place.js": {
@@ -4970,9 +4982,9 @@
    "via": "verify"
   },
   "rm/js/research.js": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "d6c7562efd8425adfa1f483d0208007d279a93acce81b4778fbaa72ded540c3a",
-   "size": 82861,
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "8aff05886f33ecb3d9917e7efad228879c5de4d08bf2787f91d4e3e2e1ccffb4",
+   "size": 83459,
    "via": "verify"
   },
   "rm/js/rm-categories.js": {
@@ -4988,9 +5000,9 @@
    "via": "baseline"
   },
   "rm/js/roadmap-attach.js": {
-   "deployedAt": "2026-10-23T10:34:36-07:00",
-   "sha256": "d616532b2acc8e927819d0737fd9b9a119e4e137b34dc248b08562d0a86f36f1",
-   "size": 23231,
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "d75fbf7fab173a0e255ec14041234c81e7d67371cb8ebeae1dee1e4a8f612ad4",
+   "size": 23239,
    "via": "verify"
   },
   "rm/js/roadmap-data.js": {
@@ -5300,9 +5312,9 @@
    "via": "verify"
   },
   "rm/js/training-rm-essentials.js": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "a58171e7ab15b560aacd42ddfcc6a384b1fe8891dc4ceabaad01197724d15b9b",
-   "size": 14111,
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "406752b942f29a822b07843712bea59013b47bce074329dc61da301d589fd783",
+   "size": 14158,
    "via": "verify"
   },
   "rm/js/training-scientific-communication.js": {
@@ -5672,9 +5684,9 @@
    "via": "verify"
   },
   "rm/pages/library.html": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "6112c591ab5d984849e7a90e38b57e61a889e9a23212478df4a3ce2a55017feb",
-   "size": 37734,
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "67d256cda6e0c258bddb5c5bef26c09fd76afbbe84dc18bc4944f7d501e48a3f",
+   "size": 37742,
    "via": "verify"
   },
   "rm/pages/meetings.html": {
@@ -5798,9 +5810,9 @@
    "via": "verify"
   },
   "rm/pages/research.html": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "41621dfee655dfd21bf51a4bdcb302ac9ce127964487dbb4a4b0f60d058ded28",
-   "size": 4691,
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "e17b73804522cf04c121848497a4ecdbb5b2e325f22413d1b7a7e76a600c0165",
+   "size": 5033,
    "via": "verify"
   },
   "rm/pages/scan.html": {
@@ -6782,8 +6794,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-04T17:45:29-07:00",
-   "sha256": "1369e64e329c3ec01e27669d831a97f6ca9fe5142341172af9709371741f9d20",
+   "deployedAt": "2026-12-04T18:20:25-07:00",
+   "sha256": "c9ac5fe3bfad3cd8c6b0c398ee33b57cd228aa037313e62d9f2820fd1b9177cf",
    "size": 10270,
    "via": "verify"
   },
