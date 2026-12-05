@@ -1,6 +1,8 @@
 # Architecture
 
-**Version:** V4.152 (The Student research workflow; new `rm/pages/outcomes.html` + `rm/js/outcomes.js` (`OUTCOMES`): one person's My Week items for a week by outcome, `?who&week&view=week`, one `dayPlans` query. pmr.js `?uid=`, team-focus.js `?view=`. No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
+**Version:** V4.153 (Tab groups in the editors: admin-workflows.js writes `tabs` rows with `group` and keeps the fields it does not edit; workflow-chooser.js opens workflow pages and its builder sets tab groups. No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
+
+**Prior:** V4.152 (The Student research workflow; new `rm/pages/outcomes.html` + `rm/js/outcomes.js` (`OUTCOMES`): one person's My Week items for a week by outcome, `?who&week&view=week`, one `dayPlans` query. pmr.js `?uid=`, team-focus.js `?view=`. No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
 
 **Prior:** V4.151 (Workflows are pages with tabs: new `rm/pages/workflow.html` + `rm/js/workflow-page.js` (`WORKFLOW_PAGE`) and `rm/js/frame-host.js` (`FRAME_HOST`, the framed-tab rules shared with Lab Management). nav.js `NAV_WF`; one list of seeds, `_WF_DEFAULT_SEEDS`, which page-registry.js reads; optional `tabs` / `home` / `gate` / `retired` on a workflow; `wf:` pins on the bar. Chip mode and the workflow shell are retired (`workflow-shell.html` redirects). No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
 
@@ -1255,6 +1257,10 @@ outcomes `who`; my-week becomes `outcomes.html?view=week&who=`. Other pages carr
 `userData/{uid}/dayPlans` for a week (one `date` range query, the same read as `pmr-week-assemble.js`) and groups the
 items by outcome: Result, Barrier, No result, No outcome yet. Read-only. pmr.js opens `?uid=` through `switchToUser`
 when `canViewUid`; team-focus.js takes `?view=semester|week|month`.
+
+**Editors (V4.153).** admin-workflows.js and workflow-chooser.js's builder give each page a tab group and save
+`tabs` only when a row carries something beyond its id; the admin editor keeps the fields it does not edit (`home`,
+`gate`, `retired`).
 
 ## Navigation: one bar everywhere (V3.809)
 

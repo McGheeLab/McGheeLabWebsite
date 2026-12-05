@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (17 changes — ready to push)
+## Pending (18 changes — ready to push)
+- **Tab groups (V4.153).** In Default Workflows (admins) and in the workflow builder on Home, pages can share a tab group, which shows as one tab with sub-tabs. The Task Scheduling & Activity Reports workflow is retired; its pages are in Student research and the new Inbox & archive workflow for admins.
 - **Student research, and Outcomes (V4.152).** A new workflow follows a student's work from the lab's vision to the PMR: Lab vision, Semester, Week, Huddle, Results, PMR, Lab progress. A new Outcomes page shows a week's My Week items by what came of them.
 - **Workflows are pages with tabs (V4.151).** A workflow now opens as one page with its pages as tabs, instead of replacing the links at the top of the screen. Workflows ▾ lists every workflow and names the one you are in, and the star beside each pins it to the top bar. Every page still opens on its own. On a workflow's page, + adds a tab, × removes one, and Reset to lab default undoes your changes. Admins and mentors can pick a person at the top to see that person's work in the tabs.
 - **Feeder grants (V4.150).** A grant can now say which larger grant it feeds, such as a pilot award and the R01 its results prepare. Grant writing › Grants shows "Feeds into" on the pilot and "Feeder grant" on the R01, and so does each grant's page. The admin sets it under Details.

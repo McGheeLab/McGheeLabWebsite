@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.153] — 2026-12-05 — Tab groups in the workflow editors
+
+Plan: [CodeLog/ClaudesPlan/V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md).
+No rules change.
+
+### Changed
+- `rm/js/admin-workflows.js`, `rm/css/admin-workflows.css`, `rm/pages/admin-workflows.html`: each page row in Default
+  Workflows has a Tab group field, and the preview draws the workflow page's tabs and sub-tabs. A save writes `tabs`
+  when any page is grouped or relabelled and drops it otherwise; seed rows with params (Lab vision, Lab progress,
+  Semester, Weekly focus) are kept, and so are the fields the editor does not edit (`home`, `gate`, `retired`). A
+  retired workflow is marked.
+- `rm/js/workflow-chooser.js`: Home's workflow cards open the workflow page, with counts from the flat list. The
+  builder lists the picked pages as tabs, each with an optional tab group (`rm/css/workflow.css`).
+
+### Tests
+- `v3811-admin-workflows-selftest`: 87 passed. New `v4153-workflow-chooser-selftest`: 17 passed. New runner
+  `v4153-workflow-editors.run.mjs` with `v4153-selftest-page.browser.mjs` (`ST_PAGES` picks the selftests).
+
 ## [V4.152] — 2026-12-05 — Student research, and Outcomes
 
 Plan: [CodeLog/ClaudesPlan/V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md).

@@ -13,8 +13,12 @@
 </style>
 <script>
 /* V3.811 — self-driving test of the default-workflows editor.
- *   python3 -m http.server 8765   (repo root)
+ *   node scripts/tests/v4153-workflow-editors.run.mjs   (serves the repo, opens this page headless)
+ *   or: python3 -m http.server 8765 (repo root) and
  *   open http://127.0.0.1:8765/scripts/tests/v3811-admin-workflows-selftest.html
+ * V4.153 — the built-in workflows the doc lacks are listed after the doc's
+ * own (marked "built in"), the pages are tab rows with a Tab group, the
+ * preview is the workflow page's tab bar; section "V4.153" pins tabs/home/gate.
  * Stub firebridge = signed-in admin; stub Firestore returns two workflows and
  * RECORDS every set() in window.__writes. window.confirm/prompt/alert throw,
  * so any browser popup fails the test. Title ends "V3811 PASS (n)"/"FAIL". */
@@ -79,17 +83,25 @@ async function run() {
   const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + '  →  ' + JSON.stringify(a) + (JSON.stringify(a) === JSON.stringify(b) ? '' : '  (want ' + JSON.stringify(b) + ')'));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const $ = s => document.querySelector(s); const $$ = s => Array.from(document.querySelectorAll(s));
-  const railIds = () => $$('#awf-rail .awf-item').map(li => li.dataset.id + (li.classList.contains('is-selected') ? '*' : '') + (li.classList.contains('is-disabled') ? '(hidden)' : ''));
+  const railAll = () => $$('#awf-rail .awf-item').map(li => li.dataset.id + (li.classList.contains('is-selected') ? '*' : '') + (li.classList.contains('is-disabled') ? '(hidden)' : '') + (li.querySelector('.awf-badge--new') ? '(built in)' : ''));
+  // V4.153 — the doc's own workflows (the built-ins it lacks follow them, marked).
+  const railIds = () => railAll().filter(x => !/\(built in\)/.test(x));
   const pageIds = () => $$('#awf-pages .awf-page').map(li => li.dataset.id + (li.querySelector('.awf-landing.is-on') ? '★' : ''));
-  const previewChips = () => $$('#awf-preview .nav-chip:not(.nav-chip-add)').map(c => c.textContent.trim() + (c.classList.contains('active') ? '*' : ''));
+  const previewChips = () => $$('#awf-preview .awf-ptabs .awf-ptab').map(c => ((c.querySelector('.awf-ptab-label') || c).textContent.trim()) + (c.querySelector('.awf-ptab-n') ? c.querySelector('.awf-ptab-n').textContent.trim() : '') + (c.classList.contains('active') ? '*' : ''));
+  const rowsView = () => $$('#awf-pages .awf-page').map(li => li.querySelector('.awf-page-label').childNodes[0].textContent.trim() + (li.querySelector('.awf-group-in').value ? '[' + li.querySelector('.awf-group-in').value + ']' : '') + (li.querySelector('.awf-param') ? '{' + li.querySelector('.awf-param').textContent + '}' : ''));
   const status = () => ($('#awf-status').textContent || '');
   const typeInto = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
   const W = () => window.ADMIN_WORKFLOWS;
+  // V4.153 — the editor's writes only (nav.js on this page writes the bar's pins: V4.151's first-load pin seed).
+  const wfWrites = () => window.__writes.filter(w => w.path === 'labConfig/defaultWorkflows');
   try {
     for (let i = 0; i < 50 && $('#awf-root').hidden; i++) await sleep(100);
     lines.push('<b>Load</b>');
     ok(!$('#awf-root').hidden, 'editor shown after gateAdmin');
     eq(railIds(), ['lab-research*', 'meetings'], 'rail lists the doc\'s workflows in order, first selected');
+    const builtIns = railAll().slice(2);
+    ok(builtIns.length > 0 && builtIns.every(x => /\(built in\)$/.test(x)), 'V4.153: the built-ins the doc lacks follow, marked (' + builtIns.join(', ') + ')');
+    ok(!builtIns.some(x => /^task-scheduling/.test(x)), 'V4.153: the retired workflow is not offered');
     eq($('#awf-editor [data-field="label"]').value, 'Lab Research', 'editor shows the selected name');
     eq(pageIds(), ['tasks', 'library★'], 'pages in order; landing starred');
     eq(previewChips(), ['Tasks', 'Library*'], 'preview chips mirror the pages, landing active');
@@ -161,10 +173,10 @@ async function run() {
     eq(railIds(), ['meetings*', 'lab-research(hidden)'], 'confirmed delete removes it and selects the first');
 
     lines.push('\n<b>Save / revert</b>');
-    eq(window.__writes.length, 0, 'nothing written yet');
+    eq(wfWrites().length, 0, 'nothing written yet');
     $('#awf-save').click(); await sleep(150);
-    eq(window.__writes.length, 1, 'one write on Save');
-    const w0 = window.__writes[0];
+    eq(wfWrites().length, 1, 'one write on Save');
+    const w0 = wfWrites()[0];
     eq(w0.path, 'labConfig/defaultWorkflows', 'written to labConfig/defaultWorkflows');
     eq(w0.opts, { merge: true }, 'merge write');
     eq(w0.payload.workflows.map(w => w.id), ['meetings', 'lab-research'], 'payload order = rail order');
@@ -180,8 +192,85 @@ async function run() {
     ok($('#awf-save').disabled, 'clean after revert');
     typeInto($('#awf-editor [data-field="description"]'), 'Weekly loop');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true, cancelable: true })); await sleep(150);
-    eq(window.__writes.length, 2, '⌘S saves');
-    eq(window.__writes[1].payload.workflows[0].description, 'Weekly loop', 'second payload has the new blurb');
+    eq(wfWrites().length, 2, '⌘S saves');
+    eq(wfWrites()[1].payload.workflows[0].description, 'Weekly loop', 'second payload has the new blurb');
+    eq(wfWrites()[1].payload.workflows.map(w => w.id), ['meetings', 'lab-research'], 'V4.153: untouched built-ins are not written');
+
+    lines.push('\n<b>V4.153 — tab rows, groups, fields kept</b>');
+    const SR_TABS = [
+      { id: 'research', label: 'Lab vision', icon: 'flag', params: { part: 'vision' } },
+      { id: 'team-focus', label: 'Semester', params: { view: 'semester' } },
+      { id: 'my-week', group: 'Week' },
+      { id: 'team-focus', label: 'Weekly focus', params: { view: 'week' }, group: 'Week' },
+      { id: 'tasks', group: 'Week' },
+      { id: 'research', label: 'Lab progress', icon: 'compass', params: { part: 'progress' } },
+    ];
+    __doc = { workflows: [
+      { id: 'student-research', label: 'Student research', description: 'Concept to result.', icon: 'academic-cap', landingPageId: 'my-week',
+        pageIds: ['research', 'team-focus', 'my-week', 'tasks'], tabs: JSON.parse(JSON.stringify(SR_TABS)), enabled: true },
+      { id: 'lab-management', label: 'Lab Management', description: '', icon: 'compass', landingPageId: '', home: '/rm/pages/research.html',
+        pageIds: ['research', 'research__tab__grants'], enabled: true },
+      { id: 'inbox-archive', label: 'Inbox & archive', description: '', icon: 'archive-box', landingPageId: '', gate: 'admin',
+        pageIds: ['activity-overview', 'explorer'], enabled: true },
+    ], updatedAt: 2 };
+    await W().reload(); await sleep(30);
+    W().select('student-research'); await sleep(30);
+    ok(!W().isDirty() && $('#awf-save').disabled, 'a doc with tabs loads clean (no false change)');
+    eq(rowsView(), ['Lab vision{part=vision}', 'Semester{view=semester}', 'My Week[Week]', 'Weekly focus[Week]{view=week}', 'Tasks[Week]', 'Lab progress{part=progress}'], 'one row per tab row: labels, groups, params');
+    eq(pageIds(), ['research', 'team-focus', 'my-week★', 'team-focus', 'tasks', 'research'], 'a page in two rows is listed twice; the landing star on its row');
+    eq(previewChips(), ['Lab vision', 'Semester', 'Week▾ 3*', 'Lab progress'], 'preview: the group is one tab with ▾ 3, open on the landing tab');
+    eq($$('#awf-preview .awf-psubs .awf-psub').map(c => c.textContent.trim() + (c.classList.contains('active') ? '*' : '')), ['My Week*', 'Weekly focus', 'Tasks'], 'preview: the group\'s sub-tabs under the bar');
+    eq($$('#awf-groups-dl option').map(o => o.value), ['Week'], 'the Tab group field offers this workflow\'s groups');
+    typeInto($('#awf-editor [data-field="description"]'), 'From the lab vision to the PMR.');
+    $('#awf-save').click(); await sleep(150);
+    let wl = wfWrites()[wfWrites().length - 1].payload.workflows;
+    let sr = wl.find(w => w.id === 'student-research');
+    eq(sr.tabs, SR_TABS, 'a save keeps the tab rows exactly (params rows untouched)');
+    eq(sr.pageIds, ['research', 'team-focus', 'my-week', 'tasks'], 'pageIds = the rows\' ids, unique, first appearance first');
+    eq(wl.find(w => w.id === 'lab-management').home, '/rm/pages/research.html', 'a save keeps home');
+    eq(wl.find(w => w.id === 'inbox-archive').gate, 'admin', 'a save keeps gate');
+    ok(!('_k' in sr.tabs[0]) && !('extra' in sr) && !('rows' in sr), 'no working fields reach the doc');
+
+    W().select('lab-management'); await sleep(30);
+    ok(/opens .*\/rm\/pages\/research\.html/.test($('.awf-ed-id').textContent), 'the id line says where a home workflow opens');
+    W().select('inbox-archive'); await sleep(30);
+    ok(/admins only/.test($('.awf-ed-id').textContent), 'the id line says admins only');
+    const gIn = id => $('#awf-pages .awf-page[data-id="' + id + '"] .awf-group-in');
+    typeInto(gIn('activity-overview'), 'Archive'); typeInto(gIn('explorer'), 'Archive'); await sleep(30);
+    eq(previewChips(), ['Archive▾ 2*'], 'two rows given one group → one tab');
+    let ia = W().payload().find(w => w.id === 'inbox-archive');
+    eq([ia.pageIds, ia.tabs, ia.gate], [['activity-overview', 'explorer'], [{ id: 'activity-overview', group: 'Archive' }, { id: 'explorer', group: 'Archive' }], 'admin'], 'grouping writes tabs, pageIds unique, gate kept');
+    typeInto(gIn('activity-overview'), ''); typeInto(gIn('explorer'), '  '); await sleep(30);
+    ia = W().payload().find(w => w.id === 'inbox-archive');
+    ok(!('tabs' in ia) && ia.gate === 'admin' && JSON.stringify(ia.pageIds) === '["activity-overview","explorer"]', 'clearing every group drops tabs (blank = no group)');
+    ok(!W().isDirty(), 'back to the saved state → clean');
+
+    W().select('student-research'); await sleep(30);
+    $$('#awf-pages .awf-page')[5].querySelector('[data-remove]').click(); await sleep(30);
+    eq(W().payload().find(w => w.id === 'student-research').pageIds, ['research', 'team-focus', 'my-week', 'tasks'], 'removing one of a page\'s two rows keeps the page');
+    $$('#awf-pages .awf-page')[0].querySelector('[data-remove]').click(); await sleep(30);
+    eq(W().payload().find(w => w.id === 'student-research').pageIds, ['team-focus', 'my-week', 'tasks'], 'removing its last row removes the page');
+    $$('#awf-pages .awf-page')[3].querySelector('[data-move="-1"]').click(); await sleep(30);
+    eq(rowsView(), ['Semester{view=semester}', 'My Week[Week]', 'Tasks[Week]', 'Weekly focus[Week]{view=week}'], '▲ moves a row (keyed by row, not page)');
+    $('#awf-picker .awf-pick[data-id="pmr"]').click(); await sleep(30);
+    eq(W().payload().find(w => w.id === 'student-research').tabs.slice(-1), [{ id: 'pmr' }], 'an added page is a plain row at the end');
+    $('#awf-revert').click(); await sleep(30);
+    ok(!W().isDirty(), 'Revert restores the rows');
+
+    const seedOnly = railAll().find(x => /\(built in\)$/.test(x) && /^paper-writing/.test(x));
+    ok(!!seedOnly, 'a built-in the doc lacks is listed (paper-writing)');
+    W().select('paper-writing'); await sleep(30);
+    ok(!$('#awf-del') && !!$('.awf-builtin-note'), 'a built-in offers Hidden, not Delete');
+    ok(!W().payload().some(w => w.id === 'paper-writing'), 'an untouched built-in is not in the payload');
+    typeInto($('#awf-editor [data-field="description"]'), 'Edited.');
+    ok(W().payload().some(w => w.id === 'paper-writing'), 'once edited, it is');
+    $('#awf-revert').click(); await sleep(30);
+
+    const R = W().rows;
+    eq(R.docRows({ pageIds: ['a', 'b'], tabs: [{ id: 'b', group: 'G' }, { id: 'c' }] }), [{ id: 'b', group: 'G' }, { id: 'a' }], 'pageIds rules which pages: a row whose page left is dropped, a page no row names is added');
+    eq(R.docRows({ pageIds: ['x', 'y'] }), [{ id: 'x' }, { id: 'y' }], 'no tabs → a row per page');
+    eq(R.cleanRow({ id: 'p', label: ' ', group: ' G ', params: { a: 1, b: '', c: null }, _k: 'r9' }), { id: 'p', params: { a: 1 }, group: 'G' }, 'cleanRow trims, drops blanks and working keys');
+    eq(R.layoutRows([{ id: 'a' }, { id: 'b', group: 'G' }, { id: 'c' }, { id: 'd', group: 'G' }]).map(t => t.kind === 'page' ? t.row.id : t.label + ':' + t.rows.map(r => r.id).join('+')), ['a', 'G:b+d', 'c'], 'a group sits where it first appears');
   } catch (err) {
     fail++; lines.push('<span class="bad">✗ EXCEPTION: ' + (err && err.stack || err) + '</span>');
   }

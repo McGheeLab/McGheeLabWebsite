@@ -283,3 +283,13 @@
 .top-nav .dropdown-menu .nav-wf-item-pin:focus-visible { opacity: 1; }
 .top-nav .dropdown-menu .nav-wf-item-pin:hover { background: #fffbeb; color: #b45309; }
 .top-nav .dropdown-menu .nav-wf-item-pin.is-pinned { color: #b45309; opacity: 1; }
+
+/* V4.153 — the workflow builder on Home: the picked pages as tabs, each
+ * with an optional tab group (workflow-chooser.js). */
+.wf-build-tabs { margin-top: 10px; }
+.wf-build-cap { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: #6b7280; margin-bottom: 4px; }
+.wf-build-cap-hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: #9ca3af; }
+.wf-build-picked { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; border: 1px solid var(--border, #e5e7eb); border-radius: 6px; }
+.wf-build-row { display: grid; grid-template-columns: 1fr 170px; gap: 8px; align-items: center; padding: 4px 10px; border-bottom: 1px solid #f1f5f9; font-size: 12.5px; }
+.wf-build-row:last-child { border-bottom: 0; }
+.wf-build-row .ws-modal-search { margin: 0; padding: 4px 8px; font-size: 12px; }

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>V4153 workflow chooser self-test</title>
+<link rel="stylesheet" href="/rm/css/tokens.css">
+<link rel="stylesheet" href="/rm/css/style.css">
+<link rel="stylesheet" href="/rm/css/workflow.css">
+<script src="/rm/js/icons.js"></script>
+<style>
+  #results { font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; padding: 16px; border-top: 2px solid #e5e7eb; margin-top: 24px; }
+  #results .ok { color: #166534; } #results .bad { color: #b91c1c; font-weight: 700; }
+</style>
+<script>
+/* V4.153 — self-driving test of Home's workflow cards and the "New workflow"
+ * builder (rm/js/workflow-chooser.js).
+ *   node scripts/tests/v4153-workflow-editors.run.mjs
+ * Stub firebridge = signed-in admin; a stub WorkflowState hands over the
+ * workflows; the stub Firestore RECORDS every set() in window.__writes.
+ * Title ends "V4153 PASS (n …)" / "FAIL". */
+window.__writes = [];
+window.confirm = function () { throw new Error('window.confirm used'); };
+window.alert   = function (m) { throw new Error('window.alert used: ' + m); };
+function _ref(path) {
+  return {
+    get: function () { return Promise.resolve({ exists: false, data: function () { return {}; } }); },
+    set: function (payload, opts) { window.__writes.push({ path: path, payload: JSON.parse(JSON.stringify(payload)), opts: opts }); return Promise.resolve(); },
+    delete: function () { return Promise.resolve(); },
+    collection: function (c) { return _coll(path + '/' + c); },
+  };
+}
+function _coll(path) { return { doc: function (d) { return _ref(path + '/' + d); }, get: function () { return Promise.resolve({ forEach: function () {}, docs: [] }); }, where: function () { return this; } }; }
+const firebridge = {
+  requireSignIn: function () { return Promise.resolve({ allowed: true }); },
+  gateAdmin: function () { return Promise.resolve({ allowed: true, user: { uid: 'admin' } }); },
+  whenAuthResolved: function () { return Promise.resolve({ user: { uid: 'admin' } }); },
+  loadAccessGrant: function () { return Promise.resolve({}); },
+  getUser: function () { return { uid: 'admin' }; },
+  getProfile: function () { return { role: 'admin' }; },
+  isAdmin: function () { return true; },
+  isLabMember: function () { return true; },
+  canAccessPage: function () { return true; },
+  // V4.145 — the old Projects page is Lab Management's Tools tab.
+  canonicalPageId: function (id) { return id === 'projects' ? 'research__tab__tools' : id; },
+  hasExplicitPageGrant: function () { return false; },
+  hasAnyCapabilityFor: function () { return false; },
+  onAuth: function (cb) { try { cb({ uid: 'admin' }, { role: 'admin' }); } catch (e) {} },
+  db: function () { return { collection: function (c) { return _coll(c); } }; },
+};
+window.WorkflowState = {
+  loadDefaultWorkflows: function () { return Promise.resolve([
+    { id: 'paper-writing', label: 'Paper Writing', icon: 'pencil-square', pageIds: ['paper-builder', 'library'] },
+    { id: 'task-scheduling', label: 'Task Scheduling', icon: 'chart-bar', pageIds: ['tasks'] },
+    { id: 'old-one', label: 'Old one', icon: 'chart-bar', retired: true, pageIds: ['tasks'] },
+    { id: 'drafted', label: 'Drafted', icon: 'chart-bar', enabled: false, pageIds: ['tasks'] },
+    { id: 'lab-management', label: 'Lab Management', icon: 'compass', home: '/rm/pages/research.html', pageIds: ['research', 'research__tab__grants'] },
+    { id: 'legacy', label: 'Legacy', icon: 'microscope', pageIds: ['projects', 'research__tab__tools', 'library'] },
+  ]); },
+  loadCustomWorkflows: function () { return Promise.resolve([
+    { id: 'my-flow', label: 'My flow', icon: 'star', pageIds: ['tasks', 'chat'], tabs: [{ id: 'tasks', group: 'Do' }, { id: 'chat', group: 'Do' }] },
+  ]); },
+  setActive: function () { throw new Error('V4.153: cards no longer write the session workflow'); },
+};
+</script>
+<script src="/rm/js/nav.js"></script>
+<script src="/rm/js/page-registry.js"></script>
+</head>
+<body>
+  <div class="page wf-page">
+    <div id="home-workflows"></div>
+  </div>
+  <div id="results">running…</div>
+<script src="/rm/js/workflow-chooser.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => setTimeout(run, 80));
+async function run() {
+  const out = document.getElementById('results');
+  const lines = []; let pass = 0, fail = 0;
+  const ok = (c, m) => { if (c) { pass++; lines.push('<span class="ok">✓</span> ' + m); } else { fail++; lines.push('<span class="bad">✗ ' + m + '</span>'); } };
+  const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + '  →  ' + JSON.stringify(a) + (JSON.stringify(a) === JSON.stringify(b) ? '' : '  (want ' + JSON.stringify(b) + ')'));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const $ = s => document.querySelector(s); const $$ = s => Array.from(document.querySelectorAll(s));
+  const typeInto = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  const tick = id => { const cb = $('#wf-build-list input[data-page-id="' + id + '"]'); cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); };
+  const C = () => window.WORKFLOW_CHOOSER;
+  try {
+    for (let i = 0; i < 50 && !$('#home-workflows .wf-card'); i++) await sleep(100);
+    lines.push('<b>Cards</b>');
+    const cards = $$('#home-workflows .wf-card[data-kind="default"]');
+    eq(cards.map(c => c.dataset.id), ['paper-writing', 'lab-management', 'legacy'], 'retired (task-scheduling, retired:true) and hidden workflows have no card');
+    eq(cards.map(c => c.getAttribute('href')), ['/rm/pages/workflow.html?wf=paper-writing', '/rm/pages/research.html', '/rm/pages/workflow.html?wf=legacy'], 'a card links to the workflow page, or to its home');
+    eq($('.wf-card[data-id="legacy"] .wf-pagecount').textContent.trim(), '2 pages', 'counts read the flat pageIds, old ids as today\'s (projects = Tools)');
+    eq($$('.wf-card[data-id="my-flow"] .wf-chip').map(c => c.textContent), ['Tasks', 'Chat'], 'a custom card lists its pages');
+    ok(!/chips in the top bar/.test($('#home-workflows').textContent), 'no copy says a workflow takes over the bar');
+    eq(C().workflowHref({ id: 'my-flow' }, 'custom'), '/rm/pages/workflow.html?wf=my-flow&kind=custom', 'a custom workflow opens with kind=custom');
+    eq(C().workflowHref({ id: 'x', home: 'javascript:alert(1)' }, 'default'), '/rm/pages/workflow.html?wf=x', 'a home that is not a site path is ignored');
+    eq([C().isRetired({ id: 'task-scheduling' }), C().isRetired({ id: 'a', retired: true }), C().isRetired({ id: 'a' })], [true, true, false], 'isRetired');
+
+    lines.push('\n<b>Builder</b>');
+    eq(C().builderTabs(['a', 'b'], {}), null, 'no group → no tabs');
+    eq(C().builderTabs(['a', 'b', 'c'], { a: ' G ', c: 'G' }), [{ id: 'a', group: 'G' }, { id: 'b' }, { id: 'c', group: 'G' }], 'groups → tab rows in page order');
+    C().openBuilder(); await sleep(30);
+    ok(!!$('.ws-modal #wf-build-list') && $('#wf-build-tabs').hidden, 'builder opens; the tab list waits for a pick');
+    typeInto($('#wf-build-name'), 'Reading week');
+    tick('library'); tick('tasks'); tick('chat'); await sleep(20);
+    eq($$('#wf-build-picked .wf-build-row').map(li => li.dataset.pageId), ['library', 'tasks', 'chat'], 'picked pages listed as tabs, in pick order');
+    const gIn = id => $('#wf-build-picked .wf-build-row[data-page-id="' + id + '"] .wf-build-group');
+    typeInto(gIn('library'), 'Read'); typeInto(gIn('tasks'), 'Read'); await sleep(20);
+    eq($$('#wf-build-groups option').map(o => o.value), ['Read'], 'the group field offers the groups in use');
+    $('#wf-build-save').click(); await sleep(80);
+    const w0 = window.__writes[window.__writes.length - 1];
+    eq(w0 && w0.path, 'userData/admin/customWorkflows/reading-week', 'written to your custom workflows');
+    eq(w0 && [w0.payload.pageIds, w0.payload.tabs], [['library', 'tasks', 'chat'], [{ id: 'library', group: 'Read' }, { id: 'tasks', group: 'Read' }, { id: 'chat' }]], 'pageIds flat; tabs carry the groups');
+    ok(!$('.ws-modal'), 'the builder closes');
+
+    C().openBuilder(); await sleep(30);
+    typeInto($('#wf-build-name'), 'Plain');
+    tick('tasks'); tick('chat'); await sleep(20);
+    $('#wf-build-save').click(); await sleep(80);
+    const w1 = window.__writes[window.__writes.length - 1];
+    ok(w1 && w1.path === 'userData/admin/customWorkflows/plain' && !('tabs' in w1.payload) && JSON.stringify(w1.payload.pageIds) === '["tasks","chat"]', 'no group → pageIds only, no tabs');
+  } catch (err) {
+    fail++; lines.push('<span class="bad">✗ EXCEPTION: ' + (err && err.stack || err) + '</span>');
+  }
+  document.title = 'V4153 ' + (fail ? 'FAIL' : 'PASS') + ' (' + pass + ' passed, ' + fail + ' failed)';
+  lines.push('\n<b>' + document.title + '</b>');
+  out.innerHTML = lines.join('\n');
+}
+</script>
+</body>
+</html>

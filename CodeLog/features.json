@@ -1340,7 +1340,7 @@
    "id": "rm.admin",
    "name": "Settings & admin",
    "side": "rm",
-   "summary": "Settings, permissions and per-user capabilities, default workflows, teachers, guests, migrations, sharing.",
+   "summary": "Settings, permissions and per-user capabilities, default workflows, teachers, guests, migrations, sharing. V4.153: Default Workflows sets tab groups (a workflow's tabs rows).",
    "keywords": [
     "settings",
     "admin",
@@ -1351,7 +1351,8 @@
     "guest",
     "teacher",
     "migrate",
-    "sharing"
+    "sharing",
+    "tab group"
    ],
    "paths": [
     "rm/js/settings.js",

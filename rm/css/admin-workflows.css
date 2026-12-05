@@ -127,3 +127,28 @@
 .awf-confirm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; font-size: 13px; color: #7f1d1d; }
 .awf-confirm .hi { width: 16px; height: 16px; vertical-align: -3px; }
 .awf-confirm > span { flex: 1 1 320px; }
+
+/* ── V4.153 — tab rows, groups, the tab-bar preview ─────────────── */
+.awf-badge--new { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+.awf-param { font-size: 10.5px; font-weight: 500; color: var(--text-muted, #6b7280); background: var(--bg, #f3f4f6); border: 1px solid var(--border, #e5e7eb); border-radius: 6px; padding: 0 5px; font-family: ui-monospace, Menlo, monospace; }
+.awf-group-in.awf-input { width: 120px; flex: none; height: 28px; padding: 3px 8px; font-size: 12px; }
+.awf-page.is-grouped { border-left: 3px solid #a5b4fc; }
+.awf-builtin-note { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--text-muted, #6b7280); }
+.awf-builtin-note .hi { width: 14px; height: 14px; flex: none; }
+
+.awf-tabs-preview { border: 1px solid #c7d2fe; border-radius: 10px; padding: 10px 12px; background: var(--surface, #fff); }
+.awf-ptitle { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; color: var(--text, #111827); margin-bottom: 8px; }
+.awf-ptitle .hi { width: 16px; height: 16px; }
+.awf-ptabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border, #e5e7eb); }
+.awf-ptab { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; font-size: 12.5px; color: var(--text-muted, #6b7280); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.awf-ptab .hi { width: 14px; height: 14px; }
+.awf-ptab.active { color: var(--primary, #2563eb); border-bottom-color: var(--primary, #2563eb); font-weight: 600; }
+.awf-ptab--ghost { font-style: italic; opacity: .7; }
+.awf-ptab-n { font-size: 10.5px; color: var(--text-muted, #9ca3af); }
+.awf-psubs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
+.awf-psubs-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--text-muted, #6b7280); margin-right: 4px; }
+.awf-psub { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border: 1px solid var(--border, #e5e7eb); border-radius: 999px; font-size: 11.5px; color: var(--text-muted, #6b7280); }
+.awf-psub .hi { width: 12px; height: 12px; }
+.awf-psub.active { border-color: var(--primary, #2563eb); color: var(--primary, #2563eb); font-weight: 600; }
+/* A long name and its badges wrap onto a second line instead of squeezing the name. */
+.awf-page-label, .awf-item-label { flex-wrap: wrap; row-gap: 2px; }
