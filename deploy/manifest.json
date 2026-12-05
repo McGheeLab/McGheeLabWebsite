@@ -2954,9 +2954,9 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-04T19:34:13-07:00",
-   "sha256": "6edd0475d5036207bb35205eca4070aea104ff6a6b5ddb59031b5969db4eb1e1",
-   "size": 84,
+   "deployedAt": "2026-12-04T20:43:49-07:00",
+   "sha256": "e7b0a20abace20ea47b16b99a74cca9507f5a682f21b63285965e3205dcbcc0d",
+   "size": 83,
    "via": "verify"
   },
   "rm/css/activity-overview.css": {
@@ -3044,9 +3044,9 @@
    "via": "verify"
   },
   "rm/css/lab-grants.css": {
-   "deployedAt": "2026-12-04T19:34:13-07:00",
-   "sha256": "af1c99cbff1b10dde7f7917a9a8819729b9320eec5efe030a30cb80758cea86e",
-   "size": 11545,
+   "deployedAt": "2026-12-04T20:43:49-07:00",
+   "sha256": "198c1f1daa272422cb4db7513f9ae41cf9fa38e57bb516c11a31c3d748a2ec28",
+   "size": 12267,
    "via": "verify"
   },
   "rm/css/lab-management.css": {
@@ -4046,9 +4046,9 @@
    "via": "verify"
   },
   "rm/js/lab-grants.js": {
-   "deployedAt": "2026-12-04T19:34:13-07:00",
-   "sha256": "f55256f741f8725969a2a5919eb42bf1076a875146f8ac92fe0f7c90fb97ccf9",
-   "size": 53645,
+   "deployedAt": "2026-12-04T20:43:49-07:00",
+   "sha256": "2db3a30bdc3acaf9f928b383f386bc018353ea46f6f8d5c7c2e4b27af3f1df00",
+   "size": 56469,
    "via": "verify"
   },
   "rm/js/lab-management.js": {
@@ -4982,9 +4982,9 @@
    "via": "verify"
   },
   "rm/js/research-data.js": {
-   "deployedAt": "2026-12-04T19:34:13-07:00",
-   "sha256": "6528ec96ef18499bdca4ba887721240abf3aeb52c03f271cadf6332f2dfa3c56",
-   "size": 32406,
+   "deployedAt": "2026-12-04T20:43:49-07:00",
+   "sha256": "51a720bc18084aff3a69f0dbc94fd8e874f48b567cc637abaac0c3c61e47d75c",
+   "size": 33913,
    "via": "verify"
   },
   "rm/js/research-grant-review.js": {
@@ -6848,8 +6848,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-04T19:34:13-07:00",
-   "sha256": "57e26543008863df30dea3c1835b71900390087ec647689efac6838a8bdffcb0",
+   "deployedAt": "2026-12-04T20:43:49-07:00",
+   "sha256": "71ee1fda385208c5f86fa68f4e2c327fa2696de89fc6e2449102950667554e0f",
    "size": 10270,
    "via": "verify"
   },
