@@ -1739,7 +1739,19 @@ window.McgheeLab = window.McgheeLab || {};
      ═══════════════════════════════════════════════════════════ */
   function parseMarkdown(text) {
     if (!text) return '';
-    let html = escHTML(text);
+    let html = escHTML(text).replace(/\u0000/g, '');
+    // Links are set aside before bold, italic and @mentions (V4.155). A Google
+    // Drive link (…/d/1-OuaW_uSv…/view?usp=drive_link) holds two underscores, and
+    // the italic pass wrapped the text between them in <em>, so the link ended at
+    // the first "_" and the underscores vanished. A * or _ at the very end stays
+    // outside the link, so *https://…* and _https://…_ still mark the link up;
+    // a backtick ends a link, so `https://…` stays code.
+    const links = [];
+    html = html.replace(/https?:\/\/[^\s<`]+/g, (m) => {
+      const url = m.replace(/[*_]+$/, '');
+      links.push(url);
+      return '\u0000' + (links.length - 1) + '\u0000' + m.slice(url.length);
+    });
     // Code blocks (triple backtick)
     html = html.replace(/```([\s\S]*?)```/g, '<pre class="chat-code-block">$1</pre>');
     // Inline code
@@ -1748,8 +1760,6 @@ window.McgheeLab = window.McgheeLab || {};
     html = html.replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
     // Italic
     html = html.replace(/_([^_]+)_/g, '<em>$1</em>');
-    // Links
-    html = html.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
     // @mentions highlighting
     html = html.replace(/@([\w.-]+)/g, (match, name) => {
       if (name === 'channel') return `<span class="chat-mention chat-mention--channel">@channel</span>`;
@@ -1762,6 +1772,9 @@ window.McgheeLab = window.McgheeLab || {};
     });
     // Newlines
     html = html.replace(/\n/g, '<br>');
+    // Links, last, so no pass above rewrites inside one (an @ in a link is not a mention)
+    html = html.replace(/\u0000(\d+)\u0000/g, (m, i) => links[i] == null ? m
+      : `<a href="${links[i]}" target="_blank" rel="noopener">${links[i]}</a>`);
     return html;
   }
 

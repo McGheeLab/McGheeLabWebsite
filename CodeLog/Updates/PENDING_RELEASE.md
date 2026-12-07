@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (19 changes — ready to push)
+## Pending (20 changes — ready to push)
+- **Links in chat work whole (V4.155).** Fixed: a link with underscores in it, such as every Google Drive share link, was clickable only up to the first underscore, and the underscores disappeared from the text. The whole link is clickable now.
 - **Scientia costs less to leave open (V4.154).** A Scientia tab you are not using no longer keeps asking the lab's server for news, and the server's background work only runs when your notebook changed. Nothing changes in how it looks or syncs. The protocol editor also stops announcing you to co-editors when its tab is hidden.
 - **Tab groups (V4.153).** In Default Workflows (admins) and in the workflow builder on Home, pages can share a tab group, which shows as one tab with sub-tabs. The Task Scheduling & Activity Reports workflow is retired; its pages are in Student research and the new Inbox & archive workflow for admins.
 - **Student research, and Outcomes (V4.152).** A new workflow follows a student's work from the lab's vision to the PMR: Lab vision, Semester, Week, Huddle, Results, PMR, Lab progress. A new Outcomes page shows a week's My Week items by what came of them.

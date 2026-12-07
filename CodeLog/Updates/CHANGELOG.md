@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.155] — 2026-12-07 — Chat: a link with underscores is one link
+
+Plan: [CodeLog/ClaudesPlan/V4.155_chat_whole_links.md](../ClaudesPlan/V4.155_chat_whole_links.md).
+Alex: a Google Drive link in RM was clickable only up to `…/file/d/1-OuaW`.
+
+### Bug Fixes
+- `rm/js/chat.js` `parseMarkdown()`: the italic pass (`_…_`) ran before links were found, so a link with two
+  underscores, as every Drive share link has (`…/d/1-OuaW_uSv…/view?usp=drive_link`), was cut at the first `_`, its
+  middle set in `<em>` and its underscores lost. Links are now set aside right after `escHTML` as `\u0000{n}\u0000`
+  placeholders (``https?://[^\s<`]+``, minus a trailing `*` or `_`) and turned into `<a>` after every other pass. A NUL
+  in the message is dropped first. An `@` inside a link is no longer made a mention inside the `href`.
+  `*https://…*`, `_https://…_` and `` `https://…` `` render as before.
+- `sw.js` `CACHE_VERSION` 1124.
+
+### Tests
+- New `scripts/tests/v4155-chat-links.test.mjs`: 15 of 15 pass. With `--before`, the committed `chat.js` renders 7
+  differently: the Drive link alone, in a sentence and before a newline, two links with italic between, a link with an
+  `@`, a link with underscores in inline code, and a NUL left in the text.
+
 ## [V4.154] — 2026-12-07 — The Scientia hub reads what changed, and an idle tab stops calling it
 
 Plan: [CodeLog/ClaudesPlan/V4.154_hub_quiet_syncs.md](../ClaudesPlan/V4.154_hub_quiet_syncs.md).
