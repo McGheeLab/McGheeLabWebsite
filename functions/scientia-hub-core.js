@@ -1081,9 +1081,9 @@ function planNoteLinks({ uid, ownerName, docs, projects, themes, blocksOf, exist
   return { sets, dels, linked };
 }
 
-async function mirrorQuietly(hub, who, force, only) {
+async function mirrorQuietly(hub, who, force, only, quiet) {
   if (!hub || !who) return null;
-  if (typeof hub.quietSyncs === 'function') { try { return await hub.quietSyncs(who, { force: !!force, only: only || null }); } catch (e) { return { ok: false, error: String(e.message || e) }; } }
+  if (typeof hub.quietSyncs === 'function') { try { return await hub.quietSyncs(who, { force: !!force, only: only || null, quiet: !!quiet }); } catch (e) { return { ok: false, error: String(e.message || e) }; } }
   if (typeof hub.mirrorLibrary === 'function') { try { await hub.mirrorLibrary({}); } catch (e) { /* the library mirror never breaks hello */ } }
   if (typeof hub.syncTasks === 'function') { try { await hub.syncTasks({}); } catch (e) { /* nor does the task sync */ } }
   return null;
@@ -1177,7 +1177,8 @@ async function route(req, ctx) {
   }
   if (p === '/api/sync/pull') {
     // V3.874: every connected device's long-poll keeps RM and the notebook reconciled (each sync is throttled)
-    await mirrorQuietly(hub, who);
+    // V4.154: active=0 (nobody at the notebook) — only what the notebook itself changed is acted on (quietPlan)
+    await mirrorQuietly(hub, who, false, null, g('active', '') === '0');
     return J(200, await hub.pull({ conn: g('conn', ''), since: parseInt(g('since', '0'), 10) || 0, sid: g('sid', '') }));
   }
   if (p === '/api/rm/shares/pending') return J(200, typeof hub.sharesPending === 'function' ? await hub.sharesPending() : { ok: true, decide: [], waiting: [] });   // V3.932
@@ -1505,6 +1506,64 @@ MemoryHub.prototype.libraryRows = function () {
   return out;
 };
 
+/* ───────── V4.154 — background syncs that run when there is something to do ─────────
+   Every pull, hello and state ran each sync below once its interval had passed, so a tab left open (hidden, or with
+   nobody at it) re-read whole notebooks around the clock: about 390,000 documents an hour for one notebook in December
+   2026 (CodeLog/Architecture/FIREBASE_COST.md §12). Now a sync also needs a reason:
+   • 'changed' — it works from the notebook, so it runs only when the hub's seq has moved since it last looked (its
+     `seen` field). syncUp and syncTicks then read only what changed, from the ops log (FirestoreHub.changesSince).
+   • 'active' — it brings what RM holds INTO the notebook, and RM sends no signal, so it runs on its interval while
+     someone is at the notebook: a caller that is not quiet (Scientia's pull says active=0 when nobody has touched it
+     for three minutes or the tab is hidden; QUIET in the app).
+   • 'either' — both directions: on a change, or while someone is at it (and for `when`, once on a new day).
+   • 'always' — the share safety pass, which checks each share for a change itself (scientia-share-core.js).
+   A job with `retry` also runs once that time has come (syncUp looks at the whole notebook again after an error).
+   force (a person's "sync now", a waiting ✓) runs what `only` names regardless. The hub stamps every job it starts in
+   one write before the work, so a second call meanwhile does not start it again. */
+const MIRROR_FULL_MS = 30 * 60 * 1000;   // the library mirror reads all of RM's library at most this often; between, a count (1 read) every MIRROR_MS
+const TICKS_MS = 5 * 60 * 1000, SHARES_CHECK_MS = 10 * 60 * 1000;
+const CHANGES_MAX = 2000;                 // ops read by one changesSince; more and the next run goes on from there
+const UP_RETRY_MS = 60 * 60 * 1000;       // after a syncUp that met an error, the whole notebook is looked at again this much later
+const SWITCH_MS = 5 * 60 * 1000;          // how long an instance trusts labConfig/scientiaHub.backgroundSyncs
+const QUIET_JOBS = [
+  { name: 'library', at: 'mirrorCheckAt', ms: MIRROR_MS, when: 'active' },
+  { name: 'up', at: 'upSyncAt', ms: UPSYNC_MS, when: 'changed', seen: 'upSeq', retry: 'upFullAfter' },
+  { name: 'week', at: 'weekAt', ms: MWSTEPS_MS, when: 'active' },
+  { name: 'ticks', at: 'tickAt', ms: TICKS_MS, when: 'changed', seen: 'tickSeq' },
+  { name: 'tasks', at: 'taskSyncAt', ms: TASKSYNC_MS, when: 'either', seen: 'taskSeq' },
+  { name: 'when', at: 'whenSyncAt', ms: WHEN_MS, when: 'either', seen: 'whenSeq', day: 'whenDay' },
+  { name: 'activity', at: 'actSyncAt', ms: ACT_MS, when: 'changed', seen: 'actCursor' },
+  { name: 'projects', at: 'projSyncAt', ms: PROJECTS_MS, when: 'active' },
+  { name: 'notes', at: 'noteSyncAt', ms: NOTES_MS, when: 'changed', seen: 'noteCursor' },
+  { name: 'shares', at: 'shareSyncAt', ms: SHARES_CHECK_MS, when: 'always' },
+];
+/** The jobs one call starts, in order. hub = the hub doc's fields; msOf(field) = a stamp as epoch ms (0 when absent). */
+function quietPlan({ hub, msOf, now, quiet, force, only, today }) {
+  const d = hub || {}, seq = Number(d.seq) || 0, out = [];
+  for (const j of QUIET_JOBS) {
+    if (only && !only.includes(j.name)) continue;
+    if (force) { out.push(j.name); continue; }
+    const at = msOf(j.at);
+    if (at && now - at < j.ms) continue;
+    const changed = (j.seen ? (d[j.seen] == null || Number(d[j.seen]) !== seq) : false) || (!!j.retry && d[j.retry] != null && now >= Number(d[j.retry]));
+    const go = j.when === 'always' || (j.when === 'changed' && changed) || (j.when === 'active' && !quiet) ||
+      (j.when === 'either' && (changed || !quiet || (j.day && d[j.day] !== today)));
+    if (go) out.push(j.name);
+  }
+  return out;
+}
+/** The last op of each record among `ops` (oldest first), as { store, id, rec } (rec null when it was deleted), keyed
+ *  by keyOf; only the stores named, when any are. */
+function latestOps(ops, stores) {
+  const out = new Map();
+  for (const o of ops || []) {
+    if (!o || !o.store || o.id == null || (stores && !stores.includes(o.store))) continue;
+    const k = keyOf(o.store, o.id); out.delete(k);
+    out.set(k, { store: o.store, id: String(o.id), rec: o.del || !isObj(o.rec) ? null : o.rec });
+  }
+  return out;
+}
+
 module.exports = { personOf, route, parseBody, MEDIA_MIME, MEDIA_EXTS, REC_EXTS, MAX_MEDIA_BYTES, NOSYNC, KEYS, AUTO_MAX, COUNT_SKIP, MAX_OPS, PULL_MAX, PULL_BYTES, PULL_PAGE, opBytes, MISSING, isoLocal, eq, merge3, emptyState, planPush, pullResult, planResolve, planReplace, exportState, helloResult, keyOf, rowKey, MemoryHub, sha, token,
   MIRROR_MS, MIRROR_FIELDS, rmItemToLibraryRow, planMirror, EQ_FIELDS, rmEquationRow, visibleEquations, planEquations, INVENTORY_MS, INVENTORY_LIMIT, rmInventoryRow, searchInventory,
   TASKSYNC_MS, PRIO_IMPORTANCE, dueDateOf, taskIdNew, rmTaskFromBlock, rmTaskPatch, planTaskSync,
@@ -1515,4 +1574,5 @@ module.exports = { personOf, route, parseBody, MEDIA_MIME, MEDIA_EXTS, REC_EXTS,
   whenTaskId, whenText, whenCandidates, rmWhenTask, planWhen, sessionDaySeconds, actEventId, activityGroups, planActivity, fmtMinutes,
   rmGroupsPlan, PDF_UP_PATH, pdfUpPlan, rmAnnotationRow, visibleAnnotations, stripTags, varsToText, rmProtocolRow, rmProtocolSteps, searchProtocols, rmCollectionRow, rmCollectionFull,
   recPartPath, REC_RID,
-  PROJECTS_MS, PROJECT_FIELDS, THEME_FIELDS, UNASSIGNED_WHY, rmAssigned, planAssigned, NOTES_MS, PREVIEW_BLOCKS, PREVIEW_CHARS, noteIndexId, notePreview, noteLink, planNoteLinks, isReviewDoc, noteProjects };
+  PROJECTS_MS, PROJECT_FIELDS, THEME_FIELDS, UNASSIGNED_WHY, rmAssigned, planAssigned, NOTES_MS, PREVIEW_BLOCKS, PREVIEW_CHARS, noteIndexId, notePreview, noteLink, planNoteLinks, isReviewDoc, noteProjects,
+  MIRROR_FULL_MS, TICKS_MS, SHARES_CHECK_MS, CHANGES_MAX, UP_RETRY_MS, SWITCH_MS, QUIET_JOBS, quietPlan, latestOps };

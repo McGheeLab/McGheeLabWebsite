@@ -64,6 +64,15 @@ async function ownerNameOf(uid) {
   let name = null; try { const d = (await db().collection('users').doc(uid).get()).data() || {}; name = String(d.name || d.displayName || '').trim() || null; } catch (e) { name = c ? c.name : null; }
   OWNER_NAMES.set(uid, { at: Date.now(), name }); return name;
 }
+/** V4.154 — the hub's background syncs can be turned off without a deploy: labConfig/scientiaHub { backgroundSyncs: false }
+ *  (an admin, in the Firebase console or by the rules' admin write). Read at most once per C.SWITCH_MS per instance;
+ *  a failed read keeps the last answer. A person's "sync now" and a waiting ✓ (forced) still run. */
+const SWITCH = { at: 0, off: false };
+async function syncsOff() {
+  if (Date.now() - SWITCH.at < C.SWITCH_MS) return SWITCH.off;
+  try { const s = await db().collection('labConfig').doc('scientiaHub').get(); SWITCH.off = s.exists && (s.data() || {}).backgroundSyncs === false; } catch (e) { /* the last answer stands */ }
+  SWITCH.at = Date.now(); return SWITCH.off;
+}
 const rowToDoc = w => ({ store: w.store, id: String(w.id), recJson: w.deleted || w.rec == null ? null : JSON.stringify(w.rec), deleted: !!w.deleted || w.rec == null, seq: w.seq || 0, dev: w.dev || null, name: w.name || null, updated: FieldValue.serverTimestamp() });
 const opToDoc = op => ({ seq: op.seq, sid: op.sid, store: op.store, id: String(op.id), recJson: op.rec == null ? null : JSON.stringify(op.rec), del: !!op.del, dev: op.dev || null, conn: op.conn || null, name: op.name || null, ts: op.ts });
 function opFromDoc(d) { let rec = null; if (d.recJson) { try { rec = JSON.parse(d.recJson); } catch (e) { rec = null; } } return { seq: d.seq, sid: d.sid, store: d.store, id: d.id, rec, del: !!d.del, dev: d.dev, conn: d.conn, name: d.name, ts: d.ts, bytes: d.recJson ? d.recJson.length : 4 }; }
@@ -89,6 +98,18 @@ class FirestoreHub {
       last = snap.docs[snap.docs.length - 1]; if (snap.size < 400) break;
     }
     return out;
+  }
+  /** V4.154 — what changed after `cursor`, from the ops log: { recs: Map keyOf → { store, id, rec|null }, next, partial }.
+   *  Only the stores named, when any are; at most C.CHANGES_MAX ops (partial: the next run goes on from `next`).
+   *  null when the log cannot say (no cursor yet, the log trimmed past it, a replaced hub): the caller reads the rows. */
+  async changesSince(cursor, st, stores) {
+    const c = Number(cursor) || 0;
+    if (!c || c < (st.minSeq || 0) || c > st.seq) return null;
+    if (c === st.seq) return { recs: new Map(), next: c, partial: false };
+    const snap = await this.ops.where('seq', '>', c).orderBy('seq').limit(C.CHANGES_MAX).get();
+    const ops = snap.docs.map(x => opFromDoc(x.data() || {})), last = ops.length ? Number(ops[ops.length - 1].seq) || 0 : 0;
+    const partial = snap.size === C.CHANGES_MAX;
+    return { recs: C.latestOps(ops, stores), next: partial ? last : Math.max(st.seq, last), partial };
   }
   async state(reason) { const st = await this.loadState(); return C.exportState({ state: st, rows: await this.allRows(), reason }); }
 
@@ -214,10 +235,15 @@ class FirestoreHub {
   async mediaList() { const snap = await this.media.get(); const files = {}; snap.docs.forEach(d => { const x = d.data() || {}; if (x.path && x.url) files[x.path] = x.url; }); return { ok: true, files }; }
 
   /* ---- the RM library mirror (V3.869): RM `items` → this hub's `library` rows, device 'rm' ---- */
-  async mirrorLibrary({ force } = {}) {
-    const snap = await this.ref.get(), d = snap.data() || {}, now = Date.now();
-    if (!force && d.mirrorAt && now - tsMs(d.mirrorAt) < C.MIRROR_MS) return { ok: true, skipped: true, total: d.mirrorN || 0 };
-    const itemsSnap = await db().collection('items').where('type', '==', 'paper').where('meta.library.is_library_entry', '==', true).get();
+  async mirrorLibrary({ force, check } = {}) {
+    const snap = await this.ref.get(), d = snap.data() || {}, now = Date.now(), lib = () => db().collection('items').where('type', '==', 'paper').where('meta.library.is_library_entry', '==', true);
+    if (!force && !check && d.mirrorAt && now - tsMs(d.mirrorAt) < C.MIRROR_MS) return { ok: true, skipped: true, total: d.mirrorN || 0 };
+    // V4.154: between whole mirrors (C.MIRROR_FULL_MS), one count says whether a paper came or went (1 read); an edit to a paper waits for the next whole mirror
+    if (!force && check && d.mirrorAt && now - tsMs(d.mirrorAt) < C.MIRROR_FULL_MS) {
+      let n = null; try { n = (await lib().count().get()).data().count; } catch (e) { console.warn('[scientiaHub] library count:', e.message); }
+      if (n !== null && n === (d.mirrorN || 0)) return { ok: true, skipped: true, checked: true, total: n };
+    }
+    const itemsSnap = await lib().get();
     const items = itemsSnap.docs.map(x => Object.assign({ id: x.id }, x.data() || {}));
     const rowsSnap = await this.rows.where('store', '==', 'library').get();
     const rows = new Map();
@@ -319,7 +345,7 @@ class FirestoreHub {
     const snap = await this.ref.get(), d = snap.data() || {}, now = Date.now();
     if (!force && d.taskSyncAt && now - tsMs(d.taskSyncAt) < C.TASKSYNC_MS) return { ok: true, skipped: true };
     const pairs = d.rmTasks && typeof d.rmTasks === 'object' ? d.rmTasks : {}, ids = Object.keys(pairs);
-    if (!ids.length) { await this.ref.set({ taskSyncAt: FieldValue.serverTimestamp() }, { merge: true }); return { ok: true, paired: 0, blocksUpdated: 0, tasksUpdated: 0, dropped: 0 }; }
+    if (!ids.length) { await this.ref.set({ taskSyncAt: FieldValue.serverTimestamp(), taskSeq: Number(d.seq) || 0 }, { merge: true }); return { ok: true, paired: 0, blocksUpdated: 0, tasksUpdated: 0, dropped: 0 }; }
     const taskSnaps = await db().getAll(...ids.map(id => this._taskRef(id)));
     const rowSnaps = await db().getAll(...ids.map(id => this.rows.doc(rowDocId('blocks', pairs[id]))));
     const list = ids.map((taskId, i) => ({ taskId, blockId: pairs[taskId], row: rowFromDoc(rowSnaps[i]), task: taskSnaps[i].exists ? Object.assign({ id: taskId }, taskSnaps[i].data()) : null }));
@@ -327,7 +353,7 @@ class FirestoreHub {
     const plan = C.planTaskSync({ state: st, pairs: list, now });
     if (plan.ops.length) await this.push({ dev: 'rm', conn: null, name: 'RM tasks', ops: plan.ops });
     for (const { id, patch } of plan.patches) { try { await this._taskRef(id).update(Object.assign({}, patch, { updatedAt: FieldValue.serverTimestamp() })); } catch (e) { /* gone */ } }
-    const meta = { taskSyncAt: FieldValue.serverTimestamp() };
+    const meta = { taskSyncAt: FieldValue.serverTimestamp(), taskSeq: Number(d.seq) || 0 };   // V4.154: the notebook as it was looked at (quietPlan)
     for (const id of plan.prune) meta['rmTasks.' + id] = FieldValue.delete();
     await this.ref.update(meta);
     return { ok: true, paired: ids.length - plan.prune.length, blocksUpdated: plan.ops.length, tasksUpdated: plan.patches.length, dropped: plan.prune.length };
@@ -337,13 +363,27 @@ class FirestoreHub {
     const snap = await this.ref.get(), d = snap.data() || {}, now = Date.now();
     if (!force && d.upSyncAt && now - tsMs(d.upSyncAt) < C.UPSYNC_MS) return { ok: true, skipped: true };
     await this.ref.set({ upSyncAt: FieldValue.serverTimestamp() }, { merge: true });
-    const st = await this.loadState(), ops = [], out = { ok: true, tasks: 0, papers: 0, matched: 0, errors: [] };
-    const rowsSnap = await this.rows.where('store', 'in', ['blocks', 'documents', 'projects', 'library']).get();
+    const st = stateFromDoc(snap) || await this.loadState(), ops = [], out = { ok: true, tasks: 0, papers: 0, matched: 0, errors: [] };
+    // V4.154: the components and papers that changed since the last look (upSeq), from the ops log. The whole notebook only
+    // the first time, when the log cannot say, after a run that hit UPSYNC_MAX, or an hour after a run that met an error.
+    const retry = d.upFullAfter != null && now >= Number(d.upFullAfter);
+    const ch = retry ? null : await this.changesSince(d.upSeq, st, ['blocks', 'library']);
     const blocks = [], docs = new Map(), projects = new Map(), lib = new Map();
-    rowsSnap.docs.forEach(x => { const r = rowFromDoc(x); if (!r || r.deleted || !r.rec) return;
-      if (r.store === 'blocks') blocks.push(r.rec); else if (r.store === 'documents') docs.set(String(r.id), r.rec); else if (r.store === 'projects') projects.set(String(r.id), r.rec); else lib.set(C.keyOf('library', r.id), r); });
+    if (ch) {
+      for (const x of ch.recs.values()) { if (!x.rec) continue; if (x.store === 'blocks') blocks.push(x.rec); else lib.set(C.keyOf('library', x.id), { store: 'library', id: x.id, rec: x.rec }); }
+      const docIds = [...new Set(C.planTaskPairing({ blocks, paired: new Set(Object.values(d.rmTasks || {}).map(String)) }).map(b => b.docId).filter(Boolean))];
+      for (const [id, rec] of await this._getRecs('documents', docIds)) if (rec) docs.set(id, rec);
+      const projIds = [...new Set([...docs.values()].map(x => x.projectId).filter(Boolean).map(String))];
+      for (const [id, rec] of await this._getRecs('projects', projIds)) if (rec) projects.set(id, rec);
+    } else {
+      const rowsSnap = await this.rows.where('store', 'in', ['blocks', 'documents', 'projects', 'library']).get();
+      rowsSnap.docs.forEach(x => { const r = rowFromDoc(x); if (!r || r.deleted || !r.rec) return;
+        if (r.store === 'blocks') blocks.push(r.rec); else if (r.store === 'documents') docs.set(String(r.id), r.rec); else if (r.store === 'projects') projects.set(String(r.id), r.rec); else lib.set(C.keyOf('library', r.id), r); });
+    }
     const pairs = d.rmTasks && typeof d.rmTasks === 'object' ? d.rmTasks : {};
-    for (const b of C.planTaskPairing({ blocks, docs, projects, paired: new Set(Object.values(pairs).map(String)) })) {
+    const toPair = C.planTaskPairing({ blocks, docs, projects, paired: new Set(Object.values(pairs).map(String)) });
+    let capped = toPair.length >= C.UPSYNC_MAX;
+    for (const b of toPair) {
       try {
         const r = await this.createTask({ who, b }), rec = blocks.find(x => String(x.id) === b.blockId);
         if (r && r.ok && rec) { ops.push(C.patchOp({ state: st, store: 'blocks', rec, patch: { rmTaskId: r.id } })); out.tasks++; }
@@ -353,6 +393,7 @@ class FirestoreHub {
       const itemsSnap = await db().collection('items').where('type', '==', 'paper').where('meta.library.is_library_entry', '==', true).get();
       const items = itemsSnap.docs.map(x => Object.assign({ id: x.id }, x.data() || {}));
       const plan = C.planLibraryUp({ state: st, rows: lib, items, today: C.todayIn(C.LAB_TZ, now), uid: this.uid, now });
+      if (plan.create.length >= C.UPSYNC_MAX) capped = true;
       for (const { rec, doc } of plan.create) {
         try {
           await db().collection('items').doc(doc.id).create(Object.assign({}, doc, { updatedAt: FieldValue.serverTimestamp() }));   // create(): never over an RM paper
@@ -362,6 +403,22 @@ class FirestoreHub {
       ops.push(...plan.ops); out.matched = plan.ops.length;
     }
     if (ops.length) await this.push({ dev: 'rm', conn: null, name: 'RM sync', ops });
+    // what was looked at: the next run starts after it (or from the same place, when this one stopped at UPSYNC_MAX)
+    const meta = { upSeq: ch ? (capped ? (Number(d.upSeq) || 0) : ch.next) : st.seq };
+    if (out.errors.length) meta.upFullAfter = now + C.UP_RETRY_MS;
+    else if (capped && !ch) meta.upFullAfter = now;
+    else if (!ch && d.upFullAfter != null) meta.upFullAfter = FieldValue.delete();
+    await this.ref.set(meta, { merge: true });
+    out.read = ch ? 'changes' : 'all';
+    return out;
+  }
+  /** V4.154 — records by id, one read each (rows that are missing or deleted come back null). */
+  async _getRecs(store, ids) {
+    const out = new Map();
+    for (let i = 0; i < ids.length; i += 100) {
+      const part = ids.slice(i, i + 100), snaps = await db().getAll(...part.map(id => this.rows.doc(rowDocId(store, id))));
+      snaps.forEach((x, j) => { const r = rowFromDoc(x); out.set(String(part[j]), r && !r.deleted ? r.rec : null); });
+    }
     return out;
   }
   /* ---- V3.927: My Week from a component's ✓ — the steps mirrored for the app's picker; offline ticks reported (core: planWeekSteps, planTickReport) ---- */
@@ -389,9 +446,13 @@ class FirestoreHub {
     return { ok: true, steps: steps.length, written: ops.length };
   }
   async syncTicks({ who } = {}) {
-    const rowsSnap = await this.rows.where('store', '==', 'blocks').get(), blocks = [];
-    rowsSnap.docs.forEach(x => { const r = rowFromDoc(x); if (r && !r.deleted && r.rec) blocks.push(r.rec); });
-    const pend = C.pendingTicks(blocks); if (!pend.length) return { ok: true, sent: 0 };
+    // V4.154: the components changed since the last look (tickSeq), from the ops log; every component only when the log
+    // cannot say. A ✓ that failed and may be tried again is written back still pending, so the next run meets it again.
+    const snap = await this.ref.get(), d = snap.data() || {}, st0 = stateFromDoc(snap) || await this.loadState();
+    const ch = await this.changesSince(d.tickSeq, st0, ['blocks']), blocks = [], seen = { tickSeq: ch ? ch.next : st0.seq };
+    if (ch) { for (const x of ch.recs.values()) if (x.rec) blocks.push(x.rec); }
+    else (await this.rows.where('store', '==', 'blocks').get()).docs.forEach(x => { const r = rowFromDoc(x); if (r && !r.deleted && r.rec) blocks.push(r.rec); });
+    const pend = C.pendingTicks(blocks); if (!pend.length) { await this.ref.set(seen, { merge: true }); return { ok: true, sent: 0, read: ch ? 'changes' : 'all' }; }
     const st = await this.loadState(), byBlock = new Map(), out = { ok: true, sent: 0, failed: 0 }, uid = this.uid;
     for (const { rec, entry } of pend) {
       const res = byBlock.get(rec.id) || new Map(); byBlock.set(rec.id, res);
@@ -421,6 +482,7 @@ class FirestoreHub {
     const ops = [];
     for (const [id, results] of byBlock) { const rec = blocks.find(b => String(b.id) === String(id)); if (rec) ops.push(C.tickAnsweredOp({ state: st, rec, results })); }
     if (ops.length) await this.push({ dev: 'rm', conn: null, name: 'My Week', ops });
+    await this.ref.set(seen, { merge: true });
     if (out.sent) await this.syncWeekSteps({ force: true });   // the picker shows the steps as they are now
     return out;
   }
@@ -446,7 +508,7 @@ class FirestoreHub {
       catch (e) { if (e.code !== 6 && !/already exists/i.test(String(e.message || ''))) throw e; }
     }
     for (const { id, patch } of plan.patches) { try { await this._taskRef(id).update(Object.assign({}, patch, { updatedAt: FieldValue.serverTimestamp() })); } catch (e) { /* gone */ } }
-    const meta = { whenSyncAt: FieldValue.serverTimestamp() };
+    const meta = { whenSyncAt: FieldValue.serverTimestamp(), whenSeq: Number(d.seq) || 0, whenDay: today };   // V4.154: what was looked at (quietPlan)
     if (who && who.name && who.kind === 'browser') meta.ownerName = String(who.name);
     for (const [id, ref] of Object.entries(plan.track)) meta['rmWhen.' + id] = ref;
     for (const id of plan.untrack) meta['rmWhen.' + id] = FieldValue.delete();
@@ -535,6 +597,10 @@ class FirestoreHub {
         else if (o.store === 'documents') docs.set(String(o.id), o.del ? null : o.rec);
         else if (o.store === 'blocks' && o.rec && o.rec.docId) viaBlocks.add(String(o.rec.docId)); });
       if (opsSnap.size === 2000) nextCursor = opsSnap.docs[opsSnap.size - 1].data().seq;
+      if (!full && !docs.size && !viaBlocks.size) {   // V4.154: no note changed — nothing to index, and no rows to read
+        await this.ref.set({ noteCursor: nextCursor, noteSyncAt: FieldValue.serverTimestamp() }, { merge: true });
+        return { ok: true, full: false, linked: 0, written: 0, removed: 0 };
+      }
     }
     const getRows = async (store, ids) => { const out = new Map(); for (let i = 0; i < ids.length; i += 100) { const part = ids.slice(i, i + 100), snaps = await db().getAll(...part.map(id => this.rows.doc(rowDocId(store, id)))); snaps.forEach((s, j) => { const r = rowFromDoc(s); out.set(part[j], r && !r.deleted ? r.rec : null); }); } return out; };
     if (full) {
@@ -562,21 +628,34 @@ class FirestoreHub {
     await this.ref.set({ noteCursor: nextCursor, noteSyncAt: FieldValue.serverTimestamp(), ownerName }, { merge: true });
     return { ok: true, full, linked: plan.linked, written: plan.sets.length, removed: plan.dels.length };
   }
-  /** One read of the hub doc decides which throttled syncs are due (every pull calls this). */
-  async quietSyncs(who, { force, only } = {}) {
-    const d = (await this.ref.get()).data() || {}, now = Date.now(), out = {};
-    const due = (name, k, ms) => (!only || only.includes(name)) && (force || !d[k] || now - tsMs(d[k]) >= ms);
-    const run = async (name, fn) => { try { out[name] = await fn(); } catch (e) { out[name] = { ok: false, error: String(e.message || e) }; } };
-    if (due('library', 'mirrorAt', C.MIRROR_MS)) await run('library', () => this.mirrorLibrary({ force: true }));
-    if (due('up', 'upSyncAt', C.UPSYNC_MS)) await run('up', () => this.syncUp({ force: true, who }));   // V3.927, before the task reconcile
-    if (due('week', 'weekAt', C.MWSTEPS_MS)) await run('week', () => this.syncWeekSteps({ force: true }));   // V3.927
-    if (due('ticks', 'tickAt', 5 * 60 * 1000)) await run('ticks', async () => { await this.ref.set({ tickAt: FieldValue.serverTimestamp() }, { merge: true }); return this.syncTicks({ who }); });   // V3.927
-    if (due('tasks', 'taskSyncAt', C.TASKSYNC_MS)) await run('tasks', () => this.syncTasks({ force: true }));
-    if (due('when', 'whenSyncAt', C.WHEN_MS)) await run('when', () => this.syncWhen({ force: true, who }));
-    if (due('activity', 'actSyncAt', C.ACT_MS)) await run('activity', () => this.syncActivity({ force: true }));
-    if (due('projects', 'projSyncAt', C.PROJECTS_MS)) await run('projects', () => this.syncProjects({ force: true }));
-    if (due('notes', 'noteSyncAt', C.NOTES_MS)) await run('notes', () => this.syncNotes({ force: true }));
-    if (due('shares', 'shareSyncAt', 10 * 60 * 1000)) await run('shares', async () => { await this.ref.set({ shareSyncAt: FieldValue.serverTimestamp() }, { merge: true }); return SH.syncShares(shareEnv(), this.uid, { force: !!(force && only && only.includes('shares')) }); });
+  /** One read of the hub doc decides which syncs are due (every pull, hello and state calls this). V4.154: a sync runs when
+   *  its interval has passed AND it has something to do (C.quietPlan): the notebook changed since it last looked, or —
+   *  for what comes from RM — someone is at the notebook (quiet: the caller said active=0). Every job started is stamped
+   *  in one write before the work. labConfig/scientiaHub { backgroundSyncs: false } stops them all (syncsOff). */
+  async quietSyncs(who, { force, only, quiet } = {}) {
+    const d0 = (await this.ref.get()).data() || {}, now = Date.now(), out = {};
+    if (!force && await syncsOff()) return { off: true };
+    const plan = d => C.quietPlan({ hub: d, msOf: k => tsMs(d[k]), now, quiet: !!quiet, force: !!force, only, today: C.todayIn(C.LAB_TZ, now) });
+    if (!plan(d0).length) return out;
+    // claimed in a transaction: two calls at once (the web app and the desktop, two tabs) start each job once
+    const names = await db().runTransaction(async t => {
+      const d = (await t.get(this.ref)).data() || {}, n = plan(d);
+      if (n.length) { const stamps = {}; for (const j of C.QUIET_JOBS) if (n.includes(j.name)) stamps[j.at] = FieldValue.serverTimestamp(); t.set(this.ref, stamps, { merge: true }); }
+      return n;
+    });
+    const jobs = {
+      library: () => this.mirrorLibrary({ force: !!force, check: true }),
+      up: () => this.syncUp({ force: true, who }),   // V3.927, before the task reconcile
+      week: () => this.syncWeekSteps({ force: true }),   // V3.927
+      ticks: () => this.syncTicks({ who }),   // V3.927
+      tasks: () => this.syncTasks({ force: true }),
+      when: () => this.syncWhen({ force: true, who }),
+      activity: () => this.syncActivity({ force: true }),
+      projects: () => this.syncProjects({ force: true }),
+      notes: () => this.syncNotes({ force: true }),
+      shares: () => SH.syncShares(shareEnv(), this.uid, { force: !!(force && only && only.includes('shares')) }),
+    };
+    for (const name of names) { try { out[name] = await jobs[name](); } catch (e) { out[name] = { ok: false, error: String(e.message || e) }; } }
     return out;
   }
   /* ---- V3.899: who can be given a share (RM's people pickers: not guests, hidden, collaborators or alumni) ---- */
@@ -686,4 +765,4 @@ const scientiaHub = onRequest({ cors: false, timeoutSeconds: 300, memory: '1GiB'
   }
 });
 
-module.exports = { scientiaHub, FirestoreHub, resolveWho, shareEnv };
+module.exports = { scientiaHub, FirestoreHub, resolveWho, shareEnv, _syncsOffReset: () => { SWITCH.at = 0; } };   // the last: tests

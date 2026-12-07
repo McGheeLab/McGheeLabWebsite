@@ -1,6 +1,8 @@
 # Architecture
 
-**Version:** V4.153 (Tab groups in the editors: admin-workflows.js writes `tabs` rows with `group` and keeps the fields it does not edit; workflow-chooser.js opens workflow pages and its builder sets tab groups. No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
+**Version:** V4.154 (The Scientia hub's background syncs run on change: `scientia-hub-core.js` `quietPlan` / `QUIET_JOBS`, `scientia-hub.js` `changesSince` (the ops log by cursor), one claiming transaction, the `labConfig/scientiaHub.backgroundSyncs` switch; share passes only when the share changed (`shareSeen`); `rm/scientia/cloud-sync.js` answers an idle pull in the browser (`pullHere`, 2-min heartbeat while active); `rm/js/protocol-yjs.js` presence as paper-yjs; new `scripts/firebase_alarms.py`. No rules change; needs `functions:scientiaHub`. Plan: [V4.154_hub_quiet_syncs.md](../ClaudesPlan/V4.154_hub_quiet_syncs.md))
+
+**Prior:** V4.153 (Tab groups in the editors: admin-workflows.js writes `tabs` rows with `group` and keeps the fields it does not edit; workflow-chooser.js opens workflow pages and its builder sets tab groups. No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
 
 **Prior:** V4.152 (The Student research workflow; new `rm/pages/outcomes.html` + `rm/js/outcomes.js` (`OUTCOMES`): one person's My Week items for a week by outcome, `?who&week&view=week`, one `dayPlans` query. pmr.js `?uid=`, team-focus.js `?view=`. No rules change. Plan: [V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md))
 

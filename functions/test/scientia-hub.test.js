@@ -916,6 +916,43 @@ const dev = (hub, id, conn) => ({
     assert.deepStrictEqual([hub.keys.size, [...hub.keys.values()][0].name], [1, 'Lab PC'], 'a computer removes only its own key');
   });
 
+  /* ---- V4.154: background syncs run when there is something to do ---- */
+  {
+    const T = 1e12, old = T - 3 * 60 * 60 * 1000, recent = T - 30 * 1000;
+    const stamps = at => Object.fromEntries(C.QUIET_JOBS.map(j => [j.at, at]));
+    const seen = seq => ({ upSeq: seq, tickSeq: seq, taskSeq: seq, whenSeq: seq, actCursor: seq, noteCursor: seq });
+    const plan = (hub, o) => C.quietPlan(Object.assign({ hub, msOf: k => hub[k] || 0, now: T, quiet: false, force: false, only: null, today: '2026-12-07' }, o || {}));
+    const idle = Object.assign({ seq: 50, whenDay: '2026-12-07' }, stamps(old), seen(50));
+    await test('quietPlan: nobody at it and nothing changed — only the share check (which checks each share itself)', () => {
+      assert.deepStrictEqual(plan(idle, { quiet: true }), ['shares']);
+    });
+    await test('quietPlan: someone at it, nothing changed — what comes from RM, nothing that reads the notebook', () => {
+      assert.deepStrictEqual(plan(idle), ['library', 'week', 'tasks', 'when', 'projects', 'shares']);
+    });
+    await test('quietPlan: the notebook changed, nobody at it — what works from the notebook, nothing from RM', () => {
+      assert.deepStrictEqual(plan(Object.assign({}, idle, { seq: 51 }), { quiet: true }), ['up', 'ticks', 'tasks', 'when', 'activity', 'notes', 'shares']);
+    });
+    await test('quietPlan: an interval not yet passed holds its job, changed or not', () => {
+      assert.deepStrictEqual(plan(Object.assign({}, idle, stamps(recent), { seq: 51 })), []);
+    });
+    await test('quietPlan: a new day starts `when` even with nobody at it; a due retry starts syncUp unchanged', () => {
+      assert.deepStrictEqual(plan(Object.assign({}, idle, { whenDay: '2026-12-06' }), { quiet: true }), ['when', 'shares']);
+      assert.deepStrictEqual(plan(Object.assign({}, idle, { upFullAfter: T - 1 }), { quiet: true }), ['up', 'shares']);
+      assert.deepStrictEqual(plan(Object.assign({}, idle, { upFullAfter: T + 60000 }), { quiet: true }), ['shares']);
+    });
+    await test('quietPlan: a hub that never ran a job (no stamp, no seq it saw) runs it; force runs what `only` names', () => {
+      assert.deepStrictEqual(plan({ seq: 3 }, { quiet: true }), ['up', 'ticks', 'tasks', 'when', 'activity', 'notes', 'shares']);
+      assert.deepStrictEqual(plan(Object.assign({}, idle, stamps(recent)), { force: true, only: ['ticks'] }), ['ticks']);
+      assert.deepStrictEqual(plan(Object.assign({}, idle, stamps(recent)), { only: ['up', 'tasks'] }), []);
+    });
+    await test('latestOps: the last op of each record, deletions as null, only the stores asked for', () => {
+      const m = C.latestOps([{ seq: 1, store: 'blocks', id: 'b1', rec: { id: 'b1', v: 1 } }, { seq: 2, store: 'documents', id: 'd1', rec: { id: 'd1' } },
+        { seq: 3, store: 'blocks', id: 'b1', rec: { id: 'b1', v: 2 } }, { seq: 4, store: 'blocks', id: 'b2', rec: null, del: true }], ['blocks']);
+      assert.deepStrictEqual([...m.keys()], [C.keyOf('blocks', 'b1'), C.keyOf('blocks', 'b2')]);
+      assert.deepStrictEqual([m.get(C.keyOf('blocks', 'b1')).rec.v, m.get(C.keyOf('blocks', 'b2')).rec], [2, null]);
+    });
+  }
+
   console.log(`scientia-hub: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })();

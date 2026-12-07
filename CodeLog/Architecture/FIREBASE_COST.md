@@ -6,6 +6,7 @@ really uses, and what to do when it spikes.
 
 Written 2026-12-03 (V4.118), after a background sync read 216 million documents in November 2026 (§12). Every price
 and measurement here carries its date. `python3 scripts/firebase_usage.py` re-measures; `--prices` re-reads the prices.
+Updated 2026-12-07 (V4.154): the hub's syncs run on change, §11 and §13.
 
 **Contents:**
 [1 Short version](#1-the-short-version) ·
@@ -403,6 +404,8 @@ Set these up once. Both are alarms, and neither stops spending.
 Metric: Firestore → Document Reads (`firestore.googleapis.com/document/read_count`). Rolling window 1 hour, function
 sum, condition above 100,000. Add an email notification channel. A night with nothing polling reads under 5,000 an
 hour, and November's open-tab nights ran at 70,000 to 520,000. Raise the line if an ordinary class day trips it.
+Or, from the repo: `python3 scripts/firebase_alarms.py --email <address>` (V4.154) makes the same policy and channel
+and changes nothing when run again; `--dry-run` says what it would do. The address is passed, never stored here.
 
 **A budget (a day late, catches everything else).** Console → Billing → Budgets & alerts → Create budget. Scope: this
 project. Amount $25 a month, alerts at 40%, 100% and 200% ($10, $25, $50), emailed to the billing administrators.
@@ -419,36 +422,41 @@ resource, and Google warns: "Resources might be irretrievably deleted." Do not u
 
 ## 11. Inventory: everything that runs on a clock
 
-As of 2026-12-03, from reading the code. "Measured" figures are November 2026.
+As of 2026-12-07 (V4.154), from reading the code. "Measured" figures are November 2026 unless dated.
 
 ### The Scientia hub's background syncs
 
-`quietSyncs()` in [scientia-hub.js](../../functions/scientia-hub.js) runs on **every** `/api/sync/pull`, `hello` and
-`state`. It starts each job below when its interval has passed. Intervals are constants in
-[scientia-hub-core.js](../../functions/scientia-hub-core.js).
+`quietSyncs()` in [scientia-hub.js](../../functions/scientia-hub.js) runs on every `/api/sync/pull`, `hello` and
+`state` that reaches the function. Since V4.154 a job starts only when its interval has passed **and** it has
+something to do (`quietPlan()` in [scientia-hub-core.js](../../functions/scientia-hub-core.js)): the notebook changed
+since the job last looked (the hub's `seq` against the job's own field), or, for what comes from RM, someone is at the
+notebook (the app's pull says `active=1`; `hello`, `state` and the desktop bridge count as active). All the jobs a call
+starts are claimed and stamped in one transaction before the work. `labConfig/scientiaHub { backgroundSyncs: false }`
+turns them all off without a deploy (read at most every five minutes per instance; a forced "sync now" still runs).
 
-| Job | Interval | Reads per run | Stamped | Gate |
-|---|---|---|---|---|
-| `syncUp` | 60 s | every `blocks`, `documents`, `projects` and `library` row of the hub (3,600 for a large notebook) | before | clock only |
-| `syncTicks` | 5 min | every `blocks` row (2,900) | before | clock only |
-| `mirrorLibrary` (+ equations) | 5 min | every paper in the lab library (495) and every library row of the hub (495) | **after** | clock only |
-| `syncWeekSteps` | 10 min | this week's day plans and the hub's `mwsteps` rows | before | clock only |
-| `syncTasks` | 2 min | 2 per paired task | **after** | clock only |
-| `syncWhen` | 2 min | the hub's `chores` and `reminders` rows, plus tracked tasks | not checked | clock only |
-| `syncProjects` | 5 min | this person's research foci and projects, plus `projects` and `themes` rows | not checked | clock only |
-| `syncActivity` | 2 min | ops since a cursor (at most 2,000) | not checked | **cursor** |
-| `syncNotes` | 2 min | ops since a cursor (at most 2,000) | not checked | **cursor** |
-| share sync | 10 min | not read for this guide | before | clock only |
+| Job | Interval | Starts when | Reads per run |
+|---|---|---|---|
+| `syncUp` | 60 s | `seq` moved since `upSeq` | the ops since `upSeq` (at most 2,000), then the notes and projects of new task components; the whole notebook only when the log cannot say, after a capped run, or an hour after an error (`upFullAfter`) |
+| `syncTicks` | 5 min | `seq` moved since `tickSeq` | the ops since `tickSeq`; every block only when the log cannot say |
+| `mirrorLibrary` (+ equations) | 5 min | someone is at it | one `count()` of RM's library; the whole library (495) and the hub's library rows only when the count differs or 30 min have passed |
+| `syncWeekSteps` | 10 min | someone is at it | this week's day plans and the hub's `mwsteps` rows |
+| `syncTasks` | 2 min | `seq` moved, or someone is at it | 2 per paired task |
+| `syncWhen` | 2 min | `seq` moved, someone is at it, or a new day | the hub's `chores` and `reminders` rows, plus tracked tasks |
+| `syncProjects` | 5 min | someone is at it | this person's research foci and projects, plus `projects` and `themes` rows |
+| `syncActivity` | 2 min | `seq` moved since its cursor | ops since the cursor (at most 2,000) |
+| `syncNotes` | 2 min | `seq` moved since its cursor | ops since the cursor; nothing more when no note changed |
+| share sync | 10 min | always | per share, at most hourly: the ops each member logged since the last pass (at most 2,000); a full pass only when one touches the share, or once a day |
 
-One pull with nothing due reads about five documents. For the largest notebook the first three jobs come to about
-263,000 reads an hour, against a measured 358,000 with that one notebook connected; the remainder was not traced.
+A call with nothing due reads the hub doc and stops (about 2 reads with the pull itself). Measured in the emulator for
+one pull with every interval passed, a 2,040-row notebook and a 50-paper library: 4,384 reads before V4.154, 6 for a
+quiet caller, 133 for one someone is at.
 
 Who calls pull:
 
 | Caller | How often |
 |---|---|
-| Scientia in a browser tab (`rm/scientia/cloud-sync.js`) | every 25 s, or 20 s when hidden, for as long as the tab is open |
-| The desktop bridge (`rm/scientia/scientia-cloud.py`) | on its own interval while the app runs |
+| Scientia in a browser tab (`rm/scientia/cloud-sync.js`) | V4.154: the shim waits on a listener of the hub doc and answers "nothing new" itself; the function is called when the notebook changed, when the listener cannot vouch for the hub (cache, offline, another sid, a trimmed log), and every 2 min while someone is at the notebook. A tab nobody is at: only on change. (Before: every 25 s, or 20 s when hidden, for as long as the tab was open.) |
+| The desktop bridge (`rm/scientia/scientia-cloud.py`) | `wait=0` about every 30 s while the desktop app and bridge run; no `active` flag |
 
 ### Scheduled functions
 
@@ -481,10 +489,11 @@ not a problem.
 |---|---|---|
 | Chat presence, `rm/js/chat.js` | 2 min | only while the tab is visible |
 | Paper editor presence, `rm/js/paper-yjs.js` | 20 s | V4.119: only while the tab is visible and touched in the last 5 minutes; hiding the tab deletes the record and detaches the presence listener. One tab per person holds the lock. (20 s, not minutes, because tabs on older code treat 30 s of silence as gone; it slows once none are left.) |
-| Protocol editor presence, `rm/js/protocol-yjs.js` | 10 s | while a protocol is open |
+| Protocol editor presence, `rm/js/protocol-yjs.js` | 20 s | V4.154: as the paper editor's (visible, touched in the last 5 minutes, one tab per person; hidden deletes the record). Before: 10 s while a protocol was open, hidden or not. |
 | Voice call participant, `rm/js/voice-call.js` | 5 s | during a call |
 
-The paper editor's stops when the tab is hidden since V4.119 (`scripts/tests/paper-sync-e2e.test.mjs`, case 9). The protocol editor's (`protocol-yjs.js`, the same code as the paper editor's before V4.119) does not: it has no visibility check (§13).
+The paper editor's stops when the tab is hidden since V4.119 (`scripts/tests/paper-sync-e2e.test.mjs`, case 9), the
+protocol editor's since V4.154 (`scripts/tests/protocol-presence.test.mjs`).
 
 ---
 
@@ -532,24 +541,37 @@ nothing.
 **What it teaches.** Each rule in §5 is one line of this story. The `syncUp` plan was reasonable feature work; what it
 lacked was one multiplication.
 
+**7 December 2026: V4.116 and V4.117 did not end it.** `firebase_usage.py --days 21 --hourly`: the last seven full
+days averaged 10.9 million reads a day (about $6.50 a day at list price), `scientiaHub` had 98% of all function time,
+and nights ran at 142,000 to 391,000 reads an hour. In the hub's request log for the 48 hours before, 78% of the reads
+came in hours when no browser tab had Scientia on screen: hidden or forgotten tabs pulling every 20 to 25 seconds,
+each pull starting the clock-driven jobs. V4.154 is the fix (§11, §13): jobs run on change, an idle tab stops calling
+the function, share passes run when the share changed. It needs `firebase deploy --only functions:scientiaHub`;
+measure again the morning after.
+
 ---
 
 ## 13. Open work
 
-Not done as of 2026-12-03, in the order that saves the most.
+The list of 2026-12-03, as it stands after V4.154 (2026-12-07,
+[plan](../ClaudesPlan/V4.154_hub_quiet_syncs.md)).
 
-1. **`syncUp` and `syncTicks` run on change.** Skip when the hub's `seq` has not moved since the last run; when it
-   has, read the changed rows from the ops log by cursor.
-2. **`mirrorLibrary` checks before it reads.** One query for the newest `updatedAt` in the library, or an hourly
-   interval with the existing manual refresh.
-3. **The web shim stops calling the function when idle.** When the 25-second wait ends with no change, answer the pull
-   locally. Stop polling after the tab has been hidden for a few minutes. Keep one slow heartbeat for the RM syncs.
-4. **Stamp before the work** in `mirrorLibrary` and `syncTasks`, and check the four jobs marked "not checked".
-5. **Set up the two alarms in §10.**
-6. **A switch.** One field on a config document that turns the hub's background syncs off without a deploy.
-7. **Small fields on hub rows** (`kind`, `hasTask`) so that finding task components is a query, not a parse of every
-   block.
-8. **The protocol editor's 10-second heartbeat** does not stop when the tab is hidden (`rm/js/protocol-yjs.js`). The paper editor's was fixed in V4.119; give the protocol editor the same change.
+1. ~~**`syncUp` and `syncTicks` run on change.**~~ Done in V4.154: they start only when the hub's `seq` moved since
+   they last looked, and read the changed rows from the ops log by cursor (`changesSince`).
+2. ~~**`mirrorLibrary` checks before it reads.**~~ Done in V4.154: one `count()` of RM's library between whole mirrors
+   (every 30 min), and only while someone is at the notebook.
+3. ~~**The web shim stops calling the function when idle.**~~ Done in V4.154: an idle pull is answered in the browser
+   from the hub listener; a heartbeat every 2 min while someone is at the notebook.
+4. ~~**Stamp before the work.**~~ Done in V4.154: every job a call starts is claimed and stamped in one transaction
+   before the work.
+5. **The two alarms in §10.** The read-rate alert is one command for Alex: `python3 scripts/firebase_alarms.py --email
+   <address>` (V4.154; `--dry-run` first). The budget is still a console step.
+6. ~~**A switch.**~~ Done in V4.154: `labConfig/scientiaHub { backgroundSyncs: false }`.
+7. ~~**Small fields on hub rows.**~~ Not needed: reading the ops log by cursor reads only the blocks that changed,
+   whatever their kind, with no new field, migration or index.
+8. ~~**The protocol editor's 10-second heartbeat.**~~ Done in V4.154, as the paper editor's.
+9. **New (V4.154):** the desktop bridge still pulls with `wait=0` about every 30 s and is treated as someone at the
+   notebook. Cheap after V4.154; change it with the next desktop zip if the bridge is in wide use.
 
 ---
 

@@ -39,6 +39,7 @@ const { keyOf, eq } = H;
 
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const SHARES_MS = 60 * 60 * 1000;   // the safety pass (hourly per share); live edits go through relayPush
+const SHARES_IDLE_MS = 24 * 60 * 60 * 1000, SHARE_SCAN_MAX = 2000;   // V4.154: a share nobody touched still gets a pass a day
 const LEASE_MS = 90 * 1000;
 const ROLES = new Set(['read', 'edit']);
 const MARKED = new Set(['documents', 'projects', 'themes']);
@@ -459,7 +460,7 @@ const SMALL = ['documents', 'projects', 'themes', 'aims', 'terms', 'wires', 'ite
  * copy is made equal to it (what left the share is removed), a member who lost access loses every copy, the index is
  * rewritten. a = {id, ownerUid, kind, recId} (or an index doc).
  */
-async function sharePass(env, a) {
+async function sharePass(env, a, { hubSeqs } = {}) {   // V4.154: hubSeqs — the hubs' seqs this pass started from (syncShares)
   const id = a.id || shareIdOf(a.ownerUid, a.kind, a.recId);
   if (!(await env.index.lease(id, LEASE_MS))) return { id, busy: true };
   const res = { id, rounds: 0, out: 0, in: 0, removed: 0 };
@@ -520,7 +521,8 @@ async function sharePass(env, a) {
       // 5. the index
       if (!Object.keys(grants).length) await env.index.del(id);
       else await env.index.put(id, Object.assign({}, base, { title: String((root && (root.title || root.name)) || ''), memberUids: Object.keys(grants),
-        docIds: [...c.docIds], blockIds: [...c.blockIds], themeIds: [...c.themeIds], mediaIds: [...c.mediaIds], projectId: c.projectId, passAt: env.now() }));
+        docIds: [...c.docIds], blockIds: [...c.blockIds], themeIds: [...c.themeIds], mediaIds: [...c.mediaIds], projectId: c.projectId, passAt: env.now() },
+        hubSeqs ? { passSeqs: hubSeqs } : {}));
       if (!(await env.index.release(id))) break;   // nobody asked for another round meanwhile
       if (!(await env.index.lease(id, LEASE_MS))) break;
     }
@@ -564,10 +566,61 @@ async function heal(env, old) {
 async function syncShares(env, uid, { force } = {}) {
   const [owned, member] = await Promise.all([env.index.owned(uid), env.index.memberOf(uid)]), now = env.now(), done = [];
   for (const ix of owned.concat(member)) {
-    if (!force && ix.passAt && now - ix.passAt < SHARES_MS) continue;
-    try { done.push(await sharePass(env, ix)); } catch (e) { done.push({ id: ix.id, error: String(e.message || e) }); }
+    if (!force && Math.max(ix.passAt || 0, ix.checkAt || 0) && now - Math.max(ix.passAt || 0, ix.checkAt || 0) < SHARES_MS) continue;
+    // V4.154: the pass re-reads the owner's notebook (up to three rounds) and every member's copies; between daily passes it
+    // runs only when one of the hubs changed something the share holds since the last pass (shareSeen)
+    let seen = null;
+    if (typeof env.hubState === 'function') {
+      try { seen = await shareSeen(env, ix); } catch (e) { seen = null; }
+      if (!force && seen && !seen.touched && ix.passAt && now - ix.passAt < SHARES_IDLE_MS) {
+        await env.index.put(ix.id, { checkAt: now, passSeqs: seen.seqs }); done.push({ id: ix.id, quiet: true }); continue;
+      }
+    }
+    try { done.push(await sharePass(env, ix, { hubSeqs: seen ? seen.seqs : null })); } catch (e) { done.push({ id: ix.id, error: String(e.message || e) }); }
   }
-  return { ok: true, passes: done.length, results: done };
+  return { ok: true, passes: done.filter(r => !r.quiet).length, quiet: done.filter(r => r.quiet).length, results: done };
+}
+/** V4.154 — does any of these ops (one hub's log since the share's last pass, oldest first) touch what the share holds?
+ *  Erring on yes: a record the index lists, a note or theme of its project, a component of one of its notes, a wire, aim
+ *  or term whose owner cannot be told from a deletion. The share's own writes (dev 'share…') are its echo, not a change. */
+function shareTouched(ix, ops) {
+  const S = idxSets(ix), projectId = ix.projectId ? String(ix.projectId) : null, root = keyOf(rootStore(ix.kind), String(ix.recId));
+  for (const o of ops || []) {
+    if (!o || /^share/.test(String(o.dev || ''))) continue;
+    const id = String(o.id), r = isObj(o.rec) ? o.rec : null;
+    if (keyOf(o.store, id) === root) return true;
+    switch (o.store) {
+      case 'documents': if (S.docIds.has(id) || (projectId && r && String(r.projectId) === projectId)) return true; break;
+      case 'blocks': if (S.blockIds.has(id) || (r && S.docIds.has(String(r.docId)))) return true; break;
+      case 'themes': if (S.themeIds.has(id) || (projectId && r && String(r.projectId) === projectId)) return true; break;
+      case 'aims': if (!r || S.themeIds.has(String(r.themeId))) return true; break;
+      case 'terms': if (!r || (projectId && String(r.projectId) === projectId)) return true; break;
+      case 'wires': if (!r || S.blockIds.has(String(r.from)) || S.blockIds.has(String(r.to))) return true; break;
+      case 'items': if (!r || S.docIds.has(String(r.originDocId))) return true; break;
+      case 'media': if (S.mediaIds.has(id)) return true; break;
+      case 'projects': if (projectId && id === projectId) return true; break;
+      default: break;
+    }
+  }
+  return false;
+}
+/** { touched, seqs }: each hub of the share (owner and members) — its seq now, and whether its log since the seq the last
+ *  pass recorded (ix.passSeqs) touches the share. No record yet, a trimmed or replaced log, or more than SHARE_SCAN_MAX
+ *  ops: touched. */
+async function shareSeen(env, ix) {
+  const uids = [...new Set([ix.ownerUid].concat(Object.keys(isObj(ix.members) ? ix.members : {})))].filter(Boolean);
+  const prev = isObj(ix.passSeqs) ? ix.passSeqs : null, seqs = {};
+  let touched = !prev;
+  for (const u of uids) {
+    const st = await env.hubState(u); seqs[u] = st.seq;
+    if (touched) continue;
+    const since = prev[u];
+    if (since == null || since < (st.minSeq || 0) || since > st.seq) { touched = true; continue; }
+    if (since === st.seq) continue;
+    const ops = await env.hubOps(u, since, SHARE_SCAN_MAX);
+    if (!ops || shareTouched(ix, ops)) touched = true;
+  }
+  return { touched, seqs };
 }
 
 /* ---------------- in memory: the fixtures (MemoryHubs, one per person) ---------------- */
@@ -592,6 +645,12 @@ class MemoryShareEnv {
     return this.hubs.get(uid).share;
   }
   memoryHub(uid) { this.hub(uid); return this.hubs.get(uid); }
+  /* V4.154 — what syncShares' check reads: a hub's seq, and its log after a seq (null past `max`) */
+  async hubState(uid) { const h = this.memoryHub(uid); return { seq: h.st.seq || 0, minSeq: h.st.minSeq || 0 }; }
+  async hubOps(uid, since, max) {
+    const ops = this.memoryHub(uid).ops.filter(o => o.seq > since);
+    return ops.length >= max ? null : ops.map(o => ({ seq: o.seq, store: o.store, id: String(o.id), rec: o.rec === undefined ? null : o.rec, del: !!o.del, dev: o.dev || null }));
+  }
   get index() {
     const E = this, skey = (id, uid, store, rid) => id + '|' + uid + '|' + keyOf(store, rid);
     return {
@@ -618,4 +677,5 @@ class MemoryShareEnv {
 }
 
 module.exports = { holdDeletes, pendingFor, decide, holdOf, SHARES_MS, LEASE_MS, ROLES, MARKED, STORES, MEDIA_ID, shareIdOf, rootStore, grantsOf, sameish, withMark, stripMark, protect, mediaRefs,
-  closureDocs, wantBlocks, closure, idxSets, belongs, fanOut, inbound, revert, relayPush, relayMedia, sharePass, syncShares, MemoryShareEnv };
+  closureDocs, wantBlocks, closure, idxSets, belongs, fanOut, inbound, revert, relayPush, relayMedia, sharePass, syncShares, MemoryShareEnv,
+  SHARES_IDLE_MS, SHARE_SCAN_MAX, shareTouched, shareSeen };

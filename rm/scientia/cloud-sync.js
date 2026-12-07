@@ -13,8 +13,17 @@
      so Gabe's own rules apply: no whole-record replace from here,
      browser-kept blobs stay here, no service worker.
    - `api/sync/pull?wait=25` waits on a Firestore listener of the hub
-     doc (seq / conflictsN) instead of holding the function open, then
-     calls pull once — idle costs nothing.
+     doc (seq / conflictsN) instead of holding the function open.
+     V4.154: when the wait ends with nothing new, the answer is made
+     here ("nothing new", the hub's seq) and the function is not called:
+     each call ran the hub's RM syncs, and a tab left open re-read the
+     whole notebook around the clock (FIREBASE_COST.md §12). The hub is
+     still called when something changed, when the listener cannot vouch
+     for the hub (not yet heard from the server, offline, another sid, a
+     trimmed log), and every HEART_MS while someone is at the notebook
+     (the app's pull says active=1: touched in the last three minutes,
+     tab visible), so what RM sends in keeps arriving. A tab nobody is at
+     calls the function only when the notebook changes.
    - First sign-in with an EMPTY hub and notes already in this browser
      (the V3.832 sandbox era): what the browser holds becomes the hub's
      first record, so nothing made in the sandbox is lost.
@@ -31,7 +40,8 @@
   var SDK = 'https://www.gstatic.com/firebasejs/10.14.0/';
   var CFG = { apiKey: 'AIzaSyAnkKivjCcjAS8_Lp-R2JSIG4wSDSJBFI0', authDomain: 'mcgheelab-f56cc.firebaseapp.com', projectId: 'mcgheelab-f56cc',
     storageBucket: 'mcgheelab-f56cc.firebasestorage.app', messagingSenderId: '665438582202', appId: '1:665438582202:web:57416863d588bcdeff9983' };
-  var S = { user: null, ready: null, seq: -1, conflictsN: -1, waiters: [], media: {}, mediaAt: 0, mediaP: null, firstUpload: null };
+  var S = { user: null, ready: null, seq: -1, conflictsN: -1, sid: null, minSeq: 0, fresh: false, callAt: 0, local: 0, waiters: [], media: {}, mediaAt: 0, mediaP: null, firstUpload: null };
+  var HEART_MS = 2 * 60 * 1000;   // V4.154: while someone is at it, the hub hears from this tab at least this often
   window.__sisCloud = S;
 
   function load(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
@@ -46,10 +56,11 @@
   })();
   function listen(uid) {
     try {
-      firebase.firestore().doc('userData/' + uid + '/scientia/hub').onSnapshot(function (snap) {
+      firebase.firestore().doc('userData/' + uid + '/scientia/hub').onSnapshot({ includeMetadataChanges: true }, function (snap) {
         var d = snap.data() || {}; S.seq = d.seq || 0; S.conflictsN = d.conflictsN || 0;
+        S.sid = d.sid || null; S.minSeq = d.minSeq || 0; S.fresh = !(snap.metadata && snap.metadata.fromCache);   // V4.154: what the hub says, and whether the server said it
         var w = S.waiters.splice(0); w.forEach(function (f) { f(); });
-      }, function (err) { console.warn('[cloud-sync] hub listener', err && err.message); });
+      }, function (err) { S.fresh = false; console.warn('[cloud-sync] hub listener', err && err.message); });
     } catch (e) { console.warn('[cloud-sync] listen', e); }
   }
   async function token() { var u = S.user || (window.firebase && firebase.auth().currentUser); return u ? u.getIdToken() : null; }
@@ -59,6 +70,18 @@
     if (S.seq > since || (known >= 0 && S.conflictsN >= 0 && S.conflictsN !== known)) return Promise.resolve();
     return new Promise(function (res) { var t = setTimeout(done, ms); function done() { clearTimeout(t); res(); } S.waiters.push(done); });
   }
+  /* V4.154 — a pull answered here: the listener, fresh from the server, says the hub holds nothing after `since` for this
+     sid, the conflicts are as the app knows them, and no heartbeat is due. Otherwise null (the function is called). */
+  function pullHere(qs) {
+    var p = new URLSearchParams(qs), since = Number(p.get('since') || 0), known = p.has('c') ? Number(p.get('c')) : -1;
+    if (!S.fresh || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null;
+    if (!S.sid || p.get('sid') !== S.sid || since < S.minSeq || S.seq !== since) return null;
+    if (known >= 0 && S.conflictsN !== known) return null;
+    if (p.get('active') !== '0' && Date.now() - S.callAt >= HEART_MS) return null;
+    S.local++;
+    return { ok: true, sid: S.sid, seq: since, head: S.seq, more: false, conflicts: S.conflictsN, ops: [] };
+  }
+  S.pullHere = pullHere;   // the test harness asks it directly
   async function hub(path, init) {
     var headers = Object.assign({}, (init && init.headers) || {}, { Authorization: 'Bearer ' + (await token()) });
     return realFetch(FN + '/' + path, Object.assign({}, init || {}, { headers: headers }));
@@ -130,6 +153,8 @@
     if (path === 'api/sync/pull') {
       var p = new URLSearchParams(qs), known = p.has('c') ? Number(p.get('c')) : -1;
       await waitChange(Number(p.get('since') || 0), known, (Number(p.get('wait')) || 25) * 1000);
+      var here = pullHere(qs); if (here) return json(here);
+      S.callAt = Date.now();
     }
     var r = await hub(u, init);
     if (path === 'api/sync/hello' && r.ok) {

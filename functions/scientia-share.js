@@ -31,8 +31,22 @@ function firestoreEnv(deps) {
   const fromShadow = d => { let rec = null; try { rec = d.recJson ? JSON.parse(d.recJson) : null; } catch (e) { rec = null; } return { uid: d.uid, store: d.store, id: String(d.id), rec, ownerSeq: d.ownerSeq || 0 }; };
   const getAll = async refs => { const out = []; for (let i = 0; i < refs.length; i += 300) out.push(...await db().getAll(...refs.slice(i, i + 300))); return out; };
   const batched = async (list, fn) => { for (let i = 0; i < list.length; i += 400) { const b = db().batch(); list.slice(i, i + 400).forEach(x => fn(b, x)); await b.commit(); } };
+  const hubSt = new Map(), hubLog = new Map();   // V4.154: per request — a hub's state and its log since a seq, read once
   const env = {
     now: () => Date.now(),
+    /** V4.154 — a hub's { seq, minSeq } (1 read) and its ops after a seq (oldest first; null past `max`). */
+    async hubState(uid) {
+      if (!hubSt.has(uid)) { const s = await db().doc('userData/' + uid + '/scientia/hub').get(), d = s.exists ? (s.data() || {}) : {}; hubSt.set(uid, { seq: Number(d.seq) || 0, minSeq: Number(d.minSeq) || 0 }); }
+      return hubSt.get(uid);
+    },
+    async hubOps(uid, since, max) {
+      const c = hubLog.get(uid);
+      if (c && c.since <= since && !c.full) return c.ops.filter(o => o.seq > since);
+      const snap = await db().collection('userData/' + uid + '/scientia/hub/ops').where('seq', '>', since).orderBy('seq').limit(max).get();
+      const ops = snap.docs.map(x => { const o = x.data() || {}; let rec = null; try { rec = o.recJson ? JSON.parse(o.recJson) : null; } catch (e) { rec = null; } return { seq: o.seq, store: o.store, id: String(o.id), rec, del: !!o.del, dev: o.dev || null }; });
+      const full = snap.size >= max; hubLog.set(uid, { since, ops, full });
+      return full ? null : ops;
+    },
     members: () => labMembers(db),
     async nameOf(uid) { const m = await labMembers(db); if (m.has(uid)) return m.get(uid).name; const u = await db().collection('users').doc(uid).get(); const d = u.exists ? (u.data() || {}) : {}; return String(d.name || d.displayName || d.email || ''); },
     hub(uid) {

@@ -10,6 +10,13 @@
  *   protocols/{protocolId}/presence/{uid}              — { name, color, lastSeen, focusBlockId }
  *
  * Same throttle/merge/heartbeat behavior as paper-yjs.
+ *
+ * V4.154 — presence as paper-yjs has it since V4.119: a heartbeat every 20 s,
+ * only while the tab is visible and the person has touched it in the last five
+ * minutes; hiding the tab deletes the record and stops listening to presence.
+ * (It beat every 10 s for as long as the tab was open, hidden or not: 8,640
+ * writes a day from a tab left open. 20 s, not more, because tabs on older
+ * code treat 30 s of silence as gone.)
  */
 
 (function () {
@@ -64,8 +71,9 @@
 
   var COMPACT_THRESHOLD = 200;
   var THROTTLE_MS = 200;
-  var PRESENCE_HEARTBEAT_MS = 10000;
+  var PRESENCE_HEARTBEAT_MS = 20000;      // V4.154: was 10 s, and beat while hidden
   var PRESENCE_STALE_MS = 30000;
+  var PRESENCE_IDLE_MS = 5 * 60 * 1000;   // V4.154: no beat once nobody has touched the page for this long
 
   async function connect(protocolId, opts) {
     opts = opts || {};
@@ -187,10 +195,29 @@
     var isPresenceLeader = false;
     var presenceTimer = null;
     var presenceLockReleaser = null;
+    // V4.154 — as paper-yjs (V4.119): the lead (one tab per person) is held only while the tab is visible; the leader
+    // beats only while the person has touched the page lately; hiding the tab deletes the record and detaches the listener.
+    var presenceWritten = false;
+    var leaderGen = 0;
+    var wantLeader = false;
+    var lastUserActivity = Date.now();
+    var presenceUnsub = null;
+    var closed = false;
+    var doc = typeof document !== 'undefined' ? document : null;
+
+    function isVisible() { return !doc || doc.visibilityState !== 'hidden'; }
+    function isActive() { return Date.now() - lastUserActivity < PRESENCE_IDLE_MS; }
+    function clearPresenceDoc() {
+      if (!presenceWritten) return Promise.resolve();
+      presenceWritten = false;
+      return presenceRef.delete().catch(function () {});
+    }
 
     async function writePresence() {
-      if (!isPresenceLeader) return;
+      if (!isPresenceLeader || closed) return;
+      if (!isVisible() || !isActive()) { await clearPresenceDoc(); return; }
       try {
+        presenceWritten = true;
         await presenceRef.set({
           uid: user.uid,
           name: displayName,
@@ -213,46 +240,88 @@
     }
 
     var lockName = 'rm-protocol-presence-' + protocolId + '-' + user.uid;
-    if (navigator.locks && typeof navigator.locks.request === 'function') {
-      navigator.locks.request(lockName, function (lock) {
-        return new Promise(function (resolve) {
-          presenceLockReleaser = resolve;
-          startHeartbeatLoop();
+    function requestLeadership() {
+      if (wantLeader || closed) return;
+      wantLeader = true;
+      var gen = ++leaderGen;
+      if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
+        navigator.locks.request(lockName, function () {
+          return new Promise(function (resolve) {
+            if (gen !== leaderGen || !wantLeader || closed) { resolve(); return; }
+            presenceLockReleaser = resolve;
+            startHeartbeatLoop();
+          });
+        }).catch(function (err) {
+          console.warn('[protocol-yjs] presence lock failed; running heartbeat unilaterally:', err.message);
+          if (gen === leaderGen && wantLeader && !closed) startHeartbeatLoop();
         });
-      }).catch(function (err) {
-        console.warn('[protocol-yjs] presence lock failed; running heartbeat unilaterally:', err.message);
+      } else {
         startHeartbeatLoop();
+      }
+    }
+    /* Give the lead up: stop the heartbeat, delete the record, THEN release the lock, so a sibling that takes over
+     * writes after the delete. */
+    function releaseLeadership() {
+      wantLeader = false;
+      leaderGen++;
+      if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
+      var wasLeader = isPresenceLeader;
+      isPresenceLeader = false;
+      var p = wasLeader ? clearPresenceDoc() : Promise.resolve();
+      return p.then(function () {
+        if (presenceLockReleaser) { try { presenceLockReleaser(); } catch (e) {} presenceLockReleaser = null; }
       });
-    } else {
-      startHeartbeatLoop();
     }
 
-    var presenceUnsub = db.collection('protocols').doc(protocolId).collection('presence')
-      .onSnapshot({
-        next: function (snap) {
-          var now = Date.now();
-          var arr = [];
-          snap.docs.forEach(function (d) {
-            var data = d.data();
-            if (!data) return;
-            var ts = data.lastSeen && data.lastSeen.toDate ? data.lastSeen.toDate().getTime() : 0;
-            if (ts && (now - ts) > PRESENCE_STALE_MS) return;
-            arr.push({
-              uid: data.uid || d.id,
-              name: data.name || '',
-              color: data.color || colorForUid(data.uid || d.id),
-              lastSeen: ts,
-              focusBlockId: data.focusBlockId || null,
-              isSelf: (data.uid || d.id) === user.uid,
+    function attachPresenceListener() {
+      if (presenceUnsub || closed) return;
+      presenceUnsub = db.collection('protocols').doc(protocolId).collection('presence')
+        .onSnapshot({
+          next: function (snap) {
+            var now = Date.now();
+            var arr = [];
+            snap.docs.forEach(function (d) {
+              var data = d.data();
+              if (!data) return;
+              var ts = data.lastSeen && data.lastSeen.toDate ? data.lastSeen.toDate().getTime() : 0;
+              if (ts && (now - ts) > PRESENCE_STALE_MS) return;
+              arr.push({
+                uid: data.uid || d.id,
+                name: data.name || '',
+                color: data.color || colorForUid(data.uid || d.id),
+                lastSeen: ts,
+                focusBlockId: data.focusBlockId || null,
+                isSelf: (data.uid || d.id) === user.uid,
+              });
             });
-          });
-          presenceCache = arr;
-          presenceListeners.forEach(function (cb) { try { cb(arr); } catch (e) { console.error(e); } });
-        },
-        error: function (err) {
-          console.warn('[protocol-yjs] presence subscribe error:', err.message);
-        },
-      });
+            presenceCache = arr;
+            presenceListeners.forEach(function (cb) { try { cb(arr); } catch (e) { console.error(e); } });
+          },
+          error: function (err) {
+            console.warn('[protocol-yjs] presence subscribe error:', err.message);
+          },
+        });
+    }
+    function detachPresenceListener() {
+      if (presenceUnsub) { try { presenceUnsub(); } catch (e) {} presenceUnsub = null; }
+    }
+
+    function onVisibility() {
+      if (closed) return;
+      if (isVisible()) { lastUserActivity = Date.now(); attachPresenceListener(); requestLeadership(); }
+      else { releaseLeadership(); detachPresenceListener(); }
+    }
+    function onUserActivity() {
+      var wasIdle = !isActive();
+      lastUserActivity = Date.now();
+      if ((wasIdle || !presenceWritten) && isPresenceLeader && isVisible()) writePresence();
+    }
+    if (doc && doc.addEventListener) {
+      doc.addEventListener('visibilitychange', onVisibility);
+      doc.addEventListener('keydown', onUserActivity, true);
+      doc.addEventListener('pointerdown', onUserActivity, true);
+    }
+    if (isVisible()) { attachPresenceListener(); requestLeadership(); }
 
     function setFocusBlock(blockId) {
       if (presenceState.focusBlockId === blockId) return;
@@ -272,18 +341,20 @@
       yDoc.off('update', onLocalUpdate);
       if (flushTimer) { clearTimeout(flushTimer); flushPending(); }
       try { unsubUpdates(); } catch (e) {}
-      try { presenceUnsub(); } catch (e) {}
-      if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
-      if (isPresenceLeader) {
-        presenceRef.delete().catch(function () {});
+      releaseLeadership();
+      detachPresenceListener();
+      closed = true;
+      if (doc && doc.removeEventListener) {
+        doc.removeEventListener('visibilitychange', onVisibility);
+        doc.removeEventListener('keydown', onUserActivity, true);
+        doc.removeEventListener('pointerdown', onUserActivity, true);
       }
-      isPresenceLeader = false;
-      if (presenceLockReleaser) { try { presenceLockReleaser(); } catch (e) {} presenceLockReleaser = null; }
+      window.removeEventListener('beforeunload', beforeUnload);
     }
 
     var beforeUnload = function () {
       if (flushTimer) { clearTimeout(flushTimer); flushPending(); }
-      if (isPresenceLeader) {
+      if (isPresenceLeader && presenceWritten) {
         try { presenceRef.delete(); } catch (e) {}
       }
       if (presenceLockReleaser) { try { presenceLockReleaser(); } catch (e) {} presenceLockReleaser = null; }

@@ -4,6 +4,43 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.154] — 2026-12-07 — The Scientia hub reads what changed, and an idle tab stops calling it
+
+Plan: [CodeLog/ClaudesPlan/V4.154_hub_quiet_syncs.md](../ClaudesPlan/V4.154_hub_quiet_syncs.md).
+Alex: "check on firebase useage and see if we have fixed the cost run issues"; "Yes build the cost saving measures now
+all of them". The bill had not moved since V4.117 (10.9 million reads a day). No rules change. Needs
+`firebase deploy --only functions:scientiaHub` (Alex).
+
+### Changed
+- `functions/scientia-hub-core.js`, `functions/scientia-hub.js`: a background sync starts when its interval has passed
+  AND it has something to do (`quietPlan`, `QUIET_JOBS`): the notebook changed since it last looked (`upSeq`,
+  `tickSeq`, `taskSeq`, `whenSeq`, the activity and note cursors), or, for what comes from RM, someone is at the
+  notebook (a pull with `active=0` is quiet). `syncUp` and `syncTicks` read the changed rows from the ops log
+  (`changesSince`, `latestOps`, `_getRecs`), the whole notebook only when the log cannot say, after a capped run or an
+  hour after an error (`upFullAfter`). `mirrorLibrary({ check })` counts RM's library between whole mirrors (30 min).
+  `syncNotes` stops before reading projects when no note changed. The jobs a call starts are claimed and stamped in
+  one transaction before the work. `labConfig/scientiaHub { backgroundSyncs: false }` turns them off (`syncsOff`).
+- `functions/scientia-share-core.js`, `functions/scientia-share.js`: the hourly share safety pass runs only when an op
+  logged since the last pass touches the share (`shareSeen`, `shareTouched`), or once a day; `sharePass` records
+  `passSeqs`. The env gains `hubState` and `hubOps`.
+- `rm/scientia/cloud-sync.js`: an idle pull is answered in the browser (`pullHere`) when the hub listener, fresh from
+  the server, says nothing is new; the function is called on a change, when the listener cannot vouch for the hub,
+  and every two minutes while someone is at the notebook (`HEART_MS`). `rm/scientia/scientia.html`: its hash.
+- `rm/js/protocol-yjs.js`: presence as `paper-yjs.js` (V4.119): one tab per person leads, only while visible, a beat
+  every 20 s while the page was touched in the last five minutes; hidden deletes the record and detaches the listener.
+  It beat every 10 s, hidden or not.
+
+### Added
+- `scripts/firebase_alarms.py`: the read-rate alert of FIREBASE_COST.md §10 (reads summed over one hour above
+  100,000, emailed to `--email`), idempotent, `--dry-run`, `--list`. Alex runs it.
+
+### Tests
+- `functions/test/scientia-hub.test.js` 84 pass (7 new), `scientia-share.test.js` 49 pass (5 new). New
+  `functions/test/scientia-hub-quiet.emulator.js`: 16 pass, with reads counted. One pull with every interval passed:
+  4,384 reads before, 6 quiet, 133 active. New `scripts/tests/v4154-cloud-sync.browser.mjs`: 12 of 12 (the shim
+  before: 40 of 40 idle pulls called the hub). New `scripts/tests/protocol-presence.test.mjs`: 15 of 15 (5 fail on the
+  code before).
+
 ## [V4.153] — 2026-12-05 — Tab groups in the workflow editors
 
 Plan: [CodeLog/ClaudesPlan/V4.151_workflow_pages.md](../ClaudesPlan/V4.151_workflow_pages.md).

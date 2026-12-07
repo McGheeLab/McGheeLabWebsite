@@ -348,6 +348,44 @@ function review(env, uid, extra) {
     assert.strictEqual(r.passes, 1);
     assert.strictEqual(rowOf(R, 'A', 'documents', 'n_a').title, 'Renamed offline'); assert.ok(rowOf(R, 'B', 'documents', 'n_a2'));
   });
+  /* ---- V4.154: the pass only when something in the share changed ---- */
+  await test('the pass is skipped for a share nothing touched since the last one (its own copies to members are its echo)', async () => {
+    R.t += S.SHARES_MS + 1;
+    const r = await S.syncShares(R, 'A');
+    assert.deepStrictEqual([r.passes, r.quiet], [0, 1], JSON.stringify(r));
+    R.t += S.SHARES_MS + 1;
+    assert.deepStrictEqual([(await S.syncShares(R, 'A')).passes], [0], 'and stays skipped');
+  });
+  await test('…an edit outside the share does not start it', async () => {
+    await R.memoryHub('A').push({ dev: 'desk', name: 'Desktop', ops: [{ store: 'documents', id: 'n_private', rec: { id: 'n_private', title: 'Mine alone', blockIds: ['b_private'] }, prev: null, base: 1e15 },
+      { store: 'blocks', id: 'b_private', rec: { id: 'b_private', docId: 'n_private', body: { text: 'x' } }, prev: null, base: 1e15 }] });
+    R.t += S.SHARES_MS + 1;
+    assert.strictEqual((await S.syncShares(R, 'A')).passes, 0);
+  });
+  await test('…a change in it, on the owner’s side or a collaborator’s, does', async () => {
+    await R.memoryHub('A').push({ dev: 'desk', name: 'Desktop', ops: [{ store: 'documents', id: 'n_a2', rec: Object.assign({}, rowOf(R, 'A', 'documents', 'n_a2'), { title: 'Another, renamed' }), prev: null, base: 1e15 }] });
+    R.t += S.SHARES_MS + 1;
+    assert.strictEqual((await S.syncShares(R, 'A')).passes, 1);
+    assert.strictEqual(rowOf(R, 'B', 'documents', 'n_a2').title, 'Another, renamed', 'the missed relay is made right');
+    await R.memoryHub('B').push({ dev: 'desk', name: 'Desktop', ops: [{ store: 'documents', id: 'n_a', rec: Object.assign({}, rowOf(R, 'B', 'documents', 'n_a'), { title: 'Bea renamed it offline' }), prev: null, base: 1e15 }] });
+    R.t += S.SHARES_MS + 1;
+    assert.strictEqual((await S.syncShares(R, 'A')).passes, 1);
+    assert.strictEqual(rowOf(R, 'A', 'documents', 'n_a').title, 'Bea renamed it offline');
+  });
+  await test('…and a day after the last pass it runs anyway', async () => {
+    R.t += S.SHARES_MS + 1; await S.syncShares(R, 'A');
+    R.t += S.SHARES_IDLE_MS + 1;
+    assert.strictEqual((await S.syncShares(R, 'A')).passes, 1);
+  });
+  await test('shareTouched: what counts as a change to a share', () => {
+    const ix = { kind: 'project', recId: 'p1', projectId: 'p1', docIds: ['d1'], blockIds: ['b1'], themeIds: ['t1'], mediaIds: ['m1'] };
+    const T = (store, id, rec, dev) => S.shareTouched(ix, [{ store, id, rec: rec === undefined ? { id } : rec, dev: dev || 'web' }]);
+    assert.ok(T('projects', 'p1')); assert.ok(T('documents', 'd1')); assert.ok(T('documents', 'd9', { id: 'd9', projectId: 'p1' }), 'a new note in the project');
+    assert.ok(!T('documents', 'd9', { id: 'd9', projectId: 'p2' })); assert.ok(T('blocks', 'b9', { id: 'b9', docId: 'd1' }), 'a new component in a shared note');
+    assert.ok(!T('blocks', 'b9', { id: 'b9', docId: 'd9' })); assert.ok(T('wires', 'w1', null), 'a wire deleted: cannot tell, so yes');
+    assert.ok(!T('wires', 'w1', { id: 'w1', from: 'x', to: 'y' })); assert.ok(T('media', 'm1')); assert.ok(!T('library', 'l1')); assert.ok(!T('sessions', 's1'));
+    assert.ok(!T('documents', 'd1', undefined, 'share'), 'the share’s own write is its echo');
+  });
   await test('notes index: a shared copy is never listed under the member', () => {
     const projects = new Map([['p', { id: 'p', rm: true, rmId: 'x', name: 'P' }]]);
     assert.strictEqual(C.noteLink({ uid: 'B', doc: { id: 'd', projectId: 'p', sharedFrom: { uid: 'A' } }, projects: [projects.get('p')] }), null);
