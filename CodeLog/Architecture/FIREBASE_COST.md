@@ -455,7 +455,7 @@ Who calls pull:
 
 | Caller | How often |
 |---|---|
-| Scientia in a browser tab (`rm/scientia/cloud-sync.js`) | V4.154: the shim waits on a listener of the hub doc and answers "nothing new" itself; the function is called when the notebook changed, when the listener cannot vouch for the hub (cache, offline, another sid, a trimmed log), and every 2 min while someone is at the notebook. A tab nobody is at: only on change. (Before: every 25 s, or 20 s when hidden, for as long as the tab was open.) |
+| Scientia in a browser tab (`rm/scientia/cloud-sync.js`) | V4.154: the shim waits on a listener of the hub doc and answers "nothing new" itself; the function is called when the notebook changed, when the listener cannot vouch for the hub (cache, offline, another sid, a trimmed log), and every 2 min while someone is at the notebook. A tab nobody is at: only on change. V4.156: also while a change waits for its sync (a cursor on the hub doc behind `seq`, as after the tab's own edits): a minute after the last call, doubling to 30 min while nothing moves. (Before: every 25 s, or 20 s when hidden, for as long as the tab was open.) |
 | The desktop bridge (`rm/scientia/scientia-cloud.py`) | `wait=0` about every 30 s while the desktop app and bridge run; no `active` flag |
 
 ### Scheduled functions

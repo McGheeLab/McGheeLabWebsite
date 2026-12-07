@@ -24,6 +24,12 @@
      (the app's pull says active=1: touched in the last three minutes,
      tab visible), so what RM sends in keeps arriving. A tab nobody is at
      calls the function only when the notebook changes.
+     V4.156: also while a sync on the hub has not yet looked at the latest
+     change (its cursor on the hub doc is behind seq). The tab's own edits
+     move seq without a call, and before this the ones made just before
+     the tab was hidden (a task in a note, a ✓ on a step) waited for the
+     next call to reach RM. Such a call comes a minute after the last one,
+     then two, four … up to half an hour while nothing moves.
    - First sign-in with an EMPTY hub and notes already in this browser
      (the V3.832 sandbox era): what the browser holds becomes the hub's
      first record, so nothing made in the sandbox is lost.
@@ -42,6 +48,10 @@
     storageBucket: 'mcgheelab-f56cc.firebasestorage.app', messagingSenderId: '665438582202', appId: '1:665438582202:web:57416863d588bcdeff9983' };
   var S = { user: null, ready: null, seq: -1, conflictsN: -1, sid: null, minSeq: 0, fresh: false, callAt: 0, local: 0, waiters: [], media: {}, mediaAt: 0, mediaP: null, firstUpload: null };
   var HEART_MS = 2 * 60 * 1000;   // V4.154: while someone is at it, the hub hears from this tab at least this often
+  // V4.156: the hub's cursors of the syncs that run on change (functions/scientia-hub-core.js QUIET_JOBS `seen`); one behind
+  // seq means a change waits for its sync, and the tab calls the hub after LAG_MS, doubling to LAG_MAX while seq stays put
+  var LAG_KEYS = ['upSeq', 'tickSeq', 'taskSeq', 'whenSeq', 'actCursor', 'noteCursor'], LAG_MS = 60 * 1000, LAG_MAX = 30 * 60 * 1000;
+  S.lag = false; S.lagSeq = -1; S.lagMs = LAG_MS;
   window.__sisCloud = S;
 
   function load(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
@@ -59,6 +69,8 @@
       firebase.firestore().doc('userData/' + uid + '/scientia/hub').onSnapshot({ includeMetadataChanges: true }, function (snap) {
         var d = snap.data() || {}; S.seq = d.seq || 0; S.conflictsN = d.conflictsN || 0;
         S.sid = d.sid || null; S.minSeq = d.minSeq || 0; S.fresh = !(snap.metadata && snap.metadata.fromCache);   // V4.154: what the hub says, and whether the server said it
+        S.lag = LAG_KEYS.some(function (k) { return typeof d[k] !== 'number' || d[k] < S.seq; });   // V4.156
+        if (!S.lag || S.seq !== S.lagSeq) S.lagMs = LAG_MS;   // a new wait starts at a minute
         var w = S.waiters.splice(0); w.forEach(function (f) { f(); });
       }, function (err) { S.fresh = false; console.warn('[cloud-sync] hub listener', err && err.message); });
     } catch (e) { console.warn('[cloud-sync] listen', e); }
@@ -78,6 +90,7 @@
     if (!S.sid || p.get('sid') !== S.sid || since < S.minSeq || S.seq !== since) return null;
     if (known >= 0 && S.conflictsN !== known) return null;
     if (p.get('active') !== '0' && Date.now() - S.callAt >= HEART_MS) return null;
+    if (S.lag && Date.now() - S.callAt >= S.lagMs) return null;   // V4.156: a change still waits for its sync
     S.local++;
     return { ok: true, sid: S.sid, seq: since, head: S.seq, more: false, conflicts: S.conflictsN, ops: [] };
   }
@@ -154,6 +167,7 @@
       var p = new URLSearchParams(qs), known = p.has('c') ? Number(p.get('c')) : -1;
       await waitChange(Number(p.get('since') || 0), known, (Number(p.get('wait')) || 25) * 1000);
       var here = pullHere(qs); if (here) return json(here);
+      if (S.lag) { if (S.seq === S.lagSeq) S.lagMs = Math.min(S.lagMs * 2, LAG_MAX); S.lagSeq = S.seq; }   // V4.156: back off while seq stays put
       S.callAt = Date.now();
     }
     var r = await hub(u, init);

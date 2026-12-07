@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.156] — 2026-12-07 — A Scientia tab calls the hub while a change waits for its sync
+
+Plan: [CodeLog/ClaudesPlan/V4.156_hub_lag_calls.md](../ClaudesPlan/V4.156_hub_lag_calls.md).
+Found checking V4.154 live (Alex: "check again"). No rules change, no functions deploy.
+
+### Bug Fixes
+- `rm/scientia/cloud-sync.js`: after V4.154 a tab's own edits moved the hub's `seq` without a call to the function, so
+  a task made in a note or a ✓ on a My Week step just before the tab was hidden waited for the next call (possibly the
+  next day) to reach RM. The shim now reads the change-driven syncs' cursors on the hub doc (`LAG_KEYS`); when one is
+  behind `seq` it calls the hub a minute after its last call, doubling to 30 minutes while nothing moves.
+  `rm/scientia/scientia.html`: its hash.
+
+### Tests
+- `scripts/tests/v4154-cloud-sync.browser.mjs`: 20 of 20 (8 new); V4.154's shim fails 4 of them.
+
 ## [V4.155] — 2026-12-07 — Chat: a link with underscores is one link
 
 Plan: [CodeLog/ClaudesPlan/V4.155_chat_whole_links.md](../ClaudesPlan/V4.155_chat_whole_links.md).

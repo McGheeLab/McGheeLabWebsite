@@ -1,4 +1,5 @@
 /* V4.154 — rm/scientia/cloud-sync.js answers an idle pull itself, and calls the hub when it must.
+ * V4.156 — and calls it while a change waits for a sync on the hub (a cursor on the hub doc behind seq), backing off.
  *
  * Everything is served by page.route on made-up hosts: the page, cloud-sync.js (read from disk), a stand-in for the
  * Firebase SDK whose hub listener the test drives, and the hub function (counted, never the real one). No server, no
@@ -12,10 +13,12 @@
 import fs from 'node:fs';
 const CS = fs.readFileSync(process.env.CS_FILE || new URL('../../rm/scientia/cloud-sync.js', import.meta.url), 'utf8');
 const SITE = 'https://lab.example.test', FN = 'https://us-central1-mcgheelab-f56cc.cloudfunctions.net';
+/* The hub doc as the listener sees it: every sync's cursor at seq unless `x` says otherwise. */
+const H = (seq, x) => Object.assign({ sid: 's1', seq, minSeq: 0, conflictsN: 0, upSeq: seq, tickSeq: seq, taskSeq: seq, whenSeq: seq, actCursor: seq, noteCursor: seq }, x || {});
 const SDK = `window.firebase = {
   apps: [], initializeApp() { this.apps.push(1); },
   auth() { const u = { uid: 'u1', getIdToken: async () => 'tok' }; return { currentUser: u, onAuthStateChanged(cb) { setTimeout(() => cb(u)); return () => {}; } }; },
-  firestore() { return { doc() { return { onSnapshot(opts, next) { if (typeof opts === 'function') next = opts; window.__emit = (d, fromCache) => next({ data: () => d, metadata: { fromCache: !!fromCache } }); window.__emit({ sid: 's1', seq: 10, minSeq: 0, conflictsN: 0 }, false); return () => {}; } }; } }; },
+  firestore() { return { doc() { return { onSnapshot(opts, next) { if (typeof opts === 'function') next = opts; window.__emit = (d, fromCache) => next({ data: () => d, metadata: { fromCache: !!fromCache } }); window.__emit(${JSON.stringify(H(10))}, false); return () => {}; } }; } }; },
 };`;
 
 export default async function run(page) {
@@ -61,19 +64,19 @@ export default async function run(page) {
   await ev(() => { window.__sisCloud.callAt = Date.now() - 2 * 60 * 1000 - 1; });
   r = await pull('active=1');
   check('…two minutes on: the hub is called again (a heartbeat)', r.from === 'hub' && r.calls === 1);
-  r = await pull('active=0', { d: { sid: 's1', seq: 11, minSeq: 0, conflictsN: 0 } });
+  r = await pull('active=0', { d: H(11) });
   check('a change arrives during the wait: the hub is called, even with nobody at it', r.from === 'hub' && r.calls === 1);
 
-  await fresh(); await ev(() => window.__emit({ sid: 's1', seq: 10, minSeq: 0, conflictsN: 0 }, true));
+  await fresh(); await ev((d) => window.__emit(d, true), H(10));
   r = await pull('active=0');
   check('the listener speaks from its cache (offline, not yet heard): the hub is called', r.from === 'hub' && r.calls === 1);
-  await fresh(); await ev(() => window.__emit({ sid: 's2', seq: 10, minSeq: 0, conflictsN: 0 }, false));
+  await fresh(); await ev((d) => window.__emit(d, false), H(10, { sid: 's2' }));
   r = await pull('active=0');
   check('another sid (the record was replaced): the hub is called, so the app is told to reset', r.from === 'hub' && r.calls === 1);
-  await fresh(); await ev(() => window.__emit({ sid: 's1', seq: 10, minSeq: 11, conflictsN: 0 }, false));
+  await fresh(); await ev((d) => window.__emit(d, false), H(10, { minSeq: 11 }));
   r = await pull('active=0');
   check('the log was trimmed past where the app is: the hub is called', r.from === 'hub' && r.calls === 1);
-  await fresh(); await ev(() => window.__emit({ sid: 's1', seq: 10, minSeq: 0, conflictsN: 2 }, false));
+  await fresh(); await ev((d) => window.__emit(d, false), H(10, { conflictsN: 2 }));
   r = await pull('active=0');
   check('the conflicts changed: the hub is called', r.from === 'hub' && r.calls === 1);
   await fresh(); await ev(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }));
@@ -83,8 +86,42 @@ export default async function run(page) {
   // an hour of a tab nobody is at: 40 pulls (the waits shortened), each woken by a write to the hub doc that is not a change (a sync's stamp)
   await fresh();
   const before = calls;
-  for (let i = 0; i < 40; i++) await pull('active=0', { d: { sid: 's1', seq: 10, minSeq: 0, conflictsN: 0, stampedAt: i } });
+  for (let i = 0; i < 40; i++) await pull('active=0', { d: H(10, { stampedAt: i }) });
   check('40 pulls of a tab nobody is at, each woken by a stamp on the hub doc: no call to the hub', calls - before === 0, (calls - before) + ' calls');
+
+  // V4.156 — the tab's own edit: seq moves to 11 with no call (the app pulls from 11), and the syncs have not looked yet
+  const pull11 = async (q) => {
+    const b = calls;
+    const j = await ev(async (q) => fetch('api/sync/pull?conn=c1&since=11&sid=s1&wait=1&c=0&' + q).then(r => r.json()), q);
+    return { from: j.from === 'hub' ? 'hub' : 'here', calls: calls - b };
+  };
+  const back = (ms) => ev((ms) => { window.__sisCloud.callAt = Date.now() - ms; }, ms);
+  await fresh(); await ev((d) => window.__emit(d, false), H(11, { upSeq: 10, tickSeq: 10 })); await back(0);
+  r = await pull11('active=0');
+  check('own edit, its syncs not yet run, the hub called a moment ago: answered here', r.from === 'here' && r.calls === 0);
+  await back(60 * 1000 + 1);
+  r = await pull11('active=0');
+  check('…a minute on, nobody at it: the hub is called, so the edit reaches RM', r.from === 'hub' && r.calls === 1);
+  r = await pull11('active=0');
+  check('…the pull after it: answered here', r.from === 'here' && r.calls === 0);
+  await ev((d) => window.__emit(d, false), H(11, { upSeq: 11, tickSeq: 10, stampedAt: 1 }));   // syncUp ran; ticks waits for its interval
+  await back(60 * 1000 + 1);
+  r = await pull11('active=0');
+  check('…a sync still behind and nothing moved: called again a minute on, and the wait doubles', r.from === 'hub' && r.calls === 1 && (await ev(() => window.__sisCloud.lagMs)) === 2 * 60 * 1000);
+  await back(60 * 1000 + 1);
+  r = await pull11('active=0');
+  check('…a minute later: answered here (two minutes now)', r.from === 'here' && r.calls === 0);
+  await ev((d) => window.__emit(d, false), H(11, { stampedAt: 2 }));   // every sync has looked
+  await back(60 * 60 * 1000);
+  r = await pull11('active=0');
+  check('every sync has looked: an hour on, nobody at it, answered here', r.from === 'here' && r.calls === 0);
+  await ev((d) => window.__emit(d, false), { sid: 's1', seq: 11, minSeq: 0, conflictsN: 0 });   // a hub no sync has looked at since V4.154
+  await back(60 * 1000 + 1);
+  r = await pull11('active=0');
+  check('a hub with no cursors yet: the hub is called', r.from === 'hub' && r.calls === 1);
+  await ev((d) => window.__emit(d, false), H(11, { tickSeq: 10 }));
+  let n = 0; for (const ms of [2, 4, 8, 16, 30, 30]) { await back(ms * 60 * 1000 + 1); n += (await pull11('active=0')).calls; }
+  check('a sync that never catches up (switched off): the calls thin out to one every half hour', n === 6 && (await ev(() => window.__sisCloud.lagMs)) === 30 * 60 * 1000, n + ' calls, wait ' + (await ev(() => window.__sisCloud.lagMs)));
 
   return { failed, results };
 }
