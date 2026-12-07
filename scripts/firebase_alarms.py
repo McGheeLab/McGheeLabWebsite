@@ -7,7 +7,7 @@
     python3 scripts/firebase_alarms.py --email … --threshold 150000           # another line (reads in one hour)
 
 It makes two things in Cloud Monitoring, and nothing else:
-  1. an email notification channel for the address given (Google sends a verification mail first);
+  1. an email notification channel for the address given (email channels need no verification);
   2. an alert policy: Firestore document reads summed over one hour, above 100,000. A night with nothing polling
      reads under 5,000 an hour; November 2026's open-tab nights ran at 70,000 to 520,000.
 
@@ -118,7 +118,7 @@ def main(argv):
         ch = call('POST', API + p + '/notificationChannels', {
             'type': 'email', 'displayName': 'Firebase cost alarm', 'labels': {'email_address': a.email}})
         chan = ch['name']
-        print('channel: created (%s). Google sends a verification email to the address first.' % chan)
+        print('channel: created (%s)' % chan)
 
     pol = next((x for x in policies if x.get('displayName') == POLICY_NAME), None)
     body = policy_body(chan, a.threshold)
