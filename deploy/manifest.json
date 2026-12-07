@@ -2954,9 +2954,9 @@
    "via": "verify"
   },
   "rm/build.json": {
-   "deployedAt": "2026-12-05T11:47:03-07:00",
-   "sha256": "62a1f4e477917326908d099096526f9a9a4a470c51fd030360560e554aea10e4",
-   "size": 84,
+   "deployedAt": "2026-12-07T11:24:29-07:00",
+   "sha256": "e69fdab5621d1eb6ab5a3295f9df004072083a890aa79ef293eb3b2a5843d2a6",
+   "size": 83,
    "via": "verify"
   },
   "rm/css/activity-overview.css": {
@@ -4958,9 +4958,9 @@
    "via": "verify"
   },
   "rm/js/protocol-yjs.js": {
-   "deployedAt": "2026-12-03T19:13:02-07:00",
-   "sha256": "ddd3f7befd9baf100195cd306df0eb1ebc6f93587a0355dd658e71892ba867a7",
-   "size": 11135,
+   "deployedAt": "2026-12-07T11:24:29-07:00",
+   "sha256": "4b20606542ff0389b310be6186cc218ca4a99194c621cbe8c89fd84c3a3377a7",
+   "size": 14685,
    "via": "verify"
   },
   "rm/js/protocols.js": {
@@ -6134,26 +6134,26 @@
    "via": "verify"
   },
   "rm/scientia/board.html": {
-   "deployedAt": "2026-11-13T10:04:11-07:00",
-   "sha256": "ed21bd86d3e2999447c9e74c876558b3eb5e983124fd7224e2c682fe296356ea",
-   "size": 856474,
+   "deployedAt": "2026-12-07T11:24:29-07:00",
+   "sha256": "92cda96eed94e20861996e011cb5c6280d15209787dc4315efafe358b0bf9b32",
+   "size": 857171,
    "via": "verify"
   },
   "rm/scientia/cloud-sync.js": {
-   "deployedAt": "2026-10-23T18:45:44-07:00",
-   "sha256": "5dc2444e409658d83019a4ad7fb53103df867678343ea95fb42f1d2a00328d23",
-   "size": 10975,
+   "deployedAt": "2026-12-07T11:24:29-07:00",
+   "sha256": "440944dcb9af656cbdb08f3e7b782349c618b3a11bbb737e08e8d3cf6bbeb2a2",
+   "size": 13036,
    "via": "verify"
   },
   "rm/scientia/desktop/ScientiaInSitu-Windows.zip": {
-   "deployedAt": "2026-12-04T13:38:17-07:00",
-   "sha256": "ef7faf8db70d69f9d4b1afec60dcd493b9bfb251e6417995c7578eb56d2932cc",
-   "size": 78974257,
+   "deployedAt": "2026-12-07T11:24:29-07:00",
+   "sha256": "d674f30965320d701210daf4894399094f641313e65ec8a1bddb4ebad95978dd",
+   "size": 78973805,
    "via": "verify"
   },
   "rm/scientia/desktop/version.json": {
-   "deployedAt": "2026-12-04T09:47:17-07:00",
-   "sha256": "22efb7e649141728a99e19f388cc4a4a1f35eb3db3eb703d349b9f92419afdc6",
+   "deployedAt": "2026-12-07T11:24:29-07:00",
+   "sha256": "f1938c42a15d94ed15a8e6690939d5da329374118097012249adcd60062ce4a2",
    "size": 216,
    "via": "verify"
   },
@@ -6206,8 +6206,8 @@
    "via": "verify"
   },
   "rm/scientia/scientia.html": {
-   "deployedAt": "2026-12-04T13:38:17-07:00",
-   "sha256": "0f88bd78afb3e5fb0a437d8f67ea429333f09010921ff3ee42a6674f4f13efb7",
+   "deployedAt": "2026-12-07T11:24:29-07:00",
+   "sha256": "d4c9f76ec633bfb1efba34c00b25046dcbf5080383503f8091e1d1071d712ee3",
    "size": 8342762,
    "via": "verify"
   },
@@ -6890,8 +6890,8 @@
    "via": "verify"
   },
   "sw.js": {
-   "deployedAt": "2026-12-05T11:47:03-07:00",
-   "sha256": "a1fb51e327bc42f1bc9c6a7edd3d176a222ddb00c3ba7180b781de055afe26d7",
+   "deployedAt": "2026-12-07T11:24:29-07:00",
+   "sha256": "b28d2dce9df39c0e4f8884c0a470c8c0e7620c0195fb5a4d40887f3e324ec1b8",
    "size": 10270,
    "via": "verify"
   },
