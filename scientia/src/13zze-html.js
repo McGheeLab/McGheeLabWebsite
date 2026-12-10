@@ -197,6 +197,58 @@ P.postMessage({sis:'inkready'},'*');})();<\/script>`,
   wait: new Map(),
   ask(fr, msg, ms = 30000) { const tag = uid('t'); return new Promise((res, rej) => { HTMLX.wait.set(tag, res); fr.contentWindow.postMessage(Object.assign({ tag }, msg), '*'); setTimeout(() => { if (HTMLX.wait.delete(tag)) rej(new Error('the page did not answer')); }, ms); }); },
   h2c: () => { const el = document.getElementById('wk-html2canvas'); return el ? el.textContent : ''; },
+  /* V4.166 (Gabe: "When snipping, it says could not snip" — "Attempting to parse an unsupported color function "color"")
+     html2canvas 1.4 reads rgb(), hsl(), hex and names only, and gives up on a whole drawing at the first newer colour:
+     color(), color-mix(), oklch(), lab()… (a page's own CSS, Tailwind 4's palette, a mix the browser reports as
+     color(srgb …), and the SVG styles the freeze copies). Before it draws, every colour in what it will read is
+     rewritten as rgb()/rgba() in the copy (inline, !important; ::before and ::after by a rule of their own), read back
+     through a one-pixel canvas as bg() does. The page shown is never touched. */
+  NEWC: ['color-mix', 'color', 'oklab', 'oklch', 'lab', 'lch', 'hwb', 'light-dark'],
+  COLP: ['color', 'background-color', 'background-image', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'outline-color',
+    'text-decoration-color', 'text-emphasis-color', 'column-rule-color', 'box-shadow', 'text-shadow', 'fill', 'stroke', 'stop-color', 'flood-color', 'lighting-color',
+    '-webkit-text-fill-color', '-webkit-text-stroke-color'],
+  isNew(v) { const low = String(v).toLowerCase(); return HTMLX.NEWC.some(f => low.includes(f + '(')); },
+  /** any colour the browser draws, as rgb() / rgba() */
+  rgbOf(v) {
+    const x = HTMLX._px || (HTMLX._px = h('canvas', { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }));
+    x.clearRect(0, 0, 1, 1); x.fillStyle = 'rgba(0,0,0,0)'; x.fillStyle = v; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data;
+    return d[3] === 255 ? `rgb(${d[0]},${d[1]},${d[2]})` : `rgba(${d[0]},${d[1]},${d[2]},${+(d[3] / 255).toFixed(3)})`;
+  },
+  /** a computed value with each newer colour function in it rewritten (a gradient or a shadow holds several); url() is left as it is */
+  oldColors(v) {
+    v = String(v); const low = v.toLowerCase(); let out = '', i = 0;
+    const end = j => { let depth = 0; for (; j < v.length; j++) { if (v[j] === '(') depth++; else if (v[j] === ')' && --depth === 0) return j; } return v.length - 1; };
+    while (i < v.length) {
+      const free = i === 0 || !/[a-z-]/.test(low[i - 1]);
+      if (free && low.startsWith('url(', i)) { const j = end(i + 3); out += v.slice(i, j + 1); i = j + 1; continue; }
+      const f = free ? HTMLX.NEWC.find(x => low.startsWith(x + '(', i)) : null;
+      if (!f) { out += v[i++]; continue; }
+      const j = end(i + f.length); out += HTMLX.rgbOf(v.slice(i, j + 1)); i = j + 1;
+    }
+    return out;
+  },
+  /** in the copy about to be drawn: root, all inside it, its ancestors, the page and its body (html2canvas reads their
+      backgrounds whatever it draws). An SVG's insides are drawn by the browser as a picture, so only the <svg> itself. */
+  plainColors(doc, root) {
+    const win = doc.defaultView, SVG = 'http://www.w3.org/2000/svg', list = [], seen = new Set(), rules = []; let k = 0, n = 0;
+    for (let x = root; x && x.nodeType === 1; x = x.parentElement) list.push(x);
+    if (doc.body) list.push(doc.body);
+    list.push(...root.querySelectorAll('*'));
+    for (const el of list) {
+      if (seen.has(el)) continue; seen.add(el);
+      const svg = el.namespaceURI === SVG; if (svg && el.localName !== 'svg') continue;
+      const cs = win.getComputedStyle(el);
+      for (const p of HTMLX.COLP) { const v = cs.getPropertyValue(p); if (v && HTMLX.isNew(v)) { el.style.setProperty(p, HTMLX.oldColors(v), 'important'); n++; } }
+      if (svg) continue;
+      for (const ps of ['::before', '::after']) {
+        const c = win.getComputedStyle(el, ps), ct = c.getPropertyValue('content'); if (!ct || ct === 'none' || ct === 'normal') continue;
+        let r = ''; for (const p of HTMLX.COLP) { const v = c.getPropertyValue(p); if (v && HTMLX.isNew(v)) r += p + ':' + HTMLX.oldColors(v) + ' !important;'; }
+        if (r) { if (!el.hasAttribute('data-sis-c')) el.setAttribute('data-sis-c', String(++k)); rules.push('[data-sis-c="' + el.getAttribute('data-sis-c') + '"]' + ps + '{' + r + '}'); n++; }
+      }
+    }
+    if (rules.length) { const st = doc.createElement('style'); st.textContent = rules.join(' '); (doc.head || doc.documentElement).appendChild(st); }
+    return n;
+  },
   /** A frozen page drawn into a picture: in a hidden frame of this app where no script can run (sandbox without
       allow-scripts), as wide as the page was shown, cut to rect [x, y, w, h] at twice the size. V3.961: after its fonts
       (2.5 s at most), with its boxes scrolled as they were; o = { mark: the element marked in the freeze alone, on the
@@ -212,6 +264,7 @@ P.postMessage({sis:'inkready'},'*');})();<\/script>`,
       $$('[data-sis-sx]', doc).forEach(el => { el.scrollLeft = +el.getAttribute('data-sis-sx') || 0; el.scrollTop = +el.getAttribute('data-sis-sy') || 0; });
       const el = o.mark ? doc.querySelector('[data-sis-snip]') : null; if (o.mark && !el) throw new Error('that part of the page is not in its copy');
       $$('[data-sis-hide]', doc).forEach(x => { x.style.display = 'none'; });   // a panel's heading and caption: the clip's label and text
+      HTMLX.plainColors(doc, el || doc.documentElement);   // V4.166: no colour html2canvas cannot read
       const cv = el ? await window.html2canvas(el, { scale: o.scale || 2, backgroundColor: HTMLX.bg(el), logging: false, useCORS: true })
         : await window.html2canvas(doc.documentElement, { x: rect[0], y: rect[1], width: rect[2], height: rect[3], scale: o.scale || 2, backgroundColor: '#ffffff', logging: false, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: fz.w, windowHeight: fz.h });
       return o.canvas ? cv : cv.toDataURL('image/png');

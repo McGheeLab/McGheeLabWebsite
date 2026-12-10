@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.166] — 2026-12-10 — Scientia: fix — snipping a page written in newer CSS colours (color(), color-mix(), oklch(), lab()) no longer says "Could not snip that"
+
+Gabe: "When snipping, it says could not snip" — "Attempting to parse an unsupported color function "color""
+
+The app only (13zze). Plan: `CodeLog/ClaudesPlan/V4.166_snip_newer_css_colours.md`.
+
+### Bug Fixes
+- **A snip (or an exported ink label) of a page with a newer CSS colour failed.** html2canvas 1.4.1 reads rgb(), hsl(),
+  hex and names only and throws at `color()` (how the browser reports a `color-mix()`), `oklch()`, `lab()` and the rest,
+  anywhere in what it draws or in the page's and body's background.
+  - `HTMLX.plainColors(doc, root)` in `HTMLX.render`, before html2canvas: each colour property it reads, on the part
+    drawn, its ancestors, the page and the body, rewritten as rgb() / rgba() in the hidden copy (inline !important;
+    `::before` / `::after` by a rule), read back through a one-pixel canvas (`HTMLX.rgbOf`); gradients and shadows
+    colour by colour (`HTMLX.oldColors`). An SVG's insides are left to the browser. The page shown is not touched.
+
+### Tests
+- `v166_t.mjs`, real clicks and pen events in a page of newer colours, the clip's pixels counted, on the plain build and
+  the lab desktop build: 6 / 6 each (V4.165's: 2 / 6).
+
 ## [V4.165] — 2026-12-10 — Scientia: fix — snipping a figure out of an HTML page works with the pen in writing mode (it wrote ink instead)
 
 Gabe: "Snip feature in HTML did not work"
