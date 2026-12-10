@@ -465,7 +465,7 @@ Who calls pull:
 | `scrapeGmailForAllUsers` | every 10 min | 4,320 | 852 | the connected-Gmail credential documents, then per user |
 | `equipmentBookingReminders` | every 15 min | 2,879 | 2,664 | today's confirmed bookings |
 | `scrapeCalendarForAllUsers` | every 30 min | 1,439 | 5,131 | not read for this guide |
-| `scrapeIcsCalendars` | every 30 min | 1,441 | 6,053 | not read for this guide |
+| `scrapeIcsCalendars` | every 30 min | 1,441 | 6,053 | V4.158: the Outlook credentials (collection group `private`, `provider == 'outlook'`), then per user the credential and `private/outlookCalendarIndex`; writes only new or changed occurrences and one sync stamp (before: every event, every run) |
 | `paperYjsSweep` (V4.120; replaces `compactYjsUpdates`) | every hour | not yet measured | not yet measured | 1 when no paper is flagged; else 1 per paper with `yjsDirty == true` (25 a run at most), then one job run each: the job's record, the saved state, the edits not yet folded (4,000 a run at most) and up to 200 folded ones it keeps. `compactYjsUpdates` ran every 6 h (120 runs, 819 busy seconds measured) and read every document in `papers`, about 500, each time. |
 | `meetingReminders` | 09:00 and 16:00 | 60 | 288 | not read for this guide |
 | `inventoryLowDigest` | daily 07:30 | 30 | 167 | not read for this guide |

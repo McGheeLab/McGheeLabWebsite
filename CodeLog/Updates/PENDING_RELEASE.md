@@ -24,7 +24,7 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (34 changes — ready to push)
+## Pending (35 changes — ready to push)
 - **Read here in the Scientia Library (V4.169):** fixed — it opened the paper's page on RM in a new window; it now opens the PDF in the notebook's own reader, beside the paper's reading note.
 - **Image panel letters in Scientia (V4.168):** every image panel now shows its letters, including snips, clips, photos and a single pasted picture; a panel's own menu can still hide them.
 - **Image panel letters in Scientia (V4.167):** the letters A, B, C… on a panel's images can be white or black (Settings → Figures & decks), so they show on light images such as plots.
@@ -38,6 +38,7 @@
 - **Typing in Scientia (V4.159):** in a component, Enter now writes a new line and Shift+Enter starts a new component below (they used to be the other way round). Settings → Features → Writing in components switches them back.
 - **Image panels (V4.158):** you can drag an image from one panel onto another panel's cell — it moves there with its caption and label (onto an image, the two swap). When the panel it leaves is empty, you're asked about its caption for the whole panel: which caption the panel keeps, and whether the other becomes a text component or is deleted; the empty panel then goes. Settings → Features → Figures & decks can skip the question.
 - **Iterations (V4.157):** a new version of a component keeps what the component has. A text version is written with the text editor bar (the caret goes into its text, no longer into "how it improved"); its fields come along; a table keeps its columns, a plot its settings, a well plate its key of colours. A component wired to a version now says which one ("→ v1") — click it to bring that version up — and is greyed while the card shows another version. Settings → Features → Links to a version.
+- **Your Outlook calendar on the Calendar page again, with every repeating meeting (V4.158).** Fixed: the Calendar page stopped picking up Outlook in June (the Google Calendar and Gmail connections had stopped too). It updates every half hour again, and a weekly or monthly meeting now shows on each of its dates, not only the first.
 - **Tasks and ticks from Scientia reach RM even if you switch away at once (V4.156).** Fixed: a task you made in a note, or a step you ticked, just before leaving the Scientia tab could wait until you came back before it showed up in RM.
 - **Links in chat work whole (V4.155).** Fixed: a link with underscores in it, such as every Google Drive share link, was clickable only up to the first underscore, and the underscores disappeared from the text. The whole link is clickable now.
 - **Scientia costs less to leave open (V4.154).** A Scientia tab you are not using no longer keeps asking the lab's server for news, and the server's background work only runs when your notebook changed. Nothing changes in how it looks or syncs. The protocol editor also stops announcing you to co-editors when its tab is hidden.

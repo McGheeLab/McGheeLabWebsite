@@ -282,6 +282,53 @@ The app only (13zzo, 13zzq, 20a, 24-kinds.css). Plan: `CodeLog/ClaudesPlan/V4.15
 - `v157_t.mjs` on the plain build and the lab desktop build (on V4.156's main): 22 / 22 each.
 - The lab harnesses: v3880 13/13; v3869 28/29 — its one failure ("cb is not a function") is on main too: since V4.154 `cloud-sync.js` calls `onSnapshot({ includeMetadataChanges: true }, fn)`, and the harness's stand-in takes its first argument as the listener.
 
+## [V4.158] — 2026-12-10 — The calendar syncs run again, and Outlook's repeating meetings show on every date
+
+Plan: [CodeLog/ClaudesPlan/V4.158_outlook_sync_index_and_repeats.md](../ClaudesPlan/V4.158_outlook_sync_index_and_repeats.md).
+Alex: "add the missing index and fix the repeating-meeting bug in the website repo, so you can deploy them". Backend
+only: an index and one function. No client file, no sw bump, no FTP.
+
+### Bug Fixes
+- `firestore.indexes.json` — fieldOverride `private.provider` (collection asc / desc / contains, and COLLECTION_GROUP
+  asc). Without it `scrapeIcsCalendars`, `scrapeCalendarForAllUsers` and `scrapeGmailForAllUsers` have failed on every
+  run since about 2026-06-25 (`FAILED_PRECONDITION … COLLECTION_GROUP_ASC index for collection private and field
+  provider`; scheduler code 13). It was never in the file, so an indexes deploy could not restore it.
+- `functions/ics-scraper.js` — repeating Outlook events. The published feed sends a series once (RRULE, EXDATE) plus
+  one VEVENT per changed occurrence (RECURRENCE-ID); each series was one document at its first date, overwritten by
+  its changed occurrences. New `buildInstances(events, loMs, hiMs)` expands each series on the wall clock of its TZID
+  (`readTime`, `wallToMs`, `offsetAt`, `wallToIso`; `parseRule`, `seriesDays`, `monthDays`, `untilTest`: FREQ
+  DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT, UNTIL, WKST, BYDAY with ordinals, BYMONTHDAY, BYMONTH, BYSETPOS; any
+  other part leaves the series one document, counted in `lastSyncUnsupported`). EXDATEs are dropped, and an override
+  takes the id of the date it replaces: `ics-<uid>-<UTC YYYYMMDDTHHMM>` (all-day `-YYYYMMDD`). A one-off keeps
+  `ics-<uid>`. Window: 400 days back, 366 ahead. `parseIcs` keeps the DTSTART/DTEND params, RRULE, EXDATE and
+  RECURRENCE-ID.
+
+### Changed
+- `scrapeOneUser` writes only what changed: `planWrites(prev, docs, loIso)` compares an FNV-1a `fingerprint` per
+  document with the map in `userData/{uid}/private/outlookCalendarIndex` (`fps`), writes new or changed documents,
+  and deletes ids that left the feed inside the window (one that aged out stays as history). A user's first run reads
+  their old `source == 'ics'` documents once (limit 3,000) to remove the ones replaced. Before: every event rewritten
+  every run (274 × 48 a day for Alex). The credential doc gains `lastSyncWritten`, `lastSyncDeleted` and
+  `lastSyncUnsupported`.
+- Cancelled and declined items (`STATUS:CANCELLED`, or a title that starts "Canceled:", "Cancelled:" or "Declined:")
+  are not written; one already on the site is deleted.
+- `TZID_TO_IANA` — more Windows zone names (US Eastern, Alaskan, Hawaiian, W. Europe, Romance, Central Europe, China,
+  Tokyo, India, AUS Eastern).
+- `CodeLog/Architecture/FIREBASE_COST.md` §11 — the `scrapeIcsCalendars` row says what a run reads and writes.
+
+### Added
+- `functions/test/ics-scraper.test.js` — 19 checks (`node functions/test/ics-scraper.test.js`).
+
+### Verified
+- 19 passed. On Alex's real feed (not committed), 2026-12-10 to 2027-06-01: 71 documents, 0 unsupported rules, and
+  the same (title, start) set as an independent python-dateutil expansion, apart from one all-day "free" item (kept
+  here) and a trailing space in one title.
+
+### Deploy (Alex)
+1. `firebase deploy --only firestore:indexes` — wait for `private.provider` to show as enabled.
+2. `firebase deploy --only functions:scrapeIcsCalendars,functions:scrapeIcsNow`
+3. Settings › Connections › Outlook › Sync now.
+
 ## [V4.156] — 2026-12-07 — A Scientia tab calls the hub while a change waits for its sync
 
 Plan: [CodeLog/ClaudesPlan/V4.156_hub_lag_calls.md](../ClaudesPlan/V4.156_hub_lag_calls.md).
