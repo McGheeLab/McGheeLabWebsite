@@ -241,7 +241,7 @@ CKINDS.BASE.push({ id: 'troubleshooting', label: 'Troubleshooting', color: '#B23
   // "boxes never overlap" (12 settle): the versions not drawn sit that out, then follow the one on screen
   const se = DocView.settle; DocView.settle = function () { const d = M.doc(this.docId); if (!d || this.travel || prof(d.type).ordered) return se.apply(this, arguments);
     const lb = M.liveBlocks; M.liveBlocks = function (id) { const L = lb.apply(this, arguments); return id === d.id ? L.filter(b => !IDECK.beneath(b)) : L; };
-    let r; try { r = se.apply(this, arguments); } finally { M.liveBlocks = lb; } try { IDECK.after(this); } catch (e) { } return r; };
+    let r; try { r = se.apply(this, arguments); } finally { M.liveBlocks = lb; } try { DB.follow(() => IDECK.after(this)); } catch (e) { } return r; };   // V4.163: the versions follow in the same undo step
   // the "next version" wires inside a deck are not drawn (the list is the caller's: trimmed in place)
   const lay = WIRES.layout; WIRES.layout = function (list, R) { for (let i = list.length - 1; i >= 0; i--) { const x = list[i].x; if (x && x.rel === ITER.REL) { const a = M.block(x.from); if (a && !IDECK.spread(a)) list.splice(i, 1); } } return lay.apply(this, arguments); };
   // V3.970: a version picked in the version tag's menu (or "on v1 ↑" under a card) goes on top of its deck

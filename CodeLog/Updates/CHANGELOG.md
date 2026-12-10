@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.163] — 2026-12-10 — Scientia: fix — Ctrl+Z no longer gets stuck on a card pushed out of the way (the push is part of the change that caused it)
+
+Gabe: "Fix the bug you found." (the undo loop reported with V4.162)
+
+The app only (03, 12, 13zzq). Plan: `CodeLog/ClaudesPlan/V4.163_undo_never_loops_on_a_push.md`.
+
+### Bug Fixes
+- **Ctrl+Z could not get past a card the note had pushed.** `changed()` closes an undo step at once, so the note's
+  settling (a box that grew pushes the ones below it; a box placed automatically is fixed in place) wrote a step of its
+  own; undoing it brought the overlap back, the note pushed again as a new step, and the history never shrank. It
+  happened with typing too.
+  - `DB.follow(fn)`: writes made inside it join the undo step on top even after it was closed, and leave the redo
+    history; never while an undo or redo is replayed.
+  - `DocView.settle` runs `settleNow` inside it; so does the deck's following of its hidden versions (13zzq).
+  - One Ctrl+Z now takes back a change and the pushes it caused; Ctrl+Y brings both back.
+
+### Tests
+- `v163_t.mjs`, real Ctrl+Z / Ctrl+Y, on the plain build and the lab desktop build: 8 / 8 each (V4.162's build: 2 / 8).
+- V4.157–V4.162's tests on the new build: all passed.
+
 ## [V4.162] — 2026-12-10 — Scientia: fix — the pen's eraser end is quick again (each frame of erasing no longer copies and searches all of the note's ink)
 
 Gabe: "The pen eraser is laggy when using the actual Surface Pro pen."

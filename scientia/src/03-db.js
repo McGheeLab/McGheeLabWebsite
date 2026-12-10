@@ -50,6 +50,11 @@ const DB = {
   resnap() { this._snap = new Map(); for (const n of this.SNAP) if (S[n]) for (const [id, r] of S[n]) this._snap.set(n + '\u0001' + id, JSON.stringify(r)); },
   /** Start a new undo group — one user gesture = one group. */
   beginGroup(label) { this.group++; this._label = label || ''; },
+  /** V4.163 — writes that follow from the last change (the note settling: a box pushed out of the way, a box placed
+      automatically fixed in place, a deck's versions following the one on screen) join the undo step on top, even after it
+      was closed (changed() closes a step at once), and leave what can be redone. As a step of their own, Ctrl+Z took the
+      push back, the note settled and pushed again as a new step: Ctrl+Z never got past it. */
+  follow(fn) { const was = this._follow; this._follow = true; try { return fn(); } finally { this._follow = was; } },
   put(store, rec, op = 'put') {
     const key = rec[STORES[store].key], prev = S[store].get(key), sk = store + '\u0001' + key, snap = this._snap.get(sk);
     // the record as last written (a record changed in place before put() would otherwise undo to itself)
@@ -65,8 +70,9 @@ const DB = {
     this._journal(store, id, 'delete', prev ? JSON.parse(JSON.stringify(prev)) : null);
   },
   _journal(store, id, op, prev) {
-    const e = { ts: isoLocal(new Date()), store, id, op, prev, group: this.group };
-    if (!this._replaying) { const top = this.undoStack[this.undoStack.length - 1]; if (top && top.group === this.group) top.entries.push(e); else this.undoStack.push({ group: this.group, label: this._label, entries: [e] }); if (this.undoStack.length > 200) this.undoStack.shift(); this.redoStack = []; }
+    const top = this.undoStack[this.undoStack.length - 1], f = !!(this._follow && top && !this._replaying);   // V4.163: follow() joins the step on top
+    const e = { ts: isoLocal(new Date()), store, id, op, prev, group: f ? top.group : this.group };
+    if (!this._replaying) { if (top && (f || top.group === this.group)) top.entries.push(e); else this.undoStack.push({ group: this.group, label: this._label, entries: [e] }); if (this.undoStack.length > 200) this.undoStack.shift(); if (!f) this.redoStack = []; }
     if (this.mode === 'idb') this._write('journal', w => w.add(e));
   },
   /** Undo the last gesture in this session by restoring each record's previous value. */

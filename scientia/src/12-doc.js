@@ -365,7 +365,7 @@ const DocView = {
       height, so "boxes never overlap" pushed boxes apart that did not overlap (and saved it). They are measured whole. */
   settle() {
     const host = this.host, cv = !!(host && host.classList.contains('big')); if (cv) host.classList.add('cv-measure');
-    try { return this.settleNow(); } finally { if (cv) host.classList.remove('cv-measure'); }
+    try { return DB.follow(() => this.settleNow()); } finally { if (cv) host.classList.remove('cv-measure'); }   // V4.163: what it moves is part of the change that made it move
   },
   settleNow() {
     const d = M.doc(this.docId); if (!d || this.travel || !this.paper) return false;
