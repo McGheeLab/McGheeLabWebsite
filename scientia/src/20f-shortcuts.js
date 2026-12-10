@@ -78,8 +78,10 @@ const SHORT = {
     K('note', 'Esc', 'Let go of the selection (ink, lasso, held selections)');
 
     /* ---- typing in a component (09-editor.js, 13u-write.js, 13z-multisel.js, 13zzg-slash.js) ---- */
-    K('text', 'Enter', 'A new component below, splitting the text at the caret');
-    K('text', 'Shift+Enter', 'A line break inside the component');
+    // V4.159: which of the two makes a new component follows Settings → Features → Writing in components (newblock); on a list line Enter makes the next item
+    { const sh = typeof FEAT === 'undefined' || FEAT.tune('writing', 'newblock') !== 'enter';
+      K('text', sh ? 'Shift+Enter' : 'Enter', 'A new component below, splitting the text at the caret' + (sh ? '' : ' (on a list line: the next item)'), { tags: 'new block split' });
+      K('text', sh ? 'Enter' : 'Shift+Enter', 'A new line inside the component' + (sh ? ' (on a list line: the next item)' : ''), { tags: 'line break' }); }
     K('text', 'Backspace', 'In an empty component: remove it and go to the one above', { tags: 'delete' });
     K('text', 'Alt+↑', 'Go to the component above');
     K('text', 'Alt+↓', 'Go to the component below');

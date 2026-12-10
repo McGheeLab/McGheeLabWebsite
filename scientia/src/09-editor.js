@@ -188,6 +188,11 @@ const ED = {
       { label: 'Add a correction…', sub: 'A new structure that points at the old one', run: () => { const its = IX.itemsOriginatingIn(b.id); if (its.length === 1) ED.correctDialog(its[0]); else pickModal('Correct which structure?', 'The original stays on record; the correction points at it.', its.map(it => ({ label: KIND[it.kind].label + ': ' + snippet(it.text, 60), run: () => ED.correctDialog(it) }))); } }]);
   },
   matchKey(e, spec) { return KEYS.match(e, spec); },   // V4.96: the one reading of a key (20g-keymap.js)
+  /** V4.159 (Gabe: "reverse the key Enter for a new block to Shift+Enter and vice-versa"): Shift+Enter makes a new component below and Enter a new line,
+      or the other way round as before — Settings → Features → Writing in components → newblock. On a list line Enter still makes the next item (13u). */
+  splitOnShift: () => !(typeof FEAT !== 'undefined' && FEAT.tune('writing', 'newblock') === 'enter'),
+  isSplit: e => e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && e.shiftKey === ED.splitOnShift(),
+  isBreak: e => e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && e.shiftKey !== ED.splitOnShift(),
   termKeyHit(e) { const s = settings(); return ED.matchKey(e, s.termKey) || ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key || '').toLowerCase() === 'w' && App.focusMode); },
   onKey(e, el, b, save) {
     const s = settings();
@@ -196,10 +201,10 @@ const ED = {
     if (ED.termKeyHit(e)) { e.preventDefault(); e.stopPropagation(); ED.markTerm(el, b); return; }
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === 'i' || e.key === 'I')) { e.preventDefault(); const sel = ED.selection(el); ED.citePicker(el, b, sel); return; }
     if (e.key === 'Escape') { e.preventDefault(); save(); el.blur(); getSelection().removeAllRanges(); return; }
-    if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); // a line break written into the text itself (the browser's own breaks get lost inside list rows)
+    if (ED.isBreak(e)) { e.preventDefault(); // a line break written into the text itself (the browser's own breaks get lost inside list rows); V4.159: Enter, or Shift+Enter as before
       const cur = M.block(b.id), body = ED.read(el, cur.body.marks), sel = ED.selection(el); if (!sel) return document.execCommand('insertText', false, '\n');
       M.saveBlockBody(cur, ED.splice(body, sel.from, sel.to - sel.from, '\n')); ED.render(el, cur); ED.setCaret(el, sel.from + 1); save(); return; }
-    if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (ED.isSplit(e)) {   // a new component below, the text split at the caret; V4.159: Shift+Enter, or Enter as before
       e.preventDefault(); save(); const cur = M.block(b.id); const body = ED.read(el, cur.body.marks); const sel = ED.selection(el); const at = sel ? sel.from : body.text.length;
       const head = { text: body.text.slice(0, at), marks: body.marks.filter(m => m.from < at).map(m => Object.assign({}, m, { to: Math.min(m.to, at) })) };
       const tail = { text: body.text.slice(at), marks: body.marks.filter(m => m.from >= at).map(m => Object.assign({}, m, { from: m.from - at, to: m.to - at })) };
