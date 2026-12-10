@@ -19,7 +19,7 @@
     const m = c.media && MEDIA.get(c.media), k = c.crop || { x: 0, y: 0, w: 1, h: 1 }, fr = h('div.rf-pic', { style: { aspectRatio: String(FIG.aspect(c)) }, title: 'Image ' + FIG.letter(i) + (fb.label ? ' of “' + fb.label + '”' : '') + ' in ' + (od ? M.docPath(od) : 'its note') });
     if (m) fr.append(MEDIA.el(m, { style: { position: 'absolute', width: 100 / k.w + '%', height: 100 / k.h + '%', left: -k.x * 100 / k.w + '%', top: -k.y * 100 / k.h + '%', maxWidth: 'none', pointerEvents: 'none' } }));
     else if (c.board) fr.append(BOARD.preview(c.board)); else return null;
-    if (fb.fig.letters !== false) fr.append(h('span.fg-letter', FIG.letter(i)));
+    if (fb.fig.letters !== false) fr.append(h('span.fg-letter' + FIG.lk(), FIG.letter(i)));
     fr.addEventListener('mouseenter', () => MEDIA.playIn(fr, true)); fr.addEventListener('mouseleave', () => MEDIA.playIn(fr, false)); return fr;
   };
   const rc = DocView.refCard; DocView.refCard = function (b, d) {

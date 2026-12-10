@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (31 changes — ready to push)
+## Pending (32 changes — ready to push)
+- **Image panel letters in Scientia (V4.167):** the letters A, B, C… on a panel's images can be white or black (Settings → Figures & decks), so they show on light images such as plots.
 - **Snipping HTML pages in Scientia (V4.166):** fixed — snipping a figure from some pages said "Could not snip that" (pages written with newer colour styles); they snip now, with their colours.
 - **Snipping HTML pages in Scientia (V4.165):** fixed — Snip figure on an HTML page did nothing while the pen was in writing mode (the pen wrote on the page instead); now the pen picks a figure or draws a box, and writes again afterwards.
 - **Manuscripts in the lab notebook (V4.164):** each section of a manuscript card is now a socket: connect an image panel, an equation, a table or a note to it (its + button, or draw a wire onto it). It appears in the manuscript in RM as a figure, an equation, a table or a link to the note, and on the card as a small widget you can drag to another section. When you change the component in your notebook, the manuscript follows. You can also register a number from any note as one of the manuscript's values.
