@@ -156,6 +156,13 @@ const PV = {
     preview: () => { const n = tune('lineage', 'depth'); return [run3({ stamp: null, extra: [h('div.pv-ghostbar', '▾ 4 earlier versions · 1 structure still on the old wording'),
       h('div.pv-ghosts', [1, 2, 3, 4].filter(i => i <= n).map(i => h('div', h('span', 'generation ' + i), ['The edge broke at 10 ng/mL.', 'The edge broke at high EGF.', 'Edge unstable.', 'Edge?'][i - 1])), n < 4 ? h('div.muted', (4 - n) + ' older consolidated') : null)] })]; } });
 
+  // V4.157 (13zzq — Gabe: "Components connected to the iteration block should specify to which iteration they are talking about and the others that are talking about an iteration not currently viewed by the iteration card should be grayed out")
+  D({ id: 'iterlinks', group: 'canvas', label: 'Links to a version', isNew: true, presets: { simple: true, standard: true },
+    desc: 'A component with versions (⋯ → New iteration) shows one version at a time, the others as slides on its left. A component wired to one of its versions says which, in its header: “→ v1”, the version on screen filled; click a number to bring that version up. Its wire goes to the card even while that version is not on screen, and the wire’s tip names the version (“Stiffness claim · v1”). While the card shows another version, a component that talks only about versions not on screen is greyed, and its wire is dotted; select it or write in it and it is in full colour. Off: no v-numbers and nothing greyed; a wire to a version not on screen is not drawn.',
+    changed: () => { try { App.refresh(); } catch (e) { } },
+    tune: [T('grey', 'Grey out what talks to another version', 'switch', { isNew: true, def: true, d: 'A component wired only to versions not on screen, and its wire (dotted). Off: nothing is greyed; the v-numbers still say which version', changed: () => { try { App.refresh(); } catch (e) { } } })],
+    preview: () => IDECK.pv() });
+
   D({ id: 'synthesis', group: 'canvas', label: 'Synthesis box', desc: '“What this note adds up to”: the box at the top of a note for the one or two sentences you would tell your advisor. Off: an empty box is hidden; one you wrote in stays.',
     preview: () => [h('div.pv-synth', h('div.pvb-h', h('span.pvb-n', 'Synthesis'), h('span.sp'), h('span.pvb-st', 'what this note adds up to')), h('div.pvb-tx.muted', 'What this note adds up to — one or two sentences you would tell your advisor…')), run3({ stamp: null })] });
 

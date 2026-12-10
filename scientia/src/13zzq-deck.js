@@ -39,6 +39,21 @@
      on the one before it, the second becomes the first when the first goes,
      one left is a component again — and is numbered again (drop). With a pen
      hand a touch on × does nothing (the palm, as on the command bar).
+   • V4.157 (Gabe: "Components connected to the iteration block should
+     specify to which iteration they are talking about and the others that
+     are talking about an iteration not currently viewed by the iteration
+     card should be grayed out, signalling that they are connected to
+     another iteration."): a component wired to a version (in its note, not
+     a version of the same line) says which in its header — "→ v1", the
+     version on screen filled, a click on a number brings that version up
+     (links, tag). Its wire is drawn to the card even while that version is
+     not on screen (it was not drawn at all). A component whose versions
+     are all off screen is greyed, and so are its wires to them, dotted
+     (offScreen, dimWires); selected or written in, it is in full colour.
+     A wire's end names its version (M.endName: "Stiffness claim · v2"), and
+     so does a plot asking which table ("Forces · v2").
+     Settings → Features → Links to a version (iterlinks): the switch, and
+     "grey" for the greying.
    ========================================================================== */
 const IDECK = {
   shown: new Map(),   // root id → the version on top this session (default: the newest)
@@ -99,7 +114,7 @@ const IDECK = {
   /** A copy of the version's box that does nothing: no ids, no data-id (the app finds a box by it), nothing editable, frames as their names. */
   preview(src, x, sl) {
     const top = src.classList.contains('deck-top'), c = src.cloneNode(true);
-    c.classList.remove('deck-hid', 'deck-top', 'has-slides', 'sel', 'selected', 'multi', 'drag', 'website-live'); c.removeAttribute('data-id'); c.removeAttribute('id');
+    c.classList.remove('deck-hid', 'deck-top', 'has-slides', 'sel', 'selected', 'multi', 'drag', 'website-live', 'iter-off'); c.removeAttribute('data-id'); c.removeAttribute('id');
     $$('.iter-slides, .port, .rz, .embed-rz, .embed-tools, :scope > .bh, :scope > .iter-why', c).forEach(e => e.remove());   // the content, not the header: the slide says which version
     $$('[data-id]', c).forEach(e => e.removeAttribute('data-id')); $$('[id]', c).forEach(e => e.removeAttribute('id'));
     $$('[contenteditable]', c).forEach(e => e.setAttribute('contenteditable', 'false')); $$('input,textarea,select,button', c).forEach(e => { e.tabIndex = -1; });
@@ -142,6 +157,53 @@ const IDECK = {
       if (rec.w && x.w !== rec.w) { x.w = rec.w; ch = true; } if (rec.h != null && x.h != null && x.h !== rec.h) { x.h = rec.h; ch = true; }
       if (ch) { DB.put('blocks', x); n++; $$(`.box[data-id="${x.id}"]`).forEach(e => { e.style.width = x.w + 'px'; }); } });
     return n;
+  },
+  /** V4.157 — the versions a component is wired to, in its own note: not its own line's, not by "next version". [{ root, x, out, dir }] */
+  links(b) {
+    if (!b || b.status !== 'live') return []; const own = ITER.v(b) ? ITER.root(b) : null, L = [];
+    for (const w of IX.wiresOf(b.id)) { if (!w || w.rel === ITER.REL) continue; const out = w.from === b.id, o = M.block(out ? w.to : w.from);
+      if (!o || o.id === b.id || o.status !== 'live' || o.kind === 'ref' || o.docId !== b.docId || !ITER.v(o)) continue; const r = ITER.root(o); if (r === own) continue;
+      const had = L.find(y => y.x.id === o.id); if (had) { had.dir = had.dir && !!w.directed && had.out === out; continue; } L.push({ root: r, x: o, out, dir: !!w.directed }); }
+    return L;
+  },
+  /** Every line it talks about is shown as slides with another version up. */
+  offScreen: L => L.length > 0 && L.every(y => !IDECK.spread(y.x) && IDECK.top(y.x).id !== y.x.id),
+  greys: () => FEAT.on('iterlinks') && FEAT.tune('iterlinks', 'grey') !== false,
+  /** The tag in its header, one per line: → v1 · v3, the version on screen filled; a click on a number brings it up. */
+  tag(L) {
+    const by = new Map(); L.forEach(y => (by.get(y.root) || by.set(y.root, []).get(y.root)).push(y));
+    return [...by.values()].map(G => { G.sort((a, c) => ITER.v(a.x) - ITER.v(c.x));
+      const r = M.block(G[0].root), name = snippet(M.blockName(r || G[0].x), 40), att = IDECK.attempts(G[0].x), word = n => (att ? 'attempt ' : 'version ') + n;
+      const ar = G.every(y => y.dir && y.out) ? '→' : G.every(y => y.dir && !y.out) ? '←' : '↔';
+      return h('span.iter-to', { title: 'Wired to ' + G.map(y => word(ITER.v(y.x))).join(' and ') + ' of “' + name + '”' },
+        h('span.it-ar', ar), ...G.map(y => { const up = IDECK.spread(y.x) || IDECK.top(y.x).id === y.x.id, n = ITER.v(y.x);
+          return h('button.it-v' + (up ? '.up' : ''), { type: 'button', title: up ? 'It talks about ' + word(n) + ', on screen' : 'It talks about ' + word(n) + ' — click to bring it up',
+            on: { click: e => { e.stopPropagation(); IDECK.bring(y.x); }, pointerdown: e => e.stopPropagation(), mousedown: e => e.stopPropagation() } }, 'v' + n); })); });
+  },
+  /** That version on screen: on top of its card, or (spread out) gone to. */
+  bring(x) { const b = M.block(x.id); if (!b) return; if (IDECK.spread(b)) return ITER.go(b.id); if (IDECK.top(b).id !== b.id) IDECK.to(b, b.id); },
+  /** A wire to a version not on screen: dotted and grey, with its end and its label. */
+  dimWires(pane) {
+    const w = pane && pane.paper && pane.paper.world; if (!w || !IDECK.greys()) return; const seen = new Set();
+    $$('[data-w]', w).forEach(e => { const id = e.getAttribute('data-w'); if (seen.has(id)) return; seen.add(id); const x = DB.get('wires', id); if (!x || x.rel === ITER.REL) return;
+      if (!IDECK.beneath(M.block(x.from)) && !IDECK.beneath(M.block(x.to))) return; $$(`[data-w="${id}"]`, w).forEach(k => k.classList.add('iter-off')); });
+  },
+  /** Settings → Features → Links to a version: a card with two versions as slides, and two components, one wired to each. */
+  pv() {
+    const st = IDECK._pv = IDECK._pv || { up: 2 }, wrap = h('div.pv-itl');
+    const draw = () => { const on = FEAT.on('iterlinks'), grey = on && FEAT.tune('iterlinks', 'grey') !== false, up = st.up, pick = n => { st.up = n; draw(); };
+      const T = ['Cells pull harder on stiff gels.', 'Cells pull harder on stiff gels, up to a plateau near 30 kPa.'];
+      const tag = n => on ? h('span.iter-to', h('span.it-ar', '→'), h('button.it-v' + (n === up ? '.up' : ''), { type: 'button', on: { click: () => pick(n) } }, 'v' + n)) : null;
+      const box = (n, label, body) => PV.box({ num: 'Block', label, body, head: [tag(n)], cls: grey && n !== up ? 'pv-itl-off' : '' });
+      const line = (n, d) => (on || n === up) ? `<path d="${d}" fill="none" stroke="#8a8f98" stroke-width="1.6" vector-effect="non-scaling-stroke"${grey && n !== up ? ' stroke-dasharray="2 4" opacity=".4"' : ''}/>` : '';
+      wrap.replaceChildren(
+        h('div.pv-itl-card', h('div.pv-itl-sl', [1, 2].map(n => h('button.pv-itl-s' + (n === up ? '.on' : ''), { type: 'button', on: { click: () => pick(n) } }, h('b', 'v' + n), h('span', T[n - 1])))),
+          h('div.pv-itl-main', h('div.pvb-h', h('span.pvb-n', 'Hypothesis'), h('span.pv-itl-v', 'v' + up), h('b', 'Stiffness claim')), h('div.pvb-tx', T[up - 1]))),
+        h('div.pv-itl-w', { html: `<svg viewBox="0 0 100 30" preserveAspectRatio="none">${line(1, 'M25,30 C25,14 45,16 45,0')}${line(2, 'M75,30 C75,14 55,16 55,0')}</svg>` }),
+        h('div.pv-itl-row', box(1, 'Comment', 'Only above 4 kPa.'), box(2, 'Result', 'The plateau shows at 32 kPa.')),
+        PV.cap(!on ? 'Off: no v-numbers and nothing greyed; the wire to the version not on screen is not drawn' : grey ? 'v' + up + ' is up: what talks to v' + (3 - up) + ' is greyed, its wire dotted. Click v' + (3 - up) + ' (its slide or its tag) to bring it up' : 'Each says which version it talks to; nothing is greyed'));
+    };
+    draw(); return [wrap];
   },
   /** After a note is drawn: the versions share the spot of the one on screen (a move of it moves them all); a line shown as slides
    *  for the first time (a new second version, or a deck from before V3.974) is widened once by the slides' width. */
@@ -192,6 +254,23 @@ CKINDS.BASE.push({ id: 'troubleshooting', label: 'Troubleshooting', color: '#B23
     if (store === 'blocks' && !sizing && rec && rec.status === 'live' && rec.kind !== 'ref' && !(typeof SYNC !== 'undefined' && SYNC.applying) && (rec.iter || ITER.ix().has(rec.id))) {
       sizing = true; try { IDECK.size(rec); } catch (e) { } finally { sizing = false; } }
     return r; };
+  // V4.157: what is wired to a version says which (→ v1); greyed while every version it talks about is off screen
+  const bx2 = DocView.box; DocView.box = function (b, d, p) { const el = bx2.apply(this, arguments); if (!el || !b || !FEAT.on('iterlinks')) return el;
+    let L = []; try { L = IDECK.links(b); } catch (e) { console.warn('[iteration links]', e); } if (!L.length) return el;
+    const bh = $(':scope > .bh', el), sp = bh && $(':scope > .spacer', bh), tags = IDECK.tag(L); if (sp) sp.before(...tags); else if (bh) bh.append(...tags);
+    if (IDECK.greys() && IDECK.offScreen(L)) el.classList.add('iter-off');
+    return el; };
+  // its wire goes to the card while its version is not on screen (an end inside a folded region still goes to the region)
+  const rs = REGION.shown; REGION.shown = function (pane, id) { const r = rs.apply(this, arguments); if (r !== id || !FEAT.on('iterlinks')) return r;
+    const b = M.block(id); return b && IDECK.beneath(b) ? rs.call(this, pane, IDECK.top(b).id) : r; };
+  const dw = DocView.drawWires; DocView.drawWires = function () { const out = dw.apply(this, arguments); try { IDECK.dimWires(this); } catch (e) { console.warn('[iteration links]', e); } return out; };
+  // a wire's end names its version: its label's tip, a link chip in another note, the wire's menu
+  const en = M.endName; M.endName = function (id) { const s = en.apply(this, arguments); if (!FEAT.on('iterlinks')) return s; const b = M.block(id), v = b && b.kind !== 'ref' && b.status === 'live' && ITER.v(b); return v ? s + ' · v' + v : s; };
+  // a plot (a plot's next version too) asks which table: a table with versions is named by its version, "Forces · v2" (the list is PLOT's, in the note's order)
+  const im = PLOT.insertMenu; PLOT.insertMenu = function (d) { if (!FEAT.on('iterlinks') || !d) return im.apply(this, arguments);
+    const ts = M.docBlocks(d.id).filter(b => b.kind === 'table' && b.status !== 'removed'), pm = pickModal;
+    pickModal = function (t, s, opts) { return pm.call(this, t, s, (opts || []).map((o, i) => { const v = ts[i] && ITER.v(ts[i]); return v ? Object.assign({}, o, { label: o.label + ' · v' + v }) : o; })); };
+    try { return im.apply(this, arguments); } finally { pickModal = pm; } };
   // ↑ ↓ (or ← →) with the component selected: the version before or after
   document.addEventListener('keydown', e => { const K = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }; if (!K[e.key]) return; if (e.ctrlKey || e.metaKey || e.altKey || $('.ovl')) return; const a = document.activeElement; if (a && a.closest && a.closest('input,textarea,[contenteditable="true"]')) return;
     const pane = App.pane; const b = pane && pane.sel && M.block(pane.sel); if (!b || !ITER.v(b) || IDECK.spread(b) || IDECK.top(b).id !== b.id) return; e.preventDefault(); IDECK.show(b, K[e.key]); });

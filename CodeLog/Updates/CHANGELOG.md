@@ -4,6 +4,41 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.157] — 2026-12-10 — Scientia: a new version keeps what its component has (a text version is written with the text editor bar; fields, a table's columns, a plot's settings, a plate's key); a component wired to a version says which ("→ v1"), and is greyed while the card shows another version
+
+Gabe, 2 Dec: "Iterations of a component should retain the properties of that component. For example, iterations of a regular text component should have the text editor bar and all properties that come along with it. Components connected to the iteration block should specify to which iteration they are talking about and the others that are talking about an iteration not currently viewed by the iteration card should be grayed out, signalling that they are connected to another iteration."
+
+The app only (13zzo, 13zzq, 20a, 24-kinds.css). Plan: `CodeLog/ClaudesPlan/V4.157_iteration_properties_and_links.md`.
+
+### Bug Fixes
+- **A new text version was written without the editor bar.** After New iteration the caret waited in "How did v2 improve on v1?", a plain caption with no editor bar, no lists and no structures. The version's own text above it was a thin empty line. `ITER.write(id)` now puts the caret in the version's own text, and the bar comes with it. The caption stays under it, and other kinds still wait there.
+- **A version lost what its component had** (`ITER.keep(from, b)`, called by `ITER.attach`):
+  - its fields (deep copy);
+  - a table: its sheets, header row and columns, with the same number of empty rows;
+  - a plot: `type`, `err`, `logX`, `logY`, `bins`, plus its columns (`x`, `ys`, `errs`, `group`) on the same table;
+  - a well plate: `mode`, `infoShow` and its key of colours (`legend`), not its wells.
+  - What it says stays blank, as before.
+- **A wire to a version not on screen was not drawn.** `REGION.shown` (only `drawWires` calls it) now maps a version beneath its card to the card.
+
+### Added
+- **Which version a link is to** (13zzq, `IDECK.links`, `tag`, `bring`):
+  - a component wired to versions in its note says which, in its header: "→ v1", "↔ v1 v3", the version on screen filled;
+  - a click on a number brings that version up (spread out: goes to it);
+  - the tag never shrinks (`.box:not(.slim) > .bh > span.iter-to`).
+- **Greyed while another version is up:**
+  - `IDECK.offScreen` puts `.iter-off` on a component whose versions are all off screen: opacity .45, grayscale, full colour when selected or written in;
+  - `IDECK.dimWires` dims its wires to them, dotted (`2 5`), unlike an undirected wire's dashes.
+- **A wire end names its version** (`M.endName`: "Stiffness claim · v1"), in its tip, a link chip in another note and the wire menu. "Plot which table?" says "Forces · v1" / "Forces · v2" (`PLOT.insertMenu`).
+- **Settings → Features → Links to a version** (`iterlinks`, Canvas & notes):
+  - the switch: off means as before; CSS guard `body.f-off-iterlinks`;
+  - the setting **Grey out what talks to another version** (`grey`, default on);
+  - a live preview (`IDECK.pv`) whose slides and tags switch the version.
+  - `FEAT.audit()` is `[]`. Its demonstration waits for Gabe's approval of the proposal.
+
+### Tests
+- `v157_t.mjs` on the plain build and the lab desktop build (on V4.156's main): 22 / 22 each.
+- The lab harnesses: v3880 13/13; v3869 28/29 — its one failure ("cb is not a function") is on main too: since V4.154 `cloud-sync.js` calls `onSnapshot({ includeMetadataChanges: true }, fn)`, and the harness's stand-in takes its first argument as the listener.
+
 ## [V4.156] — 2026-12-07 — A Scientia tab calls the hub while a change waits for its sync
 
 Plan: [CodeLog/ClaudesPlan/V4.156_hub_lag_calls.md](../ClaudesPlan/V4.156_hub_lag_calls.md).
