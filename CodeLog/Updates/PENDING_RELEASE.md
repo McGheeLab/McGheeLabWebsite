@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (26 changes — ready to push)
+## Pending (27 changes — ready to push)
+- **The pen in Scientia (V4.162):** fixed — erasing with the back of the Surface pen lagged in a note with a lot of handwriting; it keeps up with the pen again.
 - **Photos in Scientia (V4.161):** the camera opens on the front camera, a button switches to the other one, and you can zoom with 1× 2× 3× or a pinch. After Take, As a float puts the photo in the note as a float, waiting for its note. One Ctrl+Z now takes a photo out.
 - **HTML pages in Scientia (V4.160):** fixed — a link to a place in the page (a table of contents, "back to top", a figure reference) now scrolls the page there; it used to do nothing.
 - **Typing in Scientia (V4.159):** in a component, Enter now writes a new line and Shift+Enter starts a new component below (they used to be the other way round). Settings → Features → Writing in components switches them back.

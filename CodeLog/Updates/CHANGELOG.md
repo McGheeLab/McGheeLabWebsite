@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.162] — 2026-12-10 — Scientia: fix — the pen's eraser end is quick again (each frame of erasing no longer copies and searches all of the note's ink)
+
+Gabe: "The pen eraser is laggy when using the actual Surface Pro pen."
+
+The app only (13zm). Plan: `CodeLog/ClaudesPlan/V4.162_pen_eraser_lag.md`.
+
+### Bug Fixes
+- **The back of the pen lagged.** V4.112 had put a comment in front of the eraser's first test on the same line, so every frame of erasing deep-copied every ink component in the note and walked every stroke. A component that was cut was also redrawn whole and re-fitted each frame.
+  - The box test is back. A component is copied only when it is really cut, and shallowly.
+  - Only the strokes cut are redrawn, in place (`PENERASE.els`, `PENERASE.repaint`).
+  - A stroke's bounds are measured once a pass (`PENERASE.box`). The box is fitted and drawn once, at pen-up (`PENERASE.place`).
+  - A note of 40 ink components (96 000 points): 20.1 ms a frame (median) before, 0.3 ms after.
+
+### Tests
+- `v162_t.mjs`, pen events with the eraser button, on the plain build and the lab desktop build: 7 / 7 each.
+
 ## [V4.161] — 2026-12-10 — Scientia: the camera — As a float, the front camera first, a button that names the other camera, zoom by pinch or preset buttons (and one Ctrl+Z takes a photo out)
 
 Gabe: "For the capture feature, have the option to add the capture as a float. Also, you should have the option to flip the camera (if available) with the front one as the default, and zoom in by pinching the screen or clicking preset zooms."
