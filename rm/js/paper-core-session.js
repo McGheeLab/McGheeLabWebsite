@@ -1590,6 +1590,194 @@
       return byKey;
     }
 
+    /* ── V4.164 — what the lab notebook sends to a manuscript (Gabe, 10 Dec 2026: "If you add something to the
+     * manuscript via the notebook, it mirrors to the RM side"; plan: CodeLog/ClaudesPlan/V4.164_manuscript_sockets.md).
+     * The notebook places a figure, an equation or a table as RM's own Add does (a block in a section), and keeps it
+     * as the component it came from changes; a note is a link at its section (kept in the paper's `meta` map, one key
+     * per link, so two people adding links at once both keep theirs, and nothing that reads the paper's blocks ever
+     * meets one); a value joins the value library. These writers are generic: a page of RM can use them too. ── */
+
+    /** Where a block is in the paper's sections: { secMap, sectionId, index, blockMap }, or null. */
+    function locateBlock(blockId) {
+      var secs = state.sectionsArr ? state.sectionsArr.toArray() : [];
+      for (var i = 0; i < secs.length; i++) {
+        var kids = secs[i] && secs[i].get && secs[i].get('children');
+        if (!kids) continue;
+        var arr = kids.toArray();
+        for (var j = 0; j < arr.length; j++) {
+          if (arr[j] && arr[j].get && arr[j].get('id') === blockId) return { secMap: secs[i], sectionId: secs[i].get('id'), index: j, blockMap: arr[j] };
+        }
+      }
+      return null;
+    }
+
+    /** Plain values into a block's attrs, in one change; a key given null is removed. → false when there is no such block. */
+    function setBlockAttrs(blockId, patch, origin) {
+      var blk = _findBlockMapById(blockId);
+      var attrs = blk && blk.get('attrs');
+      if (!attrs || !patch) return false;
+      state.conn.yDoc.transact(function () {
+        Object.keys(patch).forEach(function (k) {
+          var v = patch[k];
+          if (v === null || v === undefined) attrs.delete(k);
+          else if (attrs.get(k) !== v) attrs.set(k, v);
+        });
+      }, origin || 'set-block-attrs');
+      return true;
+    }
+
+    /* a Y.Text made `text`, changing only what differs (the common start and end stay, so a caret elsewhere in it keeps its place) */
+    function _setYText(t, text) {
+      var cur = t.toString();
+      if (cur === text) return false;
+      var a = 0;
+      while (a < cur.length && a < text.length && cur.charCodeAt(a) === text.charCodeAt(a)) a++;
+      var b = 0;
+      while (b < cur.length - a && b < text.length - a && cur.charCodeAt(cur.length - 1 - b) === text.charCodeAt(text.length - 1 - b)) b++;
+      if (cur.length - a - b > 0) t.delete(a, cur.length - a - b);
+      if (text.length - a - b > 0) t.insert(a, text.slice(a, text.length - b));
+      return true;
+    }
+
+    /** A block's text made `text`: its `body`, or a text kept in its attrs (a table's `caption`). → false when there is no such block. */
+    function setBlockText(blockId, key, text, origin) {
+      var blk = _findBlockMapById(blockId);
+      if (!blk) return false;
+      var Y = state.Y, holder = key === 'body' ? blk : blk.get('attrs');
+      if (!holder) return false;
+      text = String(text == null ? '' : text);
+      state.conn.yDoc.transact(function () {
+        var t = holder.get(key);
+        if (!(t instanceof Y.Text)) { t = new Y.Text(); holder.set(key, t); }
+        _setYText(t, text);
+      }, origin || 'set-block-text');
+      return true;
+    }
+
+    /** V4.164 — sending table data (Gabe: "Build a way to send table data"): a table's grid made `grid` (rows of
+     * strings), in one change. opts.header_row (bool), opts.caption (text), opts.align (one letter per column; 'l' each
+     * when absent). The cells are written whole, as the side panel's structural edits write them; merges, widths and
+     * cell styles are dropped only when the shape changes. Refused while someone else is writing in the table (what they
+     * type would be lost): → 'busy'; false when there is no such table; else true. */
+    function writeTableGrid(blockId, grid, opts) {
+      opts = opts || {};
+      var blk = _findBlockMapById(blockId);
+      if (!blk || blk.get('kind') !== 'table') return false;
+      if (_othersWritingIn([blockId]).length) return 'busy';
+      var Y = state.Y, attrs = blk.get('attrs');
+      if (!attrs) return false;
+      grid = Array.isArray(grid) ? grid : [];
+      var rows = Math.max(1, grid.length), cols = 1;
+      grid.forEach(function (r) { if (Array.isArray(r)) cols = Math.max(cols, r.length); });
+      var reshaped = attrs.get('rows') !== rows || attrs.get('cols') !== cols;
+      state.conn.yDoc.transact(function () {
+        attrs.set('rows', rows);
+        attrs.set('cols', cols);
+        var cells = new Y.Map();
+        attrs.set('cells', cells);                 // integrated before it is filled
+        for (var r = 0; r < rows; r++) {
+          for (var c = 0; c < cols; c++) {
+            var t = new Y.Text();
+            cells.set(r + '-' + c, t);
+            var v = (grid[r] || [])[c];
+            v = v == null ? '' : String(v);
+            if (v) t.insert(0, v);
+          }
+        }
+        if (reshaped) ['merges_json', 'widths_json', 'cell_styles_json', 'row_heights_json'].forEach(function (k) { attrs.delete(k); });
+        var al = String(opts.align || '');
+        if (al.length !== cols) al = new Array(cols + 1).join('l');
+        attrs.set('align', al);
+        if (typeof opts.header_row === 'boolean') attrs.set('header_row', opts.header_row);
+        if (opts.caption != null) {
+          var cap = attrs.get('caption');
+          if (!(cap instanceof Y.Text)) { cap = new Y.Text(); attrs.set('caption', cap); }
+          _setYText(cap, String(opts.caption));
+        }
+      }, 'table-grid');
+      return true;
+    }
+
+    /* ── the equation library (the side panel keeps its own writers; these are the same writes, for a page without it) ── */
+    function _eqLibEntry(id) {
+      var lib = state.paperMap && state.paperMap.get('equation_library'), hit = null, at = -1, i = 0;
+      if (lib && typeof lib.forEach === 'function') lib.forEach(function (e) { if (!hit && e && e.get && e.get('id') === id) { hit = e; at = i; } i++; });
+      return { lib: lib, entry: hit, index: at };
+    }
+    /** A new entry: { name, latex, type: 'main' | 'inline' } → its id (null when the paper has no library yet). */
+    function addEquationEntry(opts) {
+      opts = opts || {};
+      var lib = state.paperMap && state.paperMap.get('equation_library');
+      if (!lib) return null;
+      var Y = state.Y, id = window.PaperSchemas.shortId('eq-');
+      state.conn.yDoc.transact(function () {
+        var m = new Y.Map();
+        lib.push([m]);
+        m.set('id', id);
+        m.set('name', new Y.Text(String(opts.name || '')));
+        m.set('latex', new Y.Text(String(opts.latex || '')));
+        m.set('type', opts.type === 'main' ? 'main' : 'inline');
+      }, 'eq-library-add');
+      emit('paper-equations-changed');
+      return id;
+    }
+    /** An entry's name and LaTeX made those given (only what is given). → false when there is no such entry. */
+    function updateEquationEntry(id, patch) {
+      var f = _eqLibEntry(id), Y = state.Y;
+      if (!f.entry || !patch) return false;
+      state.conn.yDoc.transact(function () {
+        ['name', 'latex'].forEach(function (k) {
+          if (typeof patch[k] !== 'string') return;
+          var t = f.entry.get(k);
+          if (!(t instanceof Y.Text)) { t = new Y.Text(); f.entry.set(k, t); }
+          _setYText(t, patch[k]);
+        });
+      }, 'eq-library-update');
+      emit('paper-equations-changed');
+      return true;
+    }
+    function deleteEquationEntry(id) {
+      var f = _eqLibEntry(id);
+      if (!f.entry) return false;
+      state.conn.yDoc.transact(function () { f.lib.delete(f.index, 1); }, 'eq-library-delete');
+      emit('paper-equations-changed');
+      return true;
+    }
+
+    /* ── note links: a note of the lab notebook, linked at a section (RM shows it as a link that opens the note) ──
+     * meta['sisnote:<key>'] = { docId, title, sectionId, by, byName, at } */
+    var NOTE_LINK = 'sisnote:';
+    function _metaMap() { return state.paperMap ? state.paperMap.get('meta') : null; }
+    /** The paper's note links (at one section when sectionId is given), oldest first. */
+    function getNoteLinks(sectionId) {
+      var meta = _metaMap(), out = [];
+      if (!meta || typeof meta.forEach !== 'function') return out;
+      meta.forEach(function (v, k) {
+        if (String(k).indexOf(NOTE_LINK) !== 0 || !v || typeof v !== 'object') return;
+        if (sectionId && v.sectionId !== sectionId) return;
+        out.push(Object.assign({}, v, { key: String(k).slice(NOTE_LINK.length) }));
+      });
+      out.sort(function (a, b) { return (a.at || 0) - (b.at || 0) || (a.key < b.key ? -1 : 1); });
+      return out;
+    }
+    /** A note link written (made or changed): link = { docId, title, sectionId, by, byName, at }. */
+    function setNoteLink(key, link) {
+      var meta = _metaMap();
+      if (!meta || !key || !link) return false;
+      var v = { docId: String(link.docId || ''), title: String(link.title || ''), sectionId: String(link.sectionId || ''),
+        by: String(link.by || ''), byName: String(link.byName || ''), at: +link.at || Date.now() };
+      state.conn.yDoc.transact(function () { meta.set(NOTE_LINK + key, v); }, 'note-link');
+      emit('paper-note-links-changed');
+      return true;
+    }
+    function deleteNoteLink(key) {
+      var meta = _metaMap();
+      if (!meta || !meta.has(NOTE_LINK + key)) return false;
+      state.conn.yDoc.transact(function () { meta.delete(NOTE_LINK + key); }, 'note-link');
+      emit('paper-note-links-changed');
+      return true;
+    }
+
     return {
       state: state,
       on: on,
@@ -1676,6 +1864,17 @@
       getKeyUsages: getKeyUsages,
       isItemToken: isItemToken,
       itemKeyFromToken: itemKeyFromToken,
+      // V4.164 — what the lab notebook sends (and any page may use)
+      locateBlock: locateBlock,
+      setBlockAttrs: setBlockAttrs,
+      setBlockText: setBlockText,
+      writeTableGrid: writeTableGrid,
+      addEquationEntry: addEquationEntry,
+      updateEquationEntry: updateEquationEntry,
+      deleteEquationEntry: deleteEquationEntry,
+      getNoteLinks: getNoteLinks,
+      setNoteLink: setNoteLink,
+      deleteNoteLink: deleteNoteLink,
     };
   }
 

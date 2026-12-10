@@ -491,6 +491,7 @@ not a problem.
 | Paper editor presence, `rm/js/paper-yjs.js` | 20 s | V4.119: only while the tab is visible and touched in the last 5 minutes; hiding the tab deletes the record and detaches the presence listener. One tab per person holds the lock. (20 s, not minutes, because tabs on older code treat 30 s of silence as gone; it slows once none are left.) |
 | Protocol editor presence, `rm/js/protocol-yjs.js` | 20 s | V4.154: as the paper editor's (visible, touched in the last 5 minutes, one tab per person; hidden deletes the record). Before: 10 s while a protocol was open, hidden or not. |
 | Voice call participant, `rm/js/voice-call.js` | 5 s | during a call |
+| Manuscript sockets' mirror, `rm/scientia/lab-mode.js` §20 (V4.164) | on a change, 3 s after | not a clock: a connected component that changed (decided from local signatures, no read) is sent in one session of its paper (the reads of opening the manuscript page; none when it is open already) and one Yjs edit; a figure whose picture changed, one Storage upload. Idle: nothing. Failure: 1, 2, 4, 8, 16 min, then stops until Try again. |
 
 The paper editor's stops when the tab is hidden since V4.119 (`scripts/tests/paper-sync-e2e.test.mjs`, case 9), the
 protocol editor's since V4.154 (`scripts/tests/protocol-presence.test.mjs`).

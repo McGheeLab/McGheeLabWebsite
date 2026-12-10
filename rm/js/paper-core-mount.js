@@ -35,6 +35,13 @@
  *                                             menu on a paragraph or caption
  *   decorateBlock(el, blockMap, ctx)          V4.134: a block was drawn; the host may add to it (ctx.solo: drawn by
  *                                             mountBlock, away from its section)
+ *   openNoteLink(link, event) → bool          V4.164: a note of the lab notebook was clicked (a section's note link, or
+ *                                             the tag on a block the notebook keeps); true when the host opened it
+ *                                             (the notebook goes to the note); else the link opens it in a new tab
+ *
+ * V4.164 — the lab notebook's part (CodeLog/ClaudesPlan/V4.164_manuscript_sockets.md): each section's head lists the
+ * notes linked at it (session.getNoteLinks, the paper's meta map, observed here), and a figure, equation or table the
+ * notebook keeps (attrs.sis_src) carries a tag that says so.
  *
  * Blocks are drawn by rm/js/paper-blocks.js with a context of their own: the section's, plus `session`, `bind` and
  * `render`, their own `registerSubscription` (released when the block goes) and `requestRender` (that block only).
@@ -314,6 +321,23 @@
       }
       wrap.appendChild(header);
 
+      /* V4.164 — the notes of the lab notebook linked at this section, drawn again when the paper's links change */
+      var notesEl = document.createElement('div');
+      notesEl.className = 'pe-section-notes';
+      m.notesEl = notesEl;
+      drawNoteLinks(m);
+      wrap.appendChild(notesEl);
+      var metaY = state.paperMap && state.paperMap.get('meta');
+      if (metaY && typeof metaY.observe === 'function') {
+        var onMeta = function (ev) {
+          var hit = false;
+          ev.keysChanged.forEach(function (k) { if (String(k).indexOf('sisnote:') === 0) hit = true; });
+          if (hit) drawNoteLinks(m);
+        };
+        metaY.observe(onMeta);
+        m.headSubs.push(function () { metaY.unobserve(onMeta); });
+      }
+
       /* V3.369 — completion banner. */
       if (sectionLocked) {
         var finalBanner = document.createElement('div');
@@ -343,6 +367,55 @@
        * See CodeLog/ClaudesPlan/V3.490_import_engine_grant_docs.md. */
 
       return wrap;
+    }
+
+    /* V4.164 — a note of the lab notebook: the Lab Notebook page opens it (in the reader's own notebook) */
+    function noteHref(docId) { return '/rm/pages/notebook.html?notebook=scientia&note=' + encodeURIComponent(docId || ''); }
+    function openNote(link, e) {
+      if (host.openNoteLink) { try { if (host.openNoteLink(link, e) === true) { e.preventDefault(); return; } } catch (x) { console.error(x); } }
+    }
+    function whose(name) { return name ? name + '\u2019s lab notebook' : 'the lab notebook'; }
+    function drawNoteLinks(m) {
+      var el = m.notesEl;
+      if (!el) return;
+      var links = session.getNoteLinks ? session.getNoteLinks(m.secMap.get('id')) : [];
+      el.innerHTML = '';
+      el.hidden = !links.length;
+      if (!links.length) return;
+      var k = document.createElement('span');
+      k.className = 'pe-section-notes-k';
+      icon(k, 'book-open', ' Notes');
+      el.appendChild(k);
+      links.forEach(function (L) {
+        var a = document.createElement('a');
+        a.className = 'pe-note-link';
+        a.href = noteHref(L.docId);
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.dataset.note = L.docId || '';
+        a.textContent = L.title || 'A note';
+        a.title = 'A note in ' + whose(L.byName) + ', linked to this section: opens it in a new tab';
+        a.addEventListener('click', function (e) { openNote(L, e); });
+        el.appendChild(a);
+      });
+    }
+    /* V4.164 — a figure, equation or table the lab notebook keeps: it follows the component there, so the tag says
+     * where it comes from, and opens that note */
+    function _decorateMirror(el, blockMap) {
+      var a = blockMap && blockMap.get('attrs');
+      var src = a && typeof a.get === 'function' ? a.get('sis_src') : '';
+      if (!src || !el) return;
+      var kind = blockMap.get('kind') || 'block';
+      var tag = document.createElement('a');
+      tag.className = 'pe-mirror-tag';
+      tag.href = noteHref(a.get('sis_doc'));
+      tag.target = '_blank';
+      tag.rel = 'noopener';
+      tag.textContent = 'Lab notebook';
+      tag.title = 'This ' + kind + ' is kept by ' + whose(a.get('sis_by_name')) + ': it follows the component there, and a change made to it here is replaced by the next change there. Opens the note in a new tab.';
+      tag.addEventListener('click', function (e) { openNote({ docId: a.get('sis_doc') || '', blockId: src, kind: kind }, e); });
+      var bar = el.querySelector('.pe-block-toolbar');
+      if (bar) bar.appendChild(tag); else el.insertBefore(tag, el.firstChild);
     }
 
     /* The section's blocks: the context each is drawn with, then the blocks themselves (updateBlocks), then what keeps
@@ -576,6 +649,7 @@
       try {
         entry.el = window.PaperBlocks.renderYBlock(entry.blockMap, blockCtx(m, entry));
         if (m.locked) _decorateFinalBlock(entry.el, entry.blockMap);
+        _decorateMirror(entry.el, entry.blockMap);   // V4.164
         /* V4.134 — the host adds to a block it draws (the lab notebook: the notes it is on, Break out) */
         if (host.decorateBlock) { try { host.decorateBlock(entry.el, entry.blockMap, m.ctx); } catch (e) { console.error(e); } }
       } finally { entry.drawing = false; }

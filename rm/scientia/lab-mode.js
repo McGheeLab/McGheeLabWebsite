@@ -2858,7 +2858,7 @@
      use, on the website only; the installed app links to the lab site. Feature `manuscript` (Settings → Features).
      Not in the simple notebook. */
   try { if (!LAB.simple) (function () {
-    var DESK = !!window.SIS_DESKTOP, MS_V = '4.140';
+    var DESK = !!window.SIS_DESKTOP, MS_V = '4.164';
     var MSF = { v: {}, at: {}, ttl: 60 * 1000, last: null, page: null, p: null };
     LAB.manuscripts = MSF;
     function msOn() { try { return !FEAT || !FEAT.on || FEAT.on('manuscript'); } catch (e) { return true; } }
@@ -3034,12 +3034,21 @@
       var now = !DESK && !dry && window.SIS_MS && SIS_MS.summaryNow ? SIS_MS.summaryNow(m.paperId) : null;
       if (now) secs = now.sections;
       var open = MSOPEN[b.id] || '', live = !DESK && !dry && !ro && msOn();
+      /* V4.164 — the sockets: what this notebook connected to the manuscript, placed as the paper has it when it is open here */
+      var sockLive = live && socksOn(), nowS = !DESK && !dry && socksOn() ? liveOf(m.paperId) : null;
+      if (nowS) reconcile(m.paperId, nowS);
+      var wl = socksOn() && m.paperId ? linksOf(m.paperId) : [], wix = {};
+      if (nowS) nowS.blocks.forEach(function (x) { wix[x.rid] = x.index; });
+      var sortW = function (ws) { return ws.slice().sort(function (a, c) { return ((wix[a.r] != null ? wix[a.r] : 1e9) - (wix[c.r] != null ? wix[c.r] : 1e9)) || ((a.at || 0) - (c.at || 0)); }); };
+      var secW = function (sid) { return sortW(wl.filter(function (L) { return L.k !== 'value' && L.sec === sid; })); };
+      var wrow = function (ws, cls) { return h('div.lab-ms-ws' + (cls || ''), ws.map(function (L) { return widget(L, nowS, sockLive); })); };
       var meta = h('div.lab-ms-m');
       var setMeta = function (list) { var w = 0; list.forEach(function (s) { w += s.words || 0; }); meta.textContent = plural(list.length, 'section') + ' · ' + plural(w, 'word'); };
       setMeta(secs);
       var list = h('div.lab-ms-list');
       var el = h('div.lab-ms.lab-ms-card', { 'data-paper': m.paperId || '' }, m.paper && m.paper !== b.label ? h('div.lab-ms-p', m.paper) : null, meta, list);
       var redraw = function () { var bb = M.block(b.id) || b, nu = msCard(bb, d, pane, ro); if (el.isConnected) el.replaceWith(nu); };
+      el._redraw = redraw;   // V4.164: a connection made, moved or taken out draws the card again
       var drawRows = function (rows) {
         list.replaceChildren.apply(list, rows.length ? rows.map(function (s) {
           var isOpen = live && open === s.id;
@@ -3050,7 +3059,10 @@
                 h('span.lab-ms-car', isOpen ? '▾' : '▸'), h('span.lab-ms-sl', s.label))
                 : h('span.lab-ms-sb', h('span.lab-ms-sl', s.label)),
               h('span.lab-ms-sm', stLabel(s.status) + ' · ' + plural(s.words, 'word')),
+              sockLive ? h('button.btn.xs.ghost.lab-ms-sock', { type: 'button', title: 'Connect an image panel, an equation, a table or a note to this section (or draw a wire from one onto it)', on: { click: function (e) { e.stopPropagation(); sockPick(b, s.id); } } }, '+') : null,
               live ? h('button.btn.xs.ghost.lab-ms-pg', { type: 'button', title: 'This section as a page', on: { click: function (e) { e.stopPropagation(); openPage(b, m.paperId, s.id); } } }, 'Page') : null));
+          var ws = secW(s.id);
+          if (!isOpen && ws.length) row.append(wrow(ws));   // V4.164: the section's widgets (between its paragraphs when it is open)
           if (isOpen) row.append(parasBox(s));
           return row;
         }) : [h('div.lab-ms-none', 'No sections yet: start the manuscript in the Manuscript Builder.')]);
@@ -3067,9 +3079,23 @@
         return box;
       }
       function fillParas(box, s, paras) {
-        if (!paras.some(function (x) { return x.kind === 'paragraph'; })) { box.replaceChildren(h('div.lab-ms-none', 'No paragraphs in this section yet.')); return; }
-        box.replaceChildren.apply(box, paras.map(function (x) {
-          if (x.kind === 'subheading') return h('div.lab-ms-ph', x.text);
+        var ws = secW(s.id), known = function (L) { return wix[L.r] != null; };
+        if (!paras.some(function (x) { return x.kind === 'paragraph'; }) && !ws.length) { box.replaceChildren(h('div.lab-ms-none', 'No paragraphs in this section yet.')); return; }
+        /* V4.164 — each widget where its block is (after the paragraph before it); a note link, or one whose place is not known, first */
+        var rows = [], top = ws.filter(function (L) { return !known(L); }), first = paras.length && paras[0].index != null ? paras[0].index : 1e9;
+        if (top.length) rows.push(wrow(top));
+        var before = ws.filter(function (L) { return known(L) && wix[L.r] < first; });
+        if (before.length) rows.push(wrow(before, '.in'));
+        paras.forEach(function (x, j) {
+          rows.push(paraRow(x));
+          var lo = x.index, hi = j + 1 < paras.length && paras[j + 1].index != null ? paras[j + 1].index : 1e9;
+          var here = lo == null ? [] : ws.filter(function (L) { return known(L) && wix[L.r] > lo && wix[L.r] < hi; });
+          if (here.length) rows.push(wrow(here, '.in'));
+        });
+        box.replaceChildren.apply(box, rows);
+      }
+      function paraRow(x) {
+          if (x.kind === 'subheading') return h('div.lab-ms-ph', { 'data-block': x.blockId }, x.text);
           var on = cardsFor(m.paperId, x.blockId).filter(function (c) { return c.docId === b.docId; })[0];
           var nn = on ? notesOf(on.id).length : 0;
           return h('div.lab-ms-pr' + (on ? '.on' : ''), { 'data-block': x.blockId },
@@ -3077,9 +3103,14 @@
             h('span.lab-ms-pt', snippet(x.plain || '', 150) || '(empty)'),
             on ? h('button.btn.xs.ghost.lab-ms-go', { type: 'button', title: 'Its card on this note' + (nn ? ', with ' + plural(nn, 'note') + ' connected' : ''), on: { click: function (e) { e.stopPropagation(); App.jump(on.id, e); } } }, nn ? 'On this note · ' + plural(nn, 'note') : 'On this note')
               : h('button.btn.xs.lab-ms-out', { type: 'button', title: 'A connection card for this paragraph, beside this one: write in it, and connect notes to it', on: { click: function (e) { e.stopPropagation(); popOut(b.id, x); } } }, 'Pop out'));
-        }));
       }
       drawRows(secs);
+      /* V4.164 — the values registered from this notebook (a value is the manuscript's, not a section's), and a manuscript that could not be reached */
+      var vl = wl.filter(function (L) { return L.k === 'value'; });
+      if (vl.length) el.append(h('div.lab-ms-vals', h('span.lab-ms-vh', 'Values'), vl.map(function (L) { return widget(L, nowS, sockLive); })));
+      var fl = MSK.fail[m.paperId];
+      if (fl && sockLive) el.append(h('div.lab-ms-why.lab-ms-fail', 'The manuscript could not be reached (' + snippet(fl.why, 90) + '): what changed waits' + (fl.stopped ? '. ' : '; next try at ' + fmtTime(new Date(fl.next)) + '. '),
+        h('button.btn.xs', { type: 'button', on: { click: function (e) { e.stopPropagation(); tryAgain(m.paperId); } } }, 'Try again')));
       if (dry) return el;
       var first = function () { return open || (secs[0] && secs[0].id) || ''; };
       var acts = DESK ? [btn('xs pri', 'Open on the lab site', function () { openRM(siteLink(m.paperId, first())); })]
@@ -3214,7 +3245,7 @@
       });
       return out;
     }
-    function hookMs(MS) { MS.hooks.decorate = decorate; MS.hooks.links = links; }
+    function hookMs(MS) { MS.hooks.decorate = decorate; MS.hooks.links = links; MS.hooks.insertFromNotebook = insertFromNotebook; MS.hooks.openNote = openNoteHere; }   // V4.164: the page's Add, note links
     if (window.SIS_MS) hookMs(window.SIS_MS);
 
     /* ---- V4.138: notes connected to a paragraph card (the connection card). + Note… on the card picks a note; its
@@ -3370,6 +3401,492 @@
       }
       return out;
     };
+    /* ---- V4.164: sockets (Gabe, 10 Dec 2026: "Manuscript should have sockets that allow you to connect image panels (as
+       figures), equations, notes, tables, values to a section. Each one of these added become a little widget in the
+       manuscript that you can click & drag between skeleton parts in the manuscript. All of this syncs to the manuscript
+       tab in RM." — then: like RM's Add button; notes only as links that open the notebook; "it should work just like the
+       mirror"; a value is registered, not tied to a section; table data is sent). Plan: CodeLog/ClaudesPlan/V4.164_manuscript_sockets.md.
+       - Each section of a manuscript card is a socket: its + picks an image panel, an equation, a table or a note, and a
+         wire drawn from one of those onto the section (or onto a paragraph of an open section) connects it there.
+       - In the manuscript it is RM's own block (a figure, an equation, a table, placed as Add places one) or a note link;
+         on the card it is a widget under its section (between the paragraphs when the section is open). A widget drags
+         to another section or paragraph (the block moves in the manuscript), × takes it out, a click goes to its source.
+       - Mirrored: when the component changes, the manuscript follows (a few seconds later, in one session of the paper
+         however many changed; on the website, signed in). A component deleted here stays in the manuscript, and its
+         widget says so.
+       - A value: the editing bar's Value (a number selected in any text) or a table's "A value for a manuscript…" (one
+         cell, followed as it changes) registers it in the manuscript's value library.
+       The notebook's side of each connection is a link record (`settings` mslinks: never an undo step, kept on every
+       device); the manuscript's blocks carry where they come from, and links are rebuilt from them whenever the paper is
+       open here (a link lost between two devices comes back). ---- */
+    var MSK = LAB.msSockets = { q: {}, t: {}, fail: {}, live: {}, delay: 3000 };
+    var SOCK_OF = { figure: 'figure', eq: 'equation', table: 'table', noteref: 'note' };
+    var KTAG = { figure: 'Fig.', equation: 'Eq.', table: 'Table', note: 'Note', value: 'Value' };
+    var FIG_W = 1800, MAXR = 200, MAXC = 30;
+    function socksOn() { try { return msOn() && FEAT.tune('manuscript', 'socks') !== 'off'; } catch (e) { return true; } }
+    function canPush() { return !DESK && msOn() && !!window.__sisCloud; }
+    /* the link records */
+    function linksAll() { var r = DB.get('settings', 'mslinks'); return (r && Array.isArray(r.links)) ? r.links : []; }
+    function saveLinks(list) { DB.put('settings', { id: 'mslinks', links: list, modified: isoLocal(new Date()) }); }
+    function linksOf(paperId) { return linksAll().filter(function (L) { return L.p === paperId; }); }
+    function getLink(id) { return linksAll().filter(function (L) { return L.id === id; })[0] || null; }
+    function putLink(L) { saveLinks(linksAll().filter(function (x) { return x.id !== L.id; }).concat([L])); }
+    function dropLink(id) { saveLinks(linksAll().filter(function (x) { return x.id !== id; })); }
+    function linkOf(paperId, src) { return linksOf(paperId).filter(function (L) { return L.src === src && L.k !== 'value'; })[0] || null; }
+    LAB.msLinks = linksAll;
+
+    /* ---- what each kind sends ---- */
+    function hash(s) { var x = 5381; s = String(s); for (var i = 0; i < s.length; i++) x = ((x << 5) + x + s.charCodeAt(i)) | 0; return (x >>> 0).toString(36) + s.length.toString(36); }
+    function figCells(b) { return FIG.cells(b).map(function (c) { return [c.media || '', c.crop || null, c.board ? 1 : 0]; }); }
+    function imgSig(b) { var F = b.fig || {}; return hash(JSON.stringify([F.rows, F.cols, !!F.letters, figCells(b)])); }
+    function tableCut(b) {
+      var sh = TABLE.sheet(b), dm = TABLE.dims(sh), val = TABLE.values(sh), R = Math.min(dm.rows, MAXR), C = Math.min(dm.cols, MAXC), grid = [];
+      for (var r = 0; r < R; r++) { var row = []; for (var c = 0; c < C; c++) row.push(TABLE.fmt(val(r, c))); grid.push(row); }
+      return { grid: grid, cut: dm.rows > R || dm.cols > C };
+    }
+    function capOfTable(b) { return b.label && b.label !== 'Table' ? b.label : ''; }
+    function figCaption(b) {
+      var parts = [String((b.body && b.body.text) || '').trim()], F = b.fig || {};
+      FIG.cells(b).forEach(function (c, i) { if (c.caption && String(c.caption).trim()) parts.push((F.letters ? '(' + FIG.letter(i) + ') ' : '') + String(c.caption).trim()); });
+      return parts.filter(Boolean).join(' ');
+    }
+    /** What the source says now, as a short signature (null when the source is gone). */
+    function sigOf(kind, src) {
+      if (kind === 'note') { var d = M.doc(src); return d && !d.deleted ? hash('n|' + (d.title || '')) : null; }
+      var b = M.block(src); if (!b || b.status !== 'live') return null;
+      if (kind === 'figure') return hash(JSON.stringify([imgSig(b), figCaption(b)]));
+      if (kind === 'equation') { var e = EQ.data(b); return hash(JSON.stringify([e.tex || '', EQ.label(b), e.vars || {}])); }
+      if (kind === 'table') return hash(JSON.stringify([tableCut(b).grid, !!(b.table && b.table.header), capOfTable(b)]));
+      return null;
+    }
+    function loadImg(rec) {
+      var u = MEDIA.url(rec); if (!u) return Promise.resolve(null);
+      return fetch(u).then(function (r) { return r.ok ? r.blob() : null; }).then(function (bl) { return bl ? createImageBitmap(bl) : null; }).catch(function () { return null; });
+    }
+    /** An image panel as one picture: its grid as the note draws it (a row's images share a height), each image cropped as
+     *  it is, its letters; a whiteboard or a video stands as a grey cell. PNG, or JPEG when that is over 6 MB. */
+    async function composeFigure(b) {
+      var F = b.fig || {}, cells = FIG.layout(b, FIG_W), rowH = {}, y0 = {}, acc = 0, nR = F.rows || 1;
+      cells.forEach(function (c) { rowH[c.r] = c.h; });
+      for (var r = 0; r < nR; r++) { y0[r] = acc; acc += (rowH[r] || 0) + (r < nR - 1 ? FIG.GAP : 0); }
+      var cv = document.createElement('canvas'); cv.width = FIG_W; cv.height = Math.max(1, Math.round(acc));
+      var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      var xs = {}, letters = [];
+      for (var i = 0; i < cells.length; i++) {
+        var c = cells[i], x = xs[c.r] || 0, y = y0[c.r]; xs[c.r] = x + c.w + FIG.GAP;
+        var m = c.c.media && MEDIA.get(c.c.media), done = false;
+        if (m && (m.kind === 'image' || m.kind === 'gif')) {
+          var img = await loadImg(m);
+          if (img) { var k = c.c.crop || { x: 0, y: 0, w: 1, h: 1 }; g.drawImage(img, k.x * img.width, k.y * img.height, k.w * img.width, k.h * img.height, x, y, c.w, c.h); done = true; }
+        }
+        if (!done && (m || c.c.board)) { g.fillStyle = '#eef0f3'; g.fillRect(x, y, c.w, c.h); g.fillStyle = '#6b7280'; g.font = '30px sans-serif'; g.textAlign = 'center'; g.fillText(c.c.board ? 'whiteboard' : (m.kind === 'video' ? 'video' : (m.name || 'image')), x + c.w / 2, y + c.h / 2); g.textAlign = 'left'; }
+        if (F.letters && (c.c.media || c.c.board)) {
+          var L = FIG.letter(c.i); letters.push(L);
+          g.font = 'bold 54px sans-serif'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = '#fff'; g.strokeText(L, x + 18, y + 64); g.fillStyle = '#111'; g.fillText(L, x + 18, y + 64);
+        }
+      }
+      var blob = await new Promise(function (res) { cv.toBlob(res, 'image/png'); });
+      if (blob && blob.size > 6e6) blob = await new Promise(function (res) { cv.toBlob(res, 'image/jpeg', 0.9); });
+      return { blob: blob, letters: letters };
+    }
+    /** What is sent for a source: { kind, src, docId, sig, … } (a figure's picture is made here). */
+    async function itemOf(kind, src) {
+      var sig = sigOf(kind, src); if (sig == null) return null;
+      if (kind === 'note') { var d = M.doc(src); return { kind: 'note', src: src, docId: src, title: d.title || 'Untitled', sig: sig }; }
+      var b = M.block(src), it = { kind: kind, src: src, docId: b.docId, sig: sig };
+      if (kind === 'figure') {
+        var made = await composeFigure(b);
+        if (!made.blob) throw new Error('The image panel could not be drawn as a picture.');
+        it.blob = made.blob; it.letters = made.letters; it.imgSig = imgSig(b); it.caption = figCaption(b);
+        it.alt = FIG.cells(b).map(function (c, i) { var m = c.media && MEDIA.get(c.media); return m ? FIG.letter(i) + ': ' + (c.caption || m.name || '') : ''; }).filter(Boolean).join('; ');
+      } else if (kind === 'equation') {
+        var e = EQ.data(b), vars = e.vars || {};
+        it.tex = e.tex || ''; it.name = EQ.label(b);
+        it.terms = EQ.terms(e.tex || '').map(function (v) { var V = vars[v.k] || {}; return { symbol: v.k, name: V.name || '', unit: V.unit || '' }; });
+      } else if (kind === 'table') {
+        var t = tableCut(b); it.grid = t.grid; it.cut = t.cut; it.header = !!(b.table && b.table.header); it.caption = capOfTable(b);
+      }
+      return it;
+    }
+    function srcLabel(kind, src) {
+      if (kind === 'note') { var d = M.doc(src); return d ? (d.title || 'Untitled') : 'a note'; }
+      var b = M.block(src); if (!b) return 'a component';
+      if (kind === 'equation') return EQ.label(b);
+      if (kind === 'figure') { var n = FIG.cells(b).filter(function (c) { return c.media || c.board; }).length; return (b.label && b.label !== 'Figure' ? b.label : 'Image panel') + (n ? ' · ' + plural(n, 'image') : ''); }
+      if (kind === 'table') { var dm = TABLE.dims(TABLE.sheet(b)); return (b.label || 'Table') + ' · ' + dm.rows + '×' + dm.cols; }
+      return b.label || kind;
+    }
+
+    /* ---- connecting, moving, taking out ---- */
+    function secLabel(paperId, sectionId) {
+      var now = window.SIS_MS && SIS_MS.summaryNow ? SIS_MS.summaryNow(paperId) : null, list = (now && now.sections) || [];
+      if (!list.length) DB.where('blocks', function (x) { return x.kind === 'rmms' && x.ms && x.ms.paperId === paperId; }).forEach(function (x) { if (!list.length) list = x.ms.sections || []; });
+      var s = list.filter(function (x) { return x.id === sectionId; })[0]; return s ? s.label : 'the section';
+    }
+    async function sockConnect(paperId, kind, src, where) {
+      if (!canPush()) { toast('Manuscripts are written on the lab site, signed in.', 4000); return null; }
+      var have = linkOf(paperId, src);
+      if (have && !have.gone) return sockMove(have, where);
+      try {
+        var MS = await loadMs();
+        toast('Putting ' + srcLabel(kind, src) + ' in ' + secLabel(paperId, where.sectionId) + '…', 2500);
+        var item = await itemOf(kind, src);
+        if (!item) throw new Error('It is not in the notebook any more.');
+        var r = await MS.sock.place(paperId, item, where);
+        if (have) dropLink(have.id);
+        var L = { id: uid('ml'), p: paperId, k: kind, src: src, doc: item.docId, r: r.rid, sec: r.sectionId, sig: item.sig, label: srcLabel(kind, src), at: Date.now() };
+        if (item.imgSig) L.img = item.imgSig;
+        putLink(L); refreshCards(paperId);
+        toast(srcLabel(kind, src) + ' is in ' + secLabel(paperId, r.sectionId) + ' of the manuscript' + (item.cut ? ' (its first ' + MAXR + ' rows and ' + MAXC + ' columns)' : '') + ': it follows the ' + (kind === 'note' ? 'note’s title' : 'component') + ' as it changes.', 5000);
+        return L;
+      } catch (e) { toast(String((e && e.message) || e), 6000); return null; }
+    }
+    LAB.sockConnect = sockConnect;
+    async function sockMove(L, where) {
+      try {
+        var MS = await loadMs(), r = await MS.sock.move(L.p, L, where), cur = getLink(L.id);
+        if (cur) { cur.sec = r.sectionId; delete cur.gone; putLink(cur); }
+        refreshCards(L.p);
+        toast(srcLabel(L.k, L.src) + ' → ' + secLabel(L.p, r.sectionId), 3000);
+        return cur;
+      } catch (e) { toast(String((e && e.message) || e), 5000); return null; }
+    }
+    LAB.sockMove = sockMove;
+    function sockRemove(L, sure) {
+      var what = L.k === 'value' ? 'the value ' + (L.key || '') : srcLabel(L.k, L.src);
+      var go = async function () {
+        try {
+          if (!L.gone) { var MS = await loadMs(); if (L.k === 'value') await MS.sock.valueRemove(L.p, L); else await MS.sock.remove(L.p, L); }
+          dropLink(L.id); refreshCards(L.p);
+          toast(what.charAt(0).toUpperCase() + what.slice(1) + ' is out of the manuscript' + (L.k === 'value' ? '' : '; it stays in the notebook') + '.', 3500);
+        } catch (e) { toast(String((e && e.message) || e), 5000); }
+      };
+      if (sure) return go();
+      modal({ title: 'Take it out of the manuscript?', body: h('p', 'Take ' + what + ' out of the manuscript? ' + (L.k === 'value' ? 'A paragraph that quotes it shows its name instead.' : 'It stays in the notebook as it is.')),
+        actions: [{ label: 'Cancel' }, { label: 'Take it out', pri: true, run: go }] });
+    }
+    LAB.sockRemove = sockRemove;
+    function openSource(L, e) {
+      if (L.k === 'note') { if (M.doc(L.src)) App.jump(L.src, e, true); return; }
+      var b = M.block(L.src); if (b && b.status === 'live') App.jump(b.id, e); else toast('The component is not in the notebook any more; the manuscript keeps it as it was.', 4500);
+    }
+
+    /* ---- the mirror: a source that changed is sent again (a few seconds later, every change of a paper in one go) ---- */
+    function cellRC(ref) { var m = /^\s*([A-Za-z]+)\s*([0-9]+)\s*$/.exec(ref || ''); return m ? { r: +m[2] - 1, c: TABLE.colIdx(m[1]) } : null; }
+    function cellValue(b, ref) {
+      var rc = cellRC(ref); if (!b || !b.table || !rc) return null;
+      var sh = TABLE.sheet(b), v = TABLE.values(sh)(rc.r, rc.c), n = TABLE.num(v);
+      return isFinite(n) ? { num: n, text: TABLE.fmt(v) } : { value: v == null ? '' : String(v), text: v == null ? '' : String(v) };
+    }
+    function valueNow(L) {
+      if (!L.cell) return null;
+      var b = M.block(L.src); if (!b || b.status !== 'live') return null;
+      var v = cellValue(b, L.cell); if (!v) return null;
+      return { num: v.num, value: v.value, unit: L.unit || '', note: L.note || '', sig: hash(v.text + '|' + (L.unit || '')) };
+    }
+    function scan() {
+      if (!canPush()) return 0;
+      var n = 0;
+      linksAll().forEach(function (L) {
+        if (L.gone) return;
+        var s = L.k === 'value' ? (valueNow(L) || {}).sig : sigOf(L.k, L.src);
+        if (s == null || s === L.sig) return;
+        queue(L.p, L.id); n++;
+      });
+      return n;
+    }
+    MSK.scan = scan;
+    function scanSoon() { clearTimeout(MSK.scanT); MSK.scanT = setTimeout(scan, 1200); }
+    function queue(paperId, id) {
+      (MSK.q[paperId] = MSK.q[paperId] || {})[id] = 1;
+      if (!MSK.t[paperId]) MSK.t[paperId] = setTimeout(function () { flush(paperId); }, MSK.delay);
+    }
+    async function flush(paperId) {
+      MSK.t[paperId] = null;
+      var f = MSK.fail[paperId];
+      if (f && f.stopped) return;   // it gave up: Try again on the card
+      if (f && Date.now() < f.next) { MSK.t[paperId] = setTimeout(function () { flush(paperId); }, f.next - Date.now()); return; }
+      var ids = Object.keys(MSK.q[paperId] || {}); MSK.q[paperId] = {};
+      if (!ids.length) return;
+      MSK.pushes = (MSK.pushes || 0) + 1;
+      var MS; try { MS = await loadMs(); } catch (e) { failed(paperId, ids, e); return; }
+      for (var i = 0; i < ids.length; i++) {
+        var L = getLink(ids[i]); if (!L || L.gone) continue;
+        try {
+          var r, sig, img = null;
+          if (L.k === 'value') { var v = valueNow(L); if (!v || v.sig === L.sig) continue; r = await MS.sock.valueUpdate(paperId, L, v); sig = v.sig; }
+          else { var it = await itemOf(L.k, L.src); if (!it || it.sig === L.sig) continue; r = await MS.sock.update(paperId, it, L); sig = it.sig; img = it.imgSig || null; }
+          if (r.busy) { setTimeout(function (id) { return function () { queue(paperId, id); }; }(ids[i]), 20000); continue; }
+          var cur = getLink(ids[i]); if (!cur) continue;
+          if (r.gone) cur.gone = true; else { cur.sig = sig; if (img) cur.img = img; if (r.sectionId) cur.sec = r.sectionId; if (cur.k !== 'value') cur.label = srcLabel(cur.k, cur.src); }
+          putLink(cur);
+          delete MSK.fail[paperId];
+        } catch (e) { failed(paperId, ids.slice(i), e); return; }
+      }
+      refreshCards(paperId);
+    }
+    MSK.flush = flush;
+    /* the paper could not be reached (or refused): what waits is tried again after 1, 2, 4, 8, 16 minutes, stamped first;
+       after the sixth failure it waits for Try again on the card (or the next time the notebook opens) */
+    MSK.GIVE_UP = 6;
+    function failed(paperId, ids, e) {
+      var f = MSK.fail[paperId] = MSK.fail[paperId] || { n: 0 };
+      f.n++; f.why = String((e && e.message) || e); f.stopped = f.n >= MSK.GIVE_UP;
+      f.next = f.stopped ? Infinity : Date.now() + Math.pow(2, f.n - 1) * 60000;
+      ids.forEach(function (id) { (MSK.q[paperId] = MSK.q[paperId] || {})[id] = 1; });
+      clearTimeout(MSK.t[paperId]); MSK.t[paperId] = f.stopped ? null : setTimeout(function () { flush(paperId); }, f.next - Date.now());
+      warn('manuscript sockets', f.why); refreshCards(paperId);
+    }
+    function tryAgain(paperId) { delete MSK.fail[paperId]; clearTimeout(MSK.t[paperId]); MSK.t[paperId] = null; scan(); if (Object.keys(MSK.q[paperId] || {}).length) flush(paperId); refreshCards(paperId); }
+    MSK.tryAgain = tryAgain;
+    var oChanged20 = changed;
+    changed = function () { var r = oChanged20.apply(this, arguments); try { scanSoon(); } catch (e) { } return r; };
+    if (!DESK) setTimeout(function () { try { scan(); } catch (e) { warn('manuscript sockets', e); } }, 8000);   // changes made on another device
+
+    /* ---- the paper as it is now (when it is open here): positions, numbers, links rebuilt from what it carries ---- */
+    function liveOf(paperId) { var n = window.SIS_MS && SIS_MS.sock ? SIS_MS.sock.now(paperId) : null; MSK.live[paperId] = n; return n; }
+    function reconcile(paperId, now) {
+      if (!now) return false;
+      var all = linksAll().slice(), mine = all.filter(function (L) { return L.p === paperId; }), ch = false, byR = {}, vals = {};
+      now.blocks.concat(now.notes).forEach(function (x) { byR[x.rid] = x; });
+      now.values.forEach(function (v) { vals[v.rid] = v; });
+      mine.forEach(function (L) {
+        var x = L.k === 'value' ? vals[L.r] : byR[L.r];
+        if (!x) { if (!L.gone) { L.gone = true; ch = true; } return; }
+        if (L.gone) { delete L.gone; ch = true; }
+        if (x.sectionId && L.sec !== x.sectionId) { L.sec = x.sectionId; ch = true; }
+      });
+      now.values.forEach(function (v) {   // a value this person registered: back with its cell, which it follows again
+        if (v.by !== now.uid || mine.some(function (L) { return L.r === v.rid; })) return;
+        var shown = (v.kind === 'number' && v.num != null ? String(v.num) : (v.value || '')) + (v.unit ? ' ' + v.unit : '');
+        all.push({ id: uid('ml'), p: paperId, k: 'value', src: v.src, doc: v.doc, r: v.rid, key: v.key, txt: shown, unit: v.unit || '', cell: v.cell || undefined, sig: v.sig || '', at: Date.now() }); ch = true;
+      });
+      now.blocks.concat(now.notes).forEach(function (x) {
+        if (x.by !== now.uid || mine.some(function (L) { return L.r === x.rid; })) return;   // only what this person connected (a component deleted since comes back too: its widget can take it out)
+        all.push({ id: uid('ml'), p: paperId, k: x.kind, src: x.src, doc: x.doc, r: x.rid, sec: x.sectionId, sig: x.sig || '', label: x.label || x.title || '', at: Date.now() }); ch = true;
+      });
+      if (ch) saveLinks(all);
+      return ch;
+    }
+    function refreshCards(paperId) {
+      Array.prototype.forEach.call(document.querySelectorAll('.lab-ms-card[data-paper="' + String(paperId).replace(/"/g, '') + '"]'), function (el) { if (el._redraw) el._redraw(); });
+    }
+    LAB.msRefreshCards = refreshCards;
+
+    /* ---- the widgets on a card ---- */
+    function tagOf(L, now) {
+      var t = KTAG[L.k] || L.k, x = null;
+      if (now && L.k !== 'value' && L.k !== 'note') now.blocks.forEach(function (b) { if (b.rid === L.r) x = b; });
+      return t + (x && x.num ? ' ' + x.num : '');
+    }
+    function valueText(L, now) {
+      var v = null; if (now) now.values.forEach(function (x) { if (x.rid === L.r) v = x; });
+      var shown = v ? (v.kind === 'number' && v.num != null ? String(v.num) : (v.value || '')) + (v.unit ? ' ' + v.unit : '') : (L.txt || '');
+      return (L.key || 'value') + (shown ? ' = ' + shown : '');
+    }
+    function widget(L, now, live) {
+      var gone = !!L.gone, orphan = !gone && (L.k === 'value' ? (L.cell ? !M.block(L.src) : false) : sigOf(L.k, L.src) == null);
+      var label = L.k === 'value' ? valueText(L, now) : orphan && L.label ? L.label : srcLabel(L.k, L.src);
+      var why = gone ? 'Taken out of the manuscript in RM' : orphan ? 'Deleted from the notebook: the manuscript keeps it as it was' : '';
+      var el = h('span.lab-ms-w.k-' + L.k + (gone ? '.gone' : '') + (orphan ? '.orphan' : ''), { 'data-link': L.id, tabindex: 0,
+        title: (why ? why + ' · ' : '') + (L.k === 'value' ? 'Registered in the manuscript’s values' : 'Drag to another section or paragraph · click to go to it') },
+        h('span.lab-ms-wk', tagOf(L, now)), h('span.lab-ms-wl', label),
+        gone && live ? h('button.lab-ms-wb', { type: 'button', title: 'Put it in the manuscript again', on: { click: function (e) { e.stopPropagation(); sockConnect(L.p, L.k, L.src, { sectionId: L.sec }); } } }, 'Put back') : null,
+        live ? h('button.lab-ms-wx', { type: 'button', 'aria-label': 'Take it out of the manuscript', title: gone ? 'Forget it' : 'Take it out of the manuscript', on: { click: function (e) { e.stopPropagation(); sockRemove(L); } } }, '×') : null);
+      el.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; e.stopPropagation(); if (live && L.k !== 'value' && !gone) dragWidget(e, L, el); else el._down = true; });
+      el.addEventListener('click', function (e) { e.stopPropagation(); if (el._down) { el._down = false; openSource(L, e); } });
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); openSource(L, e); } });
+      return el;
+    }
+    /* where a widget or a wire may land: a paragraph or subheading of an open section (after it), or a section (its end) */
+    function dropAt(x, y, paperId) {
+      var t = document.elementFromPoint(x, y); t = t && t.closest ? t.closest('.lab-ms-pr[data-block], .lab-ms-ph[data-block], .lab-ms-sec[data-sec]') : null;
+      if (!t) return null;
+      var card = t.closest('.lab-ms-card'); if (!card || !card.dataset.paper || (paperId && card.dataset.paper !== paperId)) return null;
+      var sec = t.closest('.lab-ms-sec'); if (!sec) return null;
+      return { el: t, paperId: card.dataset.paper, where: t.matches('.lab-ms-sec') ? { sectionId: sec.dataset.sec } : { sectionId: sec.dataset.sec, after: t.dataset.block } };
+    }
+    LAB.msDropAt = dropAt;
+    function dragWidget(e, L, el) {
+      var x0 = e.clientX, y0 = e.clientY, moved = false, ghost = null, hot = null;
+      try { el.setPointerCapture && el.setPointerCapture(e.pointerId); } catch (x) { }
+      var light = function (t) { if (hot === t || (hot && t && hot.el === t.el)) return; if (hot) hot.el.classList.remove('lab-ms-hot'); hot = t; if (hot) hot.el.classList.add('lab-ms-hot'); };
+      var mv = function (ev) {
+        if (!moved && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 6) return;
+        if (!moved) { moved = true; ghost = el.cloneNode(true); ghost.classList.add('lab-ms-ghost'); document.body.append(ghost); el.classList.add('dragging'); }
+        ghost.style.left = (ev.clientX + 10) + 'px'; ghost.style.top = (ev.clientY + 10) + 'px';
+        light(dropAt(ev.clientX, ev.clientY, L.p));
+      };
+      var up = function (ev) {
+        removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
+        if (ghost) ghost.remove(); el.classList.remove('dragging'); light(null);
+        if (!moved) { if (ev.type === 'pointerup') openSource(L, ev); return; }
+        var t = ev.type === 'pointerup' ? dropAt(ev.clientX, ev.clientY, L.p) : null;
+        if (t) sockMove(L, t.where);
+      };
+      addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+    }
+    /* the socket's +: an image panel, an equation, a table or a note, this note's first */
+    function sockPick(card, sectionId, where) {
+      var docId = card.docId, rows = [];
+      var put = function (b, here) {
+        var k = SOCK_OF[b.kind]; if (!k) return;
+        var src = b.kind === 'noteref' ? b.refDocId : b.id; if (!src || (k === 'note' && !M.doc(src))) return;
+        var d = here ? null : M.doc(b.docId);
+        rows.push({ k: k, src: src, label: KTAG[k] + ' ' + srcLabel(k, src), sub: here ? 'on this note' : 'on ' + ((d && d.title) || 'another note') });
+      };
+      M.liveBlocks(docId).forEach(function (b) { put(b, true); });
+      DB.where('blocks', function (b) { return b.status === 'live' && b.docId !== docId && (b.kind === 'figure' || b.kind === 'eq' || b.kind === 'table'); })
+        .sort(function (a, b) { return String(b.modified || '').localeCompare(String(a.modified || '')); }).slice(0, 300).forEach(function (b) { put(b, false); });
+      rows.push({ k: 'pick-note', label: 'A note…', sub: 'link a note of this notebook to the section' });
+      var paperId = card.ms && card.ms.paperId;
+      var m = modal({ title: 'Connect to ' + secLabel(paperId, sectionId), wide: true, actions: [{ label: 'Cancel' }],
+        body: optionPicker({ placeholder: 'An image panel, an equation, a table, a note…', sort: 'ms-sock',
+          items: function (q) { q = String(q || '').toLowerCase(); return rows.filter(function (x) { return !q || (x.label + ' ' + x.sub).toLowerCase().indexOf(q) >= 0; }); },
+          render: function (x) { return h('div', h('b', x.label), h('span.s', ' ' + x.sub)); },
+          emptyText: 'No image panel, equation or table in the notebook yet',
+          onPick: function (x) {
+            m.close();
+            if (x.k === 'pick-note') pickANote('Link a note to ' + secLabel(paperId, sectionId), '').then(function (n) { if (n) sockConnect(paperId, 'note', n.id, where || { sectionId: sectionId }); });
+            else sockConnect(paperId, x.k, x.src, where || { sectionId: sectionId });
+          } }) });
+      return m;
+    }
+    LAB.sockPick = sockPick;
+    /* the manuscript page's Add → Equation / Figure / Table: one of the notebook's, at that place */
+    function insertFromNotebook(S, kind, sectionId, idx) {
+      var want = { equation: 'eq', figure: 'figure', table: 'table' }[kind]; if (!want || DESK) return false;
+      var rows = DB.where('blocks', function (b) { return b.status === 'live' && b.kind === want; }).sort(function (a, b) { return String(b.modified || '').localeCompare(String(a.modified || '')); }).slice(0, 300)
+        .map(function (b) { var d = M.doc(b.docId); return { b: b, label: srcLabel(kind, b.id), sub: 'on ' + ((d && d.title) || 'a note') }; });
+      var noun = { equation: 'equation', figure: 'image panel', table: 'table' }[kind];
+      if (!rows.length) { toast('No ' + noun + ' in the notebook yet: make one in a note, then add it here (or make it in the Manuscript Builder).', 6000); return true; }
+      var m = modal({ title: { equation: 'Add an equation from the notebook', figure: 'Add an image panel from the notebook', table: 'Add a table from the notebook' }[kind], wide: true, actions: [{ label: 'Cancel' }],
+        body: optionPicker({ placeholder: 'Which ' + noun + '…', sort: 'ms-add-' + kind,
+          items: function (q) { q = String(q || '').toLowerCase(); return rows.filter(function (x) { return !q || (x.label + ' ' + x.sub).toLowerCase().indexOf(q) >= 0; }); },
+          render: function (x) { return h('div', h('b', x.label), h('span.s', ' ' + x.sub)); },
+          onPick: function (x) { m.close(); sockConnect(S.paperId, kind, x.b.id, { sectionId: sectionId, idx: idx }); } }) });
+      return true;
+    }
+    function openNoteHere(link, e) {
+      var d = link && link.docId && M.doc(link.docId); if (!d || d.deleted) return false;
+      var b = link.blockId && M.block(link.blockId);
+      if (b && b.status === 'live') App.jump(b.id, e); else App.jump(d.id, e, true);
+      return true;
+    }
+
+    /* ---- a wire drawn onto a section (or a paragraph) of a manuscript card connects there ---- */
+    var oWire20 = DocView.wireDrag;
+    DocView.wireDrag = function (fromId, e) {
+      var out = oWire20.apply(this, arguments);
+      if (DESK || !socksOn()) return out;
+      var hot = null;
+      var light = function (t) { if (hot && (!t || hot.el !== t.el)) hot.el.classList.remove('lab-ms-hot'); hot = t; if (hot) hot.el.classList.add('lab-ms-hot'); };
+      var mv = function (ev) { light(dropAt(ev.clientX, ev.clientY, null)); };
+      var up = function (ev) {
+        removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); light(null);
+        var t = dropAt(ev.clientX, ev.clientY, null); if (!t) return;
+        MSK.swallow = true; setTimeout(function () { MSK.swallow = false; }, 0);   // not a wire between two components: the relation picker is not asked
+        var b = M.block(fromId), k = b && SOCK_OF[b.kind];
+        if (!k) { toast('Image panels, equations, tables and notes connect to a section of a manuscript.', 4500); return; }
+        sockConnect(t.paperId, k, b.kind === 'noteref' ? b.refDocId : b.id, t.where);
+      };
+      addEventListener('pointermove', mv, true); addEventListener('pointerup', up, true);
+      return out;
+    };
+    var oRelPop20 = DocView.relationPopover;
+    DocView.relationPopover = function () { if (MSK.swallow) { MSK.swallow = false; return; } return oRelPop20.apply(this, arguments); };
+
+    /* ---- values: a number from anywhere in the notebook, registered in a manuscript's value library ---- */
+    function parseNumber(s) {
+      var m = /([-+−]?\d[\d,]*(?:\.\d+)?(?:[eE][-+]?\d+)?)\s*(%|[^\s\d.,;:()\[\]]{1,12})?/.exec(String(s || ''));
+      if (!m) return null;
+      var num = parseFloat(m[1].replace(/,/g, '').replace('−', '-'));
+      return isFinite(num) ? { num: num, unit: (m[2] || '').trim(), at: m.index, len: m[0].length } : null;
+    }
+    function keyFrom(text, fallback) {
+      var w = String(text || '').replace(/[-+−]?\d[\d,.]*(?:[eE][-+]?\d+)?/g, ' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/)
+        .filter(function (x) { return x && ['the', 'a', 'an', 'of', 'at', 'in', 'on', 'to', 'was', 'were', 'is', 'and', 'after', 'with', 'for'].indexOf(x) < 0; }).slice(0, 3).join('-');
+      return (w || fallback || 'value').slice(0, 40);
+    }
+    async function valueDialog(o) {
+      var list = await mineMs();
+      if (!list) list = DB.all('projects').filter(function (x) { return x.rm && x.rmDraftId; }).map(function (x) { return { id: x.rmDraftId, title: x.name || '' }; });
+      if (!list || !list.length) { toast('No manuscript in RM that you write yet.', 5000); return null; }
+      var pick = h('select.inp.lab-ms-vp', list.map(function (x) { return h('option', { value: x.id, selected: x.id === MSK.lastPaper }, x.title || 'Untitled'); }));
+      var key = h('input.inp.lab-ms-vk', { value: o.key || 'value', spellcheck: false }), val = h('input.inp.lab-ms-vv', { value: o.text != null ? o.text : (o.num != null ? String(o.num) : '') });
+      var unit = h('input.inp.lab-ms-vu', { value: o.unit || '' }), cell = o.table ? h('input.inp.lab-ms-vc', { value: o.cell || 'A1', spellcheck: false }) : null;
+      var err = h('div.tiny.lab-ms-err'), keyTouched = false;
+      key.addEventListener('input', function () { keyTouched = true; });
+      /* a table: the cell named gives the value (and the name, from its column's header) */
+      var fromCell = function () {
+        if (!cell) return;
+        var b = M.block(o.table.id) || o.table, v = cellValue(b, cell.value);
+        val.value = v ? v.text : ''; val.readOnly = true;
+        var rc = cellRC(cell.value), head = rc && b.table && b.table.header ? TABLE.values(TABLE.sheet(b))(0, rc.c) : '';
+        if (!keyTouched) key.value = keyFrom(String(head || ''), keyFrom(b.label || 'value'));
+        var u = /\(([^)]+)\)/.exec(String(head || '')); if (u && !unit.value) unit.value = u[1];
+        err.textContent = v ? '' : 'Cell ' + cell.value + ' is not in the table.';
+      };
+      if (cell) { cell.addEventListener('input', fromCell); fromCell(); }
+      var row = function (l, el, sub) { return h('label.lab-ms-vrow', h('span', l), el, sub ? h('span.tiny.muted', sub) : null); };
+      return new Promise(function (res) {
+        var done = false, end = function (v) { if (!done) { done = true; res(v); } };
+        var m = modal({ title: 'A value for a manuscript', onClose: function () { end(null); },
+          body: h('div.lab-ms-vform', row('Manuscript', pick), row('Name', key, 'quoted in the text as [!val:name]'),
+            cell ? row('Cell', cell, 'it follows the cell as the table changes') : null, row('Value', val), row('Unit', unit), err),
+          actions: [{ label: 'Cancel', run: function () { end(null); } }, { label: 'Register it', pri: true, run: async function () {
+            var k = key.value.trim(), p = pick.value, raw = val.value.trim(), u = unit.value.trim(), n = parseNumber(raw);
+            var isNum = !!n && n.at === 0 && raw.slice(n.len).trim() === '';
+            if (isNum && n.unit && !u) u = n.unit;
+            if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(k) || k.length > 48) { err.textContent = 'A name is letters, digits, - and _ (it starts with a letter or digit).'; return false; }
+            if (!raw) { err.textContent = 'There is no value to register.'; return false; }
+            try {
+              var MS = await loadMs(), ref = cell ? cell.value.trim().toUpperCase() : '';
+              var L = { id: uid('ml'), p: p, k: 'value', src: o.src || '', doc: o.docId || '', key: k, txt: raw + (u && !n.unit ? ' ' + u : ''), unit: u, note: (o.note || '') + (ref ? ' ' + ref : ''), at: Date.now() };
+              if (ref) { L.cell = ref; var vn = valueNow(L); L.sig = vn ? vn.sig : ''; }
+              var got = await MS.sock.value(p, { key: k, num: isNum ? n.num : undefined, value: isNum ? '' : raw, unit: u, note: L.note, src: o.src || '', docId: o.docId || '', cell: ref, sig: L.sig || '' });
+              L.r = got.rid; MSK.lastPaper = p; putLink(L); refreshCards(p);
+              toast('Registered in the manuscript’s values: [!val:' + k + '] = ' + L.txt + (ref ? ' (it follows cell ' + ref + ')' : '') + '.', 5000);
+              done = true; m.close(); res(L);
+            } catch (e) { err.textContent = String((e && e.message) || e); }
+            return false;
+          } }] });
+      });
+    }
+    LAB.valueDialog = valueDialog;
+    function valueFromText() {
+      var c = typeof EBAR !== 'undefined' ? EBAR.cur : null; if (!c) return;
+      var b = M.block(c.b.id), sel = (typeof ED !== 'undefined' && ED.selection(c.el)) || c.sel, text = String((b && b.body && b.body.text) || '');
+      var pick = sel && sel.to > sel.from ? text.slice(sel.from, sel.to) : '';
+      var n = parseNumber(pick);
+      if (!n) { toast('Select a number in the text first (30 kPa, 4 h, 12%).', 4000); return; }
+      var d = M.doc(b.docId), before = text.slice(0, sel.from + n.at), s0 = Math.max(before.lastIndexOf('. '), before.lastIndexOf('\n'), before.lastIndexOf('; ')) + 1;
+      /* its name: the words before the number in its sentence ("Gels reached 30 kPa" → gels-reached), else the component's label */
+      valueDialog({ key: keyFrom(before.slice(s0), keyFrom(b.label || (d && d.title) || '', 'value')), num: n.num, unit: n.unit, note: 'From the lab notebook: ' + ((d && d.title) || 'a note'), src: b.id, docId: b.docId });
+    }
+    LAB.valueFromText = valueFromText;
+    function valueFromTable(b) {
+      var d = M.doc(b.docId);
+      valueDialog({ table: b, cell: 'A1', note: 'From the lab notebook: ' + ((d && d.title) || 'a note') + ', ' + (b.label || 'a table'), src: b.id, docId: b.docId });
+    }
+    if (typeof EBAR !== 'undefined' && EBAR.items) {
+      var oEbar20 = EBAR.items;
+      EBAR.items = function () {
+        var out = oEbar20.apply(this, arguments);
+        try { if (!DESK && msOn()) out.splice(out.length - 1, 0, FBAR.btn(h('span.bV', 'Val'), 'Value for a manuscript — the number selected, registered in a manuscript’s values', function () { valueFromText(); }, { cls: 'eb-val' })); } catch (e) { warn('value button', e); }
+        return out;
+      };
+    }
+    if (WIDGETS.table && WIDGETS.table.menu) {
+      var oTabMenu20 = WIDGETS.table.menu;
+      WIDGETS.table.menu = function (b) {
+        var out = oTabMenu20.apply(this, arguments) || [];
+        if (!DESK && msOn()) out.push({ label: 'A value for a manuscript…', sub: 'One cell, registered in a manuscript’s values; it follows the cell', run: function () { valueFromTable(M.block(b.id) || b); } });
+        return out;
+      };
+    }
+    if (window.SIS_MS) { SIS_MS.hooks.insertFromNotebook = insertFromNotebook; SIS_MS.hooks.openNote = openNoteHere; }
+
     WIDGETS.rmms = { label: 'manuscript', w: 420, icon: '§', body: msCard, menu: function (b) {
       var m = b.ms || {}, sec = MSOPEN[b.id] || m.sectionId || ((m.sections || [])[0] || {}).id || '';
       return DESK ? [{ label: 'Open on the lab site', run: function () { openRM(siteLink(m.paperId, sec)); } }]
@@ -3384,18 +3901,25 @@
 
     function retuneMs() { if (window.SIS_MS && SIS_MS.retune) SIS_MS.retune(); }   // V4.135 — open pages follow a setting
     if (FEAT && FEAT.def) FEAT.def({ id: 'manuscript', group: 'structures', label: 'Manuscripts from RM', isNew: true, presets: { simple: false, standard: true },
-      desc: 'A manuscript you write in RM’s Manuscript Builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the manuscript’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. + Insert → Manuscript… (or /manuscript) puts the manuscript in a note as a card with its sections; open a section on the card and Pop out a paragraph: its card, beside the manuscript card, is the paragraph itself (write in it there) and the place to connect notes to it (+ Note… on the card puts the note’s card beside it, wired). Break out, on a paragraph of the page, does the same for the note you had open. Links, on the page, lists each paragraph’s cards and the notes and components connected to them. Typing / at the start of a word in a paragraph offers citations, footnotes, equations and references; hovering a paragraph says who last changed it. It is the same manuscript as RM’s: what you write here is there at once. On the website; the installed app shows a card’s text.',
+      desc: 'A manuscript you write in RM’s Manuscript Builder, written here too. Write, on its project in the Portfolio, opens a section as a page: the manuscript’s toolbar, citations from the lab library, comments, and who else is writing; Beside a note puts the page in half the window. + Insert → Manuscript… (or /manuscript) puts the manuscript in a note as a card with its sections; open a section on the card and Pop out a paragraph: its card, beside the manuscript card, is the paragraph itself (write in it there) and the place to connect notes to it (+ Note… on the card puts the note’s card beside it, wired). Break out, on a paragraph of the page, does the same for the note you had open. Links, on the page, lists each paragraph’s cards and the notes and components connected to them. Typing / at the start of a word in a paragraph offers citations, footnotes, equations and references; hovering a paragraph says who last changed it. It is the same manuscript as RM’s: what you write here is there at once. V4.164 — each section of the card is a socket: its + (or a wire drawn onto it, or onto a paragraph of an open section) connects an image panel, an equation, a table or a note. In the manuscript it is a figure, an equation or a table of its own (as RM’s Add puts one there), or a link that opens the note; on the card it is a widget under its section, which drags to another section or paragraph. When the component changes, the manuscript follows. Value, on the editing bar, registers a number you select in any text in a manuscript’s values (a table’s menu does it for a cell, and follows the cell). The manuscript page’s Add → Equation, Figure or Table picks one of the notebook’s. On the website; the installed app shows a card’s text.',
       tune: [{ key: 'side', label: 'Beside a note, on the', type: 'seg', def: 'right', opts: [['right', 'Right'], ['left', 'Left']] },
         { key: 'view', label: 'Paragraphs open as', type: 'seg', def: 'mixed', opts: [['mixed', 'As last shown'], ['body', 'Prose'], ['skeleton', 'Outline']] },
         { key: 'width', label: 'The page’s column', type: 'seg', def: 'normal', opts: [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']], changed: retuneMs },
-        { key: 'by', label: 'Who last changed a paragraph', type: 'seg', def: 'on', opts: [['on', 'On hover'], ['off', 'Hidden']], changed: retuneMs }],
+        { key: 'by', label: 'Who last changed a paragraph', type: 'seg', def: 'on', opts: [['on', 'On hover'], ['off', 'Hidden']], changed: retuneMs },
+        { key: 'socks', label: 'Sockets and widgets on the card', type: 'seg', isNew: true, def: 'on', opts: [['on', 'Shown'], ['off', 'Hidden']], d: 'Hidden: no + on a section and no widgets; what is connected still follows its component', changed: function () { try { Object.keys(MSK.live).concat(linksAll().map(function (L) { return L.p; })).forEach(refreshCards); } catch (e) { } } }],
       preview: function () {
         var row = function (l, m, open) { return h('div.lab-ms-sec' + (open ? '.open' : ''), h('div.lab-ms-sh2', h('span.lab-ms-sb', h('span.lab-ms-car', open ? '\u25be' : '\u25b8'), h('span.lab-ms-sl', l)), h('span.lab-ms-sm', m))); };
-        var res = row('Results', 'draft · 412 words', true);
+        var res = row('Results', 'draft · 412 words', true), socks = FEAT.tune('manuscript', 'socks') !== 'off';
+        var w = function (k, l) { return h('span.lab-ms-w.k-' + k, h('span.lab-ms-wk', KTAG[k] + (k === 'figure' ? ' 2' : k === 'table' ? ' 1' : '')), h('span.lab-ms-wl', l)); };   // V4.164
+        if (socks) res.querySelector('.lab-ms-sh2').append(h('span.btn.xs.ghost.lab-ms-sock', '+'));
         res.append(h('div.lab-ms-paras', h('div.lab-ms-pr', h('span.lab-ms-pn', '\u00b61'), h('span.lab-ms-pt', 'Gels reached 30 kPa after 10 min of exposure (Fig. 2a) (Smith 2024).'), h('span.btn.xs', 'Pop out')),
-          h('div.lab-ms-pr.on', h('span.lab-ms-pn', '\u00b62'), h('span.lab-ms-pt', 'Cells spread within 4 h on the stiffer gels.'), h('span.btn.xs.ghost', 'On this note · 2 notes'))));
+          socks ? h('div.lab-ms-ws.in', w('figure', 'Traction maps · 4 images')) : null,
+          h('div.lab-ms-pr.on', h('span.lab-ms-pn', '\u00b62'), h('span.lab-ms-pt', 'Cells spread within 4 h on the stiffer gels.'), h('span.btn.xs.ghost', 'On this note · 2 notes')),
+          socks ? h('div.lab-ms-ws.in', w('table', 'Gel stiffness · 6×3'), w('note', 'Day 3 · stiffness sweep')) : null));
+        var meth = row('Methods', 'draft · 880 words');
+        if (socks) { meth.querySelector('.lab-ms-sh2').append(h('span.btn.xs.ghost.lab-ms-sock', '+')); meth.append(h('div.lab-ms-ws', w('equation', 'Hooke’s law'))); }
         return [h('div.lab-ms.lab-ms-card.pv', h('div.lab-ms-k', 'Manuscript'), h('div.lab-ms-t', 'Granular hydrogels for printed tissue'), h('div.lab-ms-m', '4 sections · 2,310 words'),
-          h('div.lab-ms-list', row('Introduction', 'complete · 640 words'), row('Methods', 'draft · 880 words'), res)),
+          h('div.lab-ms-list', row('Introduction', 'complete · 640 words'), meth, res), socks ? h('div.lab-ms-vals', h('span.lab-ms-vh', 'Values'), w('value', 'stiffness = 30 kPa')) : null),
           h('div.fpv-cap', FEAT.tune('manuscript', 'side') === 'left' ? 'Beside a note, the page takes the left half.' : 'Beside a note, the page takes the right half.')];
       } });
 
@@ -3419,6 +3943,18 @@
       '.lab-para-deco{display:inline-flex;gap:4px;align-items:center;margin-left:6px}.lab-para-on{font:11px var(--f-m);color:var(--teal);background:var(--teal-soft);border-radius:4px;padding:1px 6px;text-decoration:none;white-space:nowrap}' +
       '.lab-para-more{font:11px var(--f-m);color:var(--ink-3)}' +
       '.lab-para-by{font:11px var(--f-m);color:var(--ink-3);white-space:nowrap;opacity:0;transition:opacity .15s}.pe-block:hover .lab-para-by,.pe-block:focus-within .lab-para-by{opacity:1}' +
+      /* V4.164 — sockets and widgets */
+      '.lab-ms-sock{min-width:22px;padding:0 6px;font-weight:600}.lab-ms-ws{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 2px 14px}.lab-ms-ws.in{margin:2px 0 2px 26px}' +
+      '.lab-ms-w{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:1px 4px 1px 6px;border:1px solid var(--rule-2);border-radius:6px;background:var(--paper);font:12px/1.5 var(--f-d);color:var(--ink);cursor:grab;touch-action:none;user-select:none}' +
+      '.lab-ms-w:hover{border-color:var(--teal)}.lab-ms-w:focus-visible{outline:2px solid var(--teal);outline-offset:1px}.lab-ms-w.dragging{opacity:.4}' +
+      '.lab-ms-wk{font:600 10px var(--f-m);letter-spacing:.03em;color:var(--teal);white-space:nowrap}.lab-ms-wl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}' +
+      '.lab-ms-w.gone,.lab-ms-w.orphan{border-style:dashed;color:var(--ink-3)}.lab-ms-w.gone .lab-ms-wk,.lab-ms-w.orphan .lab-ms-wk{color:var(--ink-3)}' +
+      '.lab-ms-wx,.lab-ms-wb{border:0;background:transparent;color:var(--ink-3);cursor:pointer;padding:0 3px;font:12px var(--f-d)}.lab-ms-wx:hover,.lab-ms-wb:hover{color:var(--ink)}' +
+      '.lab-ms-ghost{position:fixed;z-index:9999;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:.95}' +
+      '.lab-ms-hot{outline:2px dashed var(--teal);outline-offset:1px;border-radius:5px;background:var(--teal-soft)}body.wiring .lab-ms-card .lab-ms-sec{outline:1px dashed var(--rule-2);border-radius:5px}' +
+      '.lab-ms-vals{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px;padding-top:4px;border-top:1px solid var(--rule-2)}.lab-ms-vh{font:600 10px var(--f-m);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-right:2px}' +
+      '.lab-ms-fail{margin-top:4px}.lab-ms-vform{display:flex;flex-direction:column;gap:8px;min-width:320px}.lab-ms-vrow{display:grid;grid-template-columns:96px 1fr;gap:2px 10px;align-items:center}' +
+      '.lab-ms-vrow .tiny{grid-column:2}.lab-ms-err{color:var(--warn);min-height:1em}.ebar .bV{font:600 10px var(--f-m);letter-spacing:.02em}' +
       '.lab-ms{display:flex;flex-direction:column;gap:4px;padding:6px 12px 10px}.fpv .lab-ms,.lab-ms.pv{padding:2px 0}.lab-ms-k{font:600 10px var(--f-m);letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}' +
       '.lab-ms-t{font:600 15px/1.25 var(--f-d);color:var(--ink)}.lab-ms-p{font:12px/1.35 var(--f-d);color:var(--ink-3)}' +
       '.lab-ms-l{font:13px/1.45 var(--f-b);color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}.lab-ms-m{font:11px var(--f-m);color:var(--ink-3)}.lab-ms .row{gap:6px;margin-top:4px}' +

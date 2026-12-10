@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (28 changes — ready to push)
+## Pending (29 changes — ready to push)
+- **Manuscripts in the lab notebook (V4.164):** each section of a manuscript card is now a socket: connect an image panel, an equation, a table or a note to it (its + button, or draw a wire onto it). It appears in the manuscript in RM as a figure, an equation, a table or a link to the note, and on the card as a small widget you can drag to another section. When you change the component in your notebook, the manuscript follows. You can also register a number from any note as one of the manuscript's values.
 - **Undo in Scientia (V4.163):** fixed — Ctrl+Z could get stuck when a card had been pushed out of the way (after typing in the card above it, or putting something on it); one Ctrl+Z now takes back the change and the push together.
 - **The pen in Scientia (V4.162):** fixed — erasing with the back of the Surface pen lagged in a note with a lot of handwriting; it keeps up with the pen again.
 - **Photos in Scientia (V4.161):** the camera opens on the front camera, a button switches to the other one, and you can zoom with 1× 2× 3× or a pinch. After Take, As a float puts the photo in the note as a float, waiting for its note. One Ctrl+Z now takes a photo out.
