@@ -91,15 +91,34 @@ const PENERASE = {
       for (let k = 1; k <= n; k++) { const t = k / (n + 1); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] == null ? b[2] : a[2] + ((b[2] ?? a[2]) - a[2]) * t]); } } return out; },
   /** Distance from point q to the segment a–b. */
   segD(qx, qy, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy; let t = L ? ((qx - ax) * dx + (qy - ay) * dy) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(qx - ax - t * dx, qy - ay - t * dy); },
+  /** A stroke's bounds [x0, y0, x1, y1]; kept in BB (a WeakMap, one per eraser pass: no stroke is changed in place while it lasts). */
+  box(s, BB) { let v = BB && BB.get(s); if (v) return v; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of s.p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
+    v = [x0, y0, x1, y1]; if (BB) BB.set(s, v); return v; },
+  /** V4.161: a component's drawn elements by the stroke they draw (data-i, and data-fi for its fills: the stroke's place in strokes). */
+  els(paper, id, strokes) { const el = $(`:scope > .box[data-id="${id}"]`, paper.world), svg = el && $('.ink-body svg', el); if (!svg) return null;
+    const by = new Map(); svg.querySelectorAll('[data-i],[data-fi]').forEach(x => { const k = x.dataset.fi != null ? x.dataset.fi : x.dataset.i; if (!by.has(k)) by.set(k, []); by.get(k).push(x); });
+    const m = new Map(); strokes.forEach((st, i) => m.set(st, by.get(String(i)) || [])); return { svg, m }; },
+  /** V4.161: redraw only what a cut changed — the strokes cut lose their elements, the pieces left get one each, where the stroke was. */
+  repaint(paper, id, wb, g) {
+    const el = $(`:scope > .box[data-id="${id}"]`, paper.world); if (!el) return;
+    if (!wb.ink.strokes.length) { el.style.display = 'none'; return; }
+    if (!g) { const old = $('.ink-body', el); if (old) old.replaceWith(INK.body(wb)); return; }   // drawn some other way: the whole drawing, in the same box
+    const { svg, m } = g, now = new Set(wb.ink.strokes);
+    m.forEach((L, st) => { if (!now.has(st)) { L.forEach(x => x.remove()); m.delete(st); } });
+    let at = null; for (const st of wb.ink.strokes) { const L = m.get(st); if (L) { if (L.length) at = L[L.length - 1]; continue; }
+      const pth = INK.svgPath(st); svg.insertBefore(pth, at ? at.nextSibling : svg.firstChild); m.set(st, [pth]); at = pth; }
+  },
+  /** At pen-up: the box fitted to what is left, drawn whole once. */
+  place(paper, b) { const el = $(`:scope > .box[data-id="${b.id}"]`, paper.world); if (!el) return; el.style.left = b.x + 'px'; el.style.top = b.y + 'px'; el.style.width = b.w + 'px'; const old = $('.ink-body', el); if (old) old.replaceWith(INK.body(b)); },
   /** Take the eraser's swept path (a → b, radius r, world coordinates) out of every stroke it touches; the pieces that are
       left stay as strokes of their own. Only the segments near the eraser are subdivided, and only the two new end points of
       each cut are kept, so erasing never bloats a stroke. Returns true when something changed. */
-  cut(b, ax, ay, bx, by, r) {
+  cut(b, ax, ay, bx, by, r, BB) {
     const out = []; let changed = false; const lax = ax - b.x, lay = ay - b.y, lbx = bx - b.x, lby = by - b.y;
     const ex0 = Math.min(lax, lbx), ex1 = Math.max(lax, lbx), ey0 = Math.min(lay, lby), ey1 = Math.max(lay, lby), D = PENERASE.segD;
     for (const s of b.ink.strokes) {
       const R = r + (s.w || 2.4) / 2;
-      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of s.p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
+      const [x0, y0, x1, y1] = PENERASE.box(s, BB);
       if (ex1 < x0 - R || ex0 > x1 + R || ey1 < y0 - R || ey0 > y1 + R) { out.push(s); continue; }
       const subs = []; const br = [0, ...(s.br || []), s.p.length]; for (let i = 0; i < br.length - 1; i++) subs.push(s.p.slice(br[i], br[i + 1]));
       if (s.closed && subs.length === 1) subs[0] = [...subs[0], subs[0][0]];
@@ -123,23 +142,27 @@ const PENERASE = {
   run(pane, paper, e) {
     INK.drawing = e.pointerId; try { paper.el.setPointerCapture(e.pointerId); } catch { }
     // Work on copies; the record changes once, at pen-up (one pass = one undo). Samples are queued and handled once per
-    // screen frame: the eraser's path since the last frame is cut as one swept stroke, each touched component is repainted
-    // once, and connections are redrawn only at pen-up.
-    const touched = new Set(), W = new Map(), Q = [], shown = INK.reachable(pane.docId); let last = null, raf = 0, lastEv = e;
+    // screen frame: the eraser's path since the last frame is cut as one swept stroke, and connections are redrawn only at pen-up.
+    // V4.161 (Gabe: "The pen eraser is laggy when using the actual Surface Pro pen"): a component away from the eraser is
+    // passed over by its box again (V4.112 had folded that test into a comment, so every frame deep-copied and searched all
+    // the note's ink); a component is copied only when the eraser really cuts it, and shallowly (a cut makes new strokes and
+    // never changes one in place); only the strokes cut are redrawn (repaint), in the box as it was; a stroke's bounds are
+    // measured once (BB); the box is fitted and drawn whole once, at pen-up (place).
+    const touched = new Set(), W = new Map(), G = new Map(), BB = new WeakMap(), Q = [], shown = INK.reachable(pane.docId); let last = null, raf = 0;
     const frame = () => { raf = 0; if (!Q.length) return; const dirty = new Set(); const z = paper.view.z;
       for (const q of Q.splice(0)) { const a = last || q; last = q; const r = q.r / z;
         const ex0 = Math.min(a.x, q.x) - r, ex1 = Math.max(a.x, q.x) + r, ey0 = Math.min(a.y, q.y) - r, ey1 = Math.max(a.y, q.y) + r;
-        for (const b0 of shown) { const b = W.get(b0.id) || b0, R = INK.rect(b);   // V4.112: not ink folded away in a region if (ex1 < R.x || ex0 > R.x + R.w || ey1 < R.y || ey0 > R.y + R.h) continue;
+        for (const b0 of shown) { const b = W.get(b0.id) || b0;   // shown: V4.112, not ink folded away in a region
           if (!b.ink || !b.ink.strokes.length) continue;
-          const wb = W.get(b.id) || JSON.parse(JSON.stringify(b)); if (!PENERASE.cut(wb, a.x, a.y, q.x, q.y, r)) continue; W.set(b.id, wb); touched.add(b.id); dirty.add(b.id); } }
-      dirty.forEach(id => { const wb = W.get(id), el = $(`:scope > .box[data-id="${id}"]`, paper.world); if (!el) return;
-        if (wb.ink.strokes.length) { INK.fit(wb); el.style.left = wb.x + 'px'; el.style.top = wb.y + 'px'; el.style.width = wb.w + 'px'; const old = $('.ink-body', el); if (old) old.replaceWith(INK.body(wb)); }
-        else el.style.display = 'none'; }); };
+          const R = INK.rect(b); if (ex1 < R.x || ex0 > R.x + R.w || ey1 < R.y || ey0 > R.y + R.h) continue;
+          const wb = W.get(b.id) || Object.assign({}, b, { ink: Object.assign({}, b.ink) }); if (!PENERASE.cut(wb, a.x, a.y, q.x, q.y, r, BB)) continue;
+          if (!W.has(b.id)) { W.set(b.id, wb); G.set(b.id, PENERASE.els(paper, b.id, b0.ink.strokes)); } touched.add(b.id); dirty.add(b.id); } }
+      dirty.forEach(id => PENERASE.repaint(paper, id, W.get(id), G.get(id))); };
     const add = ev => { const wp = paper.toWorld(ev.clientX, ev.clientY); Q.push({ x: wp.x, y: wp.y, r: PENERASE.radius(ev) }); };
     PENERASE.mark(e, true); add(e); frame();
-    const mv = ev => { if (ev.pointerId !== e.pointerId) return; ev.preventDefault(); lastEv = ev; PENERASE.mark(ev, true); const C = ev.getCoalescedEvents ? ev.getCoalescedEvents() : null; (C && C.length ? C : [ev]).forEach(add); if (!raf) raf = requestAnimationFrame(frame); };
+    const mv = ev => { if (ev.pointerId !== e.pointerId) return; ev.preventDefault(); PENERASE.mark(ev, true); const C = ev.getCoalescedEvents ? ev.getCoalescedEvents() : null; (C && C.length ? C : [ev]).forEach(add); if (!raf) raf = requestAnimationFrame(frame); };
     const up = ev => { if (ev.pointerId !== e.pointerId) return; if (raf) { cancelAnimationFrame(raf); raf = 0; } frame(); INK.drawing = null; PENERASE.mark(ev, false); paper.el.removeEventListener('pointermove', mv, true); paper.el.removeEventListener('pointerup', up, true); paper.el.removeEventListener('pointercancel', up, true);
-      if (touched.size) { DB.beginGroup('erase'); touched.forEach(id => { const b = W.get(id); if (!b) return; if (b.ink.strokes.length) { b.modified = isoLocal(new Date()); DB.put('blocks', b); } else INK.remove(M.block(id)); }); const d = M.doc(pane.docId); if (d) M.touchDoc(d); IX.rebuild(); changed(); }
+      if (touched.size) { DB.beginGroup('erase'); touched.forEach(id => { const wb = W.get(id); if (!wb) return; if (wb.ink.strokes.length) { const b = JSON.parse(JSON.stringify(wb)); INK.fit(b); b.modified = isoLocal(new Date()); DB.put('blocks', b); PENERASE.place(paper, b); } else INK.remove(M.block(id)); }); const d = M.doc(pane.docId); if (d) M.touchDoc(d); IX.rebuild(); changed(); }
       else pane.drawWires && pane.drawWires(); };
     paper.el.addEventListener('pointermove', mv, true); paper.el.addEventListener('pointerup', up, true); paper.el.addEventListener('pointercancel', up, true);
   },
