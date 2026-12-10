@@ -860,6 +860,13 @@ A view is a saved query that updates as your notes change.
 - **How it's read:** by **Windows' own handwriting recognizer** on your computer. Cursive works, it's offline, and there's nothing to install. iPad ink is read by the computer too.
 - **Settings → Notebook & devices → Handwriting** shows the recognizer and lets you pick a language. Add languages in Windows: Settings → Time & language → Language & region → ⋯ → Language options → Handwriting.
 
+### Photos from the camera
+- **Open it:** ＋ Quick cast → **Photo**, or **/photo** in a note. What the camera sees shows live; **Take** holds the picture.
+- **Then:** **Use it** puts it in the note as a 1×1 image panel ("Photo · 16:20") in the middle of what you see. **As a float** puts it there with the cloud: a float, waiting for the note it belongs in (/float in that note brings it). **Retake** goes back. One Ctrl+Z takes the photo out.
+- **Which camera:** the front one first, each time (Settings → Features → Photo from the camera: or the back). With two cameras, a button under the picture names the other one and switches ("⇄ Back camera").
+- **Zoom:** the buttons over the picture (1× 2× 3×), or a pinch (on a trackpad too; Ctrl+wheel with a mouse). A phone's or tablet's camera zooms itself; on a computer the picture is enlarged round your fingers (drag to move it), and the photo is the part you see.
+- **Where there is no camera** (no permission, none attached), your device's own camera or a file chooser opens instead.
+
 ---
 
 ## 18. Recordings

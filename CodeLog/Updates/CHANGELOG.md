@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.161] — 2026-12-10 — Scientia: the camera — As a float, the front camera first, a button that names the other camera, zoom by pinch or preset buttons (and one Ctrl+Z takes a photo out)
+
+Gabe: "For the capture feature, have the option to add the capture as a float. Also, you should have the option to flip the camera (if available) with the front one as the default, and zoom in by pinching the screen or clicking preset zooms."
+
+The app only (14fh, 48, 20a). Plan: `CodeLog/ClaudesPlan/V4.161_camera_float_flip_zoom.md`.
+
+### Added
+- **As a float** beside Use it: the photo panel goes into the note marked a float (`b.afloat`, 14h) in the same write, with the cloud; only while Floats is on. `CAMERA.log(d, file, pane, { float })`.
+- **Zoom:** preset buttons over the picture (`.cam-zoom`, 1× 2× 3×; a camera that zooms itself shows its own range, `CAMERA.presets(hw)`), a two-finger pinch round the fingers, a trackpad's pinch or Ctrl+wheel (a plain wheel still scrolls). The camera's own zoom where it has one (`getCapabilities().zoom`, asked with `zoom: true` where supported; `CAMERA.hwZoom`); elsewhere the picture is enlarged up to 4× in `.cam-clip` and dragged, and Take crops what is shown.
+- **The switch names the other camera** ("⇄ Back camera" / "⇄ Front camera" / "⇄ Other camera") and switches by device id. `CAMERA.sideOf(track, label)`, `CAMERA.cams()` (an IR camera left out).
+
+### Changed
+- **The front camera first**, each time the camera opens: `facing` defaults to `user`. When the browser gives the camera facing the other way (a computer often ignores `facingMode`), the one asked for is taken by its name.
+- The camera's description and preview in Settings show the switch, the zoom buttons and the float panel.
+
+### Bug Fixes
+- **One Ctrl+Z takes a photo out.** It made six undo steps (the panel, its name, its picture, the push of the cards it landed on), and an undone push was pushed again at the next drawing, so Ctrl+Z never reached the photo. The picture is stored first and the panel made with it in one step, left open so the push joins it.
+- A camera closed while it was still starting is stopped.
+- In a short window the picture pushed Take under the window's foot; its height is now capped (`--camh`).
+
+### Tests
+- `v161_t.mjs`, real clicks, touches and wheel, on the plain build and the lab desktop build: 12 / 12 each.
+
 ## [V4.160] — 2026-12-10 — Scientia: fix — a link to a place in an HTML page (a contents list, "back to top") now goes there
 
 Gabe: "Clicking on a link in an HTML should bring you to that position within the HTML."

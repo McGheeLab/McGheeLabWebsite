@@ -623,12 +623,12 @@ FEAT.demo("calendar", { by: "Gabe", at: "2026-11-21", use: "Plan the week around
     [38.1,"Month view: the whole month at a glance, with the experiment on its new day"]] });
 /* /demo:calendar */
 /* demo:camera */
-FEAT.demo("camera", { by: "Gabe", at: "2026-11-21", use: "Snap a plate or a gel with the camera straight into the note you are writing: the picture becomes a 1×1 image panel, without leaving the page.",
-  video: "demos/camera.mp4", poster: "demos/camera.jpg", v: "d94fc06f", w: 1560, h: 975, dur: 22.9, kb: 386,
+FEAT.demo("camera", { by: "Gabe", at: "2026-12-10", use: "Snap a plate or a gel with the camera straight into the note you are writing: the picture becomes a 1×1 image panel, without leaving the page.",
+  video: "demos/camera.mp4", poster: "demos/camera.jpg", v: "66d4ee9f", w: 1560, h: 975, dur: 19, kb: 349,
   steps: [
-    [1.2,"In the note, open the ＋ Quick cast at the bottom and choose Photo"],
-    [7.9,"The camera shows what it sees, live: point it at the plate and press Take"],
-    [13.5,"The picture is held for a look, with Retake beside it: this one is good, so Use it — it lands in the note as a 1×1 image panel"]] });
+    [1.1,"In the note, open the ＋ Quick cast at the bottom and choose Photo"],
+    [6.5,"The camera shows what it sees, live: point it at the plate and press Take"],
+    [10.2,"The picture is held for a look, with Retake beside it: this one is good, so Use it — it lands in the note as a 1×1 image panel"]] });
 /* /demo:camera */
 /* demo:challenges */
 FEAT.demo("challenges", { by: "Gabe", at: "2026-11-21", use: "Note a weakness in the literature, backed by the paper that shows it, and keep it apart from the barriers of your own project: a Challenge must be cited by a paper, and it is never counted as one of your open barriers.",
