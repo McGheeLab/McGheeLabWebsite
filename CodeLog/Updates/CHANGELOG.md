@@ -4,6 +4,45 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.164] — 2026-12-10 — Manuscripts: sockets — image panels, equations, tables and notes connected to a section of the manuscript card, as widgets that drag between sections; values registered from anywhere; the manuscript in RM follows
+
+Gabe: "Manuscript should have sockets that allow you to connect image panels (as figures), equations, notes, tables, values to a section. Each one of these added become a little widget in the manuscript that you can click & drag between skeleton parts in the manuscript. All of this syncs to the manuscript tab in RM." Then: "In RM, you can add a Figure, etc... with the Add button, which is how this should be treated. RM should only have note links that opens a new tab to go to the lab notebook's canvas. It should work just like the mirror. If you add something to the manuscript via the notebook, it mirrors to the RM side. Instead of tying a value to a section, it just registers it. Attaching a value anywhere in the notebook just adds it to the RM. Build a way to send table data. Add what you need to add to transfer between the two. Generally, communication and syncing between the two should work seamlessly."
+
+The lab layer and RM's paper core (lab-mode.js §20, manuscript.js, paper-core-session.js, paper-core-mount.js,
+paper-core.css; Alex reviews). Plan: `CodeLog/ClaudesPlan/V4.164_manuscript_sockets.md`.
+
+### Added
+- **Sockets on the manuscript card.** Each section has a + (an image panel, an equation, a table or a note), and a wire
+  drawn from one of those onto a section (or onto a paragraph of an open section) connects it there.
+- **In the manuscript, as RM's own Add places them:** a figure (the panel drawn as one picture, uploaded with RM's
+  `PAPER_FIGURES.uploadImage`; letters as subfigures; captions), an equation (LaTeX, label, an equation-library entry,
+  the terms as `terms_json`), a table (the cells as shown, formulas worked out, header row, caption: up to 200 × 30);
+  each stamped `attrs.sis_src` / `sis_doc` / `sis_by` / `sis_sig`. A note is a link at its section
+  (`meta['sisnote:<key>']`), which RM shows in the section's head and opens in the Lab Notebook in a new tab.
+- **Widgets** under each section (between its paragraphs when open): drag onto another section or paragraph to move the
+  block (`moveBlockToPosition`), click to go to the source, × to take it out. A Values row at the card's foot.
+- **Values from anywhere:** "Val" on the editing bar (a number selected in any text) and a table's "A value for a
+  manuscript…" (one cell, followed) register it in the manuscript's value library.
+- **The manuscript page's + Add → Equation / Figure / Table** picks one of the notebook's (`MS.hooks.insertFromNotebook`).
+- **The mirror:** a connected component that changes is sent again, 3 s after the last change, every change of a paper in
+  one session (`MS.sock.update`); what decides it is local (`sigOf`). Link records in `settings` id `mslinks` (no undo
+  step, on every device), rebuilt from the paper whenever it is open here.
+- **RM's paper core:** `locateBlock`, `setBlockAttrs`, `setBlockText`, `writeTableGrid` (refused with 'busy' while
+  someone writes in the table), `addEquationEntry` / `updateEquationEntry` / `deleteEquationEntry`, `getNoteLinks` /
+  `setNoteLink` / `deleteNoteLink`; the mount draws a section's note links (observing the meta map) and a "Lab notebook"
+  tag on a block the notebook keeps; host hook `openNoteLink`.
+- Settings → Features → Manuscripts from RM: **Sockets and widgets on the card** (Shown / Hidden); the preview shows them.
+
+### Changed
+- The manuscript page's Add → Equation / Figure / Table no longer says "placed in the Manuscript Builder for now".
+- A component deleted in the notebook stays in the manuscript (its widget says so); one taken out in RM offers Put back.
+- A paper that cannot be reached: tried after 1, 2, 4, 8, 16 minutes, then Try again on the card.
+
+### Tests
+- `v164_t.mjs` (web build, RM's real paper core on a stand-in connection, real clicks, wire and widget drags): 21 / 21.
+- RM: paper-core-session 54/54, paper-review-core 43/43, paper-restore 76/76, paper-bundle-roundtrip 19/19,
+  paper-core-tokens 37/37; the core gate clean for the core files. Harnesses v3880 13/13, v3869 28/29 (as main).
+
 ## [V4.163] — 2026-12-10 — Scientia: fix — Ctrl+Z no longer gets stuck on a card pushed out of the way (the push is part of the change that caused it)
 
 Gabe: "Fix the bug you found." (the undo loop reported with V4.162)

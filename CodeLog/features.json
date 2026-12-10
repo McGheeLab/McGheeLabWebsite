@@ -2367,7 +2367,7 @@
    "id": "scientia.manuscript",
    "name": "Manuscripts in the lab notebook (a paper you write in RM, written in Scientia too)",
    "side": "shared",
-   "summary": "Phase 6 of the paper program (V4.133): one paper, two doors. A paper you write in RM's paper builder opens in the lab notebook as a page per section (#/manuscript/<paper>/<section>), with the paper core's toolbar, pickers, comments, presence and locks, citations from the lab library; beside a note in half the window; a section card in a note (+ Insert → Manuscript section…, /manuscript); the project's Portfolio pane lists its sections from the latest version. V4.134: Break out puts a paragraph on a note as a card that is the paragraph (kind rmpara), written in either place, wired like any component, its own Outline / Prose, Put it back when it leaves the paper; Links on the page lists what each paragraph is wired to. V4.135: / at the start of a word in a paragraph offers the paper's inserts (citation, footnote, inline equation, references); hovering a paragraph says who last changed it (the paper job's lastBy record); settings for the page's column and that line. V4.138: + Insert → Manuscript… asks only for the manuscript and places a manuscript card (kind rmms) with its sections; a section opens to its paragraphs, and Pop out puts one beside the card as its paragraph card (the connection card); + Note… on that card places the note's card (noteref) beside it, wired as supports, and the card lists its connected notes; Links names them. V4.140: a page opened from a note offers the way back to that note (at the card that opened it). rm/scientia/manuscript.js loads the paper core into Scientia's document on first use, on the website only; lab-mode.js section 20 registers the route, the card, the Portfolio parts and the feature.",
+   "summary": "Phase 6 of the paper program (V4.133): one paper, two doors. A paper you write in RM's paper builder opens in the lab notebook as a page per section (#/manuscript/<paper>/<section>), with the paper core's toolbar, pickers, comments, presence and locks, citations from the lab library; beside a note in half the window; a section card in a note (+ Insert → Manuscript section…, /manuscript); the project's Portfolio pane lists its sections from the latest version. V4.134: Break out puts a paragraph on a note as a card that is the paragraph (kind rmpara), written in either place, wired like any component, its own Outline / Prose, Put it back when it leaves the paper; Links on the page lists what each paragraph is wired to. V4.135: / at the start of a word in a paragraph offers the paper's inserts (citation, footnote, inline equation, references); hovering a paragraph says who last changed it (the paper job's lastBy record); settings for the page's column and that line. V4.138: + Insert → Manuscript… asks only for the manuscript and places a manuscript card (kind rmms) with its sections; a section opens to its paragraphs, and Pop out puts one beside the card as its paragraph card (the connection card); + Note… on that card places the note's card (noteref) beside it, wired as supports, and the card lists its connected notes; Links names them. V4.140: a page opened from a note offers the way back to that note (at the card that opened it). rm/scientia/manuscript.js loads the paper core into Scientia's document on first use, on the website only; lab-mode.js section 20 registers the route, the card, the Portfolio parts and the feature. V4.164: sockets — each section of a manuscript card takes an image panel, an equation, a table or a note (its +, or a wire drawn onto it), placed in the paper as RM's Add places one (a figure uploaded with RM's uploader, an equation with its library entry, a table's cells) or as a note link RM shows in the section's head; each is a widget that drags between sections and paragraphs, and the paper follows the component as it changes (MS.sock in manuscript.js; link records in settings mslinks). Values from any text or a table cell join the paper's value library. The page's + Add → Equation / Figure / Table picks one of the notebook's.",
    "keywords": [
     "manuscript",
     "section page",
@@ -2383,7 +2383,14 @@
     "break out",
     "links",
     "slash insert",
-    "last changed by"
+    "last changed by",
+    "socket",
+    "widget",
+    "mirror",
+    "figure upload",
+    "table data",
+    "note link",
+    "manuscript value"
    ],
    "paths": [
     "rm/scientia/manuscript.js",
@@ -2392,7 +2399,9 @@
    "extends": "rm.paper-builder",
    "related": [
     "scientia.cloud",
-    "scientia.portfolio"
+    "scientia.portfolio",
+    "scientia.pdf",
+    "rm.notebook"
    ],
    "note": "The editor is RM's paper core (rm/js/paper-core-*.js, rm/css/paper-core.css); nothing under scientia/src/ changes. The installed app shows a card's plain copy and links to the lab site."
   },

@@ -24,7 +24,11 @@
        summaryNow(paperId), paragraphsNow(paperId, sectionId)   V4.138: the title, sections and a section's paragraphs,
                                                              when the paper is open here already (else null)
        paragraphs(paperId, sectionId) → Promise              V4.138: the same, opening the paper (the manuscript card)
+       sock                                                  V4.164: what the lab notebook sends to a section (figures,
+                                                             equations, tables, note links, values), below
      }
+   hooks (V4.164): insertFromNotebook(S, kind, sectionId, idx) → bool — the page's Add → Equation / Figure / Table picks
+   from the notebook; openNote(link, event) → bool — a note link or a block's "Lab notebook" tag opens the note here.
    page(…, opts.back) (V4.140): a function → { label, title, go(e) } | null, read whenever the page's head is drawn: the
    note the page was opened from, which the head offers as its way back (else the Portfolio).
 
@@ -37,7 +41,7 @@
 (function () {
   'use strict';
   if (window.SIS_MS) return;
-  var V = 'V4.140';
+  var V = 'V4.164';
   var CORE_JS = ['/rm/js/icons.js', '/rm/js/paper-layout-rules.js', '/rm/js/paper-schemas.js', '/rm/js/paper-review-core.js',
     '/rm/js/paper-core-tokens.js', '/rm/js/paper-tree-build.js', '/rm/js/paper-core-session.js', '/rm/js/paper-core-render.js',
     '/rm/js/paper-core-bind.js', '/rm/js/paper-core-mount.js', '/rm/js/paper-core-comments.js', '/rm/js/paper-core-pickers.js',
@@ -230,10 +234,13 @@
       onFocusBlock: function (blockId) { S.C.refocus(blockId); },
       onSectionChanged: function () { MS.surfaces.forEach(function (x) { if (x.S === S && x.head) x.head(); }); },
       decorateBlock: function (el, blockMap, ctx) { if (MS.hooks.decorate) MS.hooks.decorate(S, el, blockMap, ctx || {}); },   // V4.134
-      insertFromPanel: function (kind) {
+      /* V4.164 — Add → Equation / Figure / Table: one of the notebook's, placed there and kept as it changes */
+      insertFromPanel: function (kind, sectionId, idx) {
         if (kind === 'paragraph' || kind === 'subheading' || kind === 'list') return false;
-        say('Equations, figures and tables are placed in the Manuscript Builder for now.', 5000); return true;
+        if ((kind === 'equation' || kind === 'figure' || kind === 'table') && MS.hooks.insertFromNotebook && MS.hooks.insertFromNotebook(S, kind, sectionId, idx)) return true;
+        say('Equations, figures and tables come from the notebook here (an image panel, an equation, a table), or are made in the Manuscript Builder.', 5000); return true;
       },
+      openNoteLink: function (link, e) { return !!(MS.hooks.openNote && MS.hooks.openNote(link, e)); },   // V4.164
     });
 
     var conn = S.conn = await window.PaperYjs.connect(paperId, { locked: out, bridge: {
@@ -606,7 +613,7 @@
       if (!b || !b.get) return;
       var k = b.get('kind'), src = ytext(b.get('body'));
       if (k === 'paragraph') { n++; out.push({ blockId: b.get('id'), kind: k, paragraph: n, index: i, sectionId: sec.id, sectionLabel: sec.label, src: src, plain: plainOf(S, src) }); }
-      else if (k === 'subheading' && src.trim()) out.push({ blockId: b.get('id'), kind: k, text: src.trim() });
+      else if (k === 'subheading' && src.trim()) out.push({ blockId: b.get('id'), kind: k, text: src.trim(), index: i });   // V4.164: its place
     });
     return out;
   }
@@ -627,6 +634,248 @@
       if (!o.paras) throw new Error('That section is not in the manuscript any more.');
       return o;
     }, function (e) { letGo(paperId); throw e; });
+  };
+
+  /* ── V4.164: sockets — what the lab notebook sends to a manuscript (CodeLog/ClaudesPlan/V4.164_manuscript_sockets.md) ──
+   * Gabe, 10 Dec 2026: image panels (as figures), equations, notes, tables and values connected to a section; each a
+   * widget that drags between the manuscript's parts; "If you add something to the manuscript via the notebook, it
+   * mirrors to the RM side." A figure, an equation or a table is placed as RM's own Add places one (a block in the
+   * section) and stamped with where it comes from (attrs.sis_*); a note is a link at its section (the paper's meta map);
+   * a value joins the value library. lab-mode.js §20 builds what is sent (the figure's picture, the table's cells) and
+   * keeps the notebook's side; this writes it into the paper through the session's own writers.
+   *   MS.sock.place(paperId, item, where)   → { rid, sectionId }   where = { sectionId, after (a block id) | idx }
+   *   MS.sock.update(paperId, item, link)   → { ok } | { gone } | { busy }
+   *   MS.sock.remove(paperId, link)         → true
+   *   MS.sock.move(paperId, link, where)    → { sectionId }
+   *   MS.sock.now(paperId)                  → the paper's notebook parts as they are now, when it is open here (else null)
+   *   MS.sock.value(paperId, v) / valueUpdate(paperId, link, v) / valueRemove(paperId, link)
+   * item = { kind: 'figure' | 'equation' | 'table' | 'note', src, docId, sig, … what the kind sends (lab-mode.js) } */
+  var SOCK = MS.sock = {};
+  function withPaper(paperId, fn) {
+    var p = open(paperId); hold(paperId);
+    var done = function () { letGo(paperId); };
+    return p.then(function (S) {
+      if (!S.st.editable) throw new Error(S.why || 'You can read this manuscript; its authors write it.');
+      return Promise.resolve().then(function () { return fn(S); }).then(function (r) { done(); return r; }, function (e) { done(); throw e; });
+    }, function (e) { done(); throw e; });
+  }
+  function stamp(S, item) {
+    return { sis_src: String(item.src || ''), sis_doc: String(item.docId || ''), sis_kind: item.kind, sis_by: S.user.uid,
+      sis_by_name: S.profile.name || S.user.displayName || '', sis_sig: String(item.sig || ''), sis_at: Date.now() };
+  }
+  function secOf(S, sectionId) {
+    var secs = sectionsOf(S), s = secs.filter(function (x) { return x.id === sectionId; })[0];
+    if (!s) throw new Error('That section is not in the manuscript any more.');
+    return s;
+  }
+  /* where a new block goes: after the block named (else at the section's end) */
+  function idxIn(S, sectionId, where) {
+    var kids = secOf(S, sectionId).map.get('children'), n = kids ? kids.length : 0;
+    if (where && where.after) { var i = S.session._findBlockIdx(kids, where.after); if (i >= 0) return i + 1; }
+    if (where && typeof where.idx === 'number') return Math.max(0, Math.min(n, where.idx));
+    return n;
+  }
+  function slug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
+  /* RM's Storage upload (rm/js/paper-figures.js) and the Storage SDK, loaded the first time a figure is sent */
+  var storing = null;
+  function storage() {
+    if (window.PAPER_FIGURES && window.firebase && firebase.storage) return Promise.resolve(window.PAPER_FIGURES);
+    if (storing) return storing;
+    var add = function (src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('Could not load ' + src)); }; document.head.appendChild(s); }); };
+    storing = Promise.resolve()
+      .then(function () { return window.firebase && firebase.storage ? null : add('https://www.gstatic.com/firebasejs/10.14.0/firebase-storage-compat.js'); })
+      .then(function () { return window.PAPER_FIGURES ? null : add('/rm/js/paper-figures.js'); })
+      .then(function () { if (!window.PAPER_FIGURES) throw new Error('The figure upload did not load.'); return window.PAPER_FIGURES; });
+    storing.catch(function () { storing = null; });
+    return storing;
+  }
+  function upload(S, item) {
+    if (!item.blob) return Promise.resolve(null);
+    return storage().then(function (PF) { return PF.uploadImage(S.paperId, item.blob); });
+  }
+  /* a figure's panel letters as RM's subfigures (A, B, …), written whole */
+  function setSubfigures(S, rid, letters) {
+    var blk = S.session._findBlockMapById(rid), attrs = blk && blk.get('attrs'), Y = S.st.Y;
+    if (!attrs) return;
+    var cur = attrs.get('subfigures'), now = [];
+    if (cur && cur.forEach) cur.forEach(function (m) { now.push(m && m.get ? m.get('label') : ''); });
+    if (now.join('|') === (letters || []).join('|')) return;
+    S.conn.yDoc.transact(function () {
+      var arr = new Y.Array(); attrs.set('subfigures', arr);
+      (letters || []).slice(0, (window.PaperSchemas && PaperSchemas.MAX_SUBFIGURES) || 12).forEach(function (L) {
+        var m = new Y.Map(); arr.push([m]); m.set('id', PaperSchemas.shortId('sf-')); m.set('label', L);
+      });
+    }, 'fig-subfigures');
+  }
+  function figureAttrs(up, item) {
+    var a = { alt: String(item.alt || '').slice(0, 500) };
+    if (up) { a.storage_path = up.storage_path; a.download_url = up.download_url; a.hash = up.hash; a.mime = up.mime; }
+    return a;
+  }
+  function eqLabel(S, name) {
+    var base = 'eq:' + (slug(name) || 'equation'), label = base, n = 2;
+    while (S.session.getNumberedEquationByLabel && S.session.getNumberedEquationByLabel(label)) label = base + '-' + n++;
+    return label;
+  }
+  function terms(item) { return JSON.stringify((item.terms || []).slice(0, 40)); }
+
+  SOCK.place = function (paperId, item, where) {
+    return withPaper(paperId, function (S) {
+      var sess = S.session, sid = where && where.sectionId;
+      secOf(S, sid);
+      if (item.kind === 'note') {
+        var key = PaperSchemas.shortId('n-');
+        sess.setNoteLink(key, { docId: item.docId, title: item.title, sectionId: sid, by: S.user.uid, byName: S.profile.name || S.user.displayName || '', at: Date.now() });
+        return { rid: 'note:' + key, sectionId: sid };
+      }
+      var pre = item.kind === 'figure' ? upload(S, item) : Promise.resolve(null);
+      return pre.then(function (up) {
+        var idx = idxIn(S, sid, where), rid = null;
+        if (item.kind === 'figure') {
+          rid = sess.insertBlockAt(sid, idx, 'figure', { body: item.caption || '' });
+          if (rid) { sess.setBlockAttrs(rid, Object.assign(figureAttrs(up, item), { sis_img: item.imgSig || '' }, stamp(S, item))); setSubfigures(S, rid, item.letters); }
+        } else if (item.kind === 'equation') {
+          rid = sess.insertBlockAt(sid, idx, 'equation', { body: item.tex || '', display: true, numbered: true, label: eqLabel(S, item.name) });
+          if (rid) {
+            var lib = sess.addEquationEntry({ name: item.name || '', latex: item.tex || '', type: 'main' });
+            sess.setBlockAttrs(rid, Object.assign({ sis_eqlib: lib || '', terms_json: terms(item) }, stamp(S, item)));
+          }
+        } else if (item.kind === 'table') {
+          rid = sess.insertBlockAt(sid, idx, 'table');
+          if (rid) { sess.writeTableGrid(rid, item.grid || [['']], { header_row: !!item.header, caption: item.caption || '' }); sess.setBlockAttrs(rid, stamp(S, item)); }
+        } else throw new Error('A ' + item.kind + ' cannot be connected to a section.');
+        if (!rid) throw new Error('The ' + item.kind + ' could not be placed in the manuscript.');
+        return { rid: rid, sectionId: sid };
+      });
+    });
+  };
+
+  SOCK.update = function (paperId, item, link) {
+    return withPaper(paperId, function (S) {
+      var sess = S.session;
+      if (item.kind === 'note') {
+        var key = String(link.r || '').replace(/^note:/, ''), cur = sess.getNoteLinks().filter(function (x) { return x.key === key; })[0];
+        if (!cur) return { gone: true };
+        sess.setNoteLink(key, Object.assign({}, cur, { title: item.title, docId: item.docId }));
+        return { ok: true, sectionId: cur.sectionId };
+      }
+      var loc = sess.locateBlock(link.r);
+      if (!loc) return { gone: true };
+      var attrs = loc.blockMap.get('attrs'), was = attrs && attrs.get('sis_img') || '';
+      var pre = item.kind === 'figure' && item.imgSig !== was ? upload(S, item) : Promise.resolve(null);
+      return pre.then(function (up) {
+        var st = stamp(S, item);
+        if (item.kind === 'figure') {
+          if (up) { sess.setBlockAttrs(link.r, Object.assign(figureAttrs(up, item), { sis_img: item.imgSig || '' })); }
+          else sess.setBlockAttrs(link.r, { alt: figureAttrs(null, item).alt });
+          sess.setBlockText(link.r, 'body', item.caption || '');
+          setSubfigures(S, link.r, item.letters);
+        } else if (item.kind === 'equation') {
+          sess.setBlockText(link.r, 'body', item.tex || '');
+          var lib = attrs && attrs.get('sis_eqlib');
+          if (lib) sess.updateEquationEntry(lib, { name: item.name || '', latex: item.tex || '' });
+          st.terms_json = terms(item);
+        } else if (item.kind === 'table') {
+          var w = sess.writeTableGrid(link.r, item.grid || [['']], { header_row: !!item.header, caption: item.caption || '' });
+          if (w === 'busy') return { busy: true };
+        }
+        delete st.sis_by; delete st.sis_by_name;   // who connected it stays
+        sess.setBlockAttrs(link.r, st);
+        return { ok: true, sectionId: loc.sectionId };
+      });
+    });
+  };
+
+  SOCK.remove = function (paperId, link) {
+    return withPaper(paperId, function (S) {
+      var sess = S.session;
+      if (link.k === 'note') { sess.deleteNoteLink(String(link.r || '').replace(/^note:/, '')); return true; }
+      var loc = sess.locateBlock(link.r);
+      if (!loc) return true;
+      var lib = loc.blockMap.get('attrs') && loc.blockMap.get('attrs').get('sis_eqlib');
+      sess.deleteBlock(loc.sectionId, link.r);
+      if (sess.locateBlock(link.r)) throw new Error('Someone is writing in it: it can be taken out once they have finished.');
+      if (lib) sess.deleteEquationEntry(lib);
+      return true;
+    });
+  };
+
+  SOCK.move = function (paperId, link, where) {
+    return withPaper(paperId, function (S) {
+      var sess = S.session, sid = where && where.sectionId;
+      secOf(S, sid);
+      if (link.k === 'note') {
+        var key = String(link.r || '').replace(/^note:/, ''), cur = sess.getNoteLinks().filter(function (x) { return x.key === key; })[0];
+        if (!cur) throw new Error('That note is not linked in the manuscript any more.');
+        sess.setNoteLink(key, Object.assign({}, cur, { sectionId: sid }));
+        return { sectionId: sid };
+      }
+      var loc = sess.locateBlock(link.r);
+      if (!loc) throw new Error('That ' + (link.k || 'part') + ' is not in the manuscript any more.');
+      if (where.after === link.r) return { sectionId: loc.sectionId };
+      sess.moveBlockToPosition(loc.sectionId, link.r, sid, idxIn(S, sid, where));
+      var now = sess.locateBlock(link.r);
+      if (!now) throw new Error('The move did not take: try again.');
+      return { sectionId: now.sectionId };
+    });
+  };
+
+  /** The paper's notebook parts as they are now (nothing read): blocks stamped by a notebook, note links, values. */
+  SOCK.now = function (paperId) {
+    var E = MS.papers[paperId], S = E && E.S;
+    if (!S) return null;
+    var out = { blocks: [], notes: [], values: [], editable: !!S.st.editable, uid: S.user.uid };
+    var num = { figure: {}, table: {}, equation: {} };
+    try { (S.session.getNumberedFigures() || []).forEach(function (f) { num.figure[f.blockId || f.id] = f.num; }); } catch (e) {}
+    try { (S.session.getNumberedTables() || []).forEach(function (f) { num.table[f.blockId || f.id] = f.num; }); } catch (e) {}
+    try { (S.session.getNumberedEquations() || []).forEach(function (f) { num.equation[f.blockId || f.id] = f.num; }); } catch (e) {}
+    var eqName = {}; try { (S.session.getInlineEquationLibrary() || []).forEach(function (e) { eqName[e.id] = e.name; }); } catch (e) {}
+    sectionsOf(S).forEach(function (s) {
+      var kids = s.map.get('children');
+      (kids && kids.toArray ? kids.toArray() : []).forEach(function (b, i) {
+        var a = b && b.get && b.get('attrs'), src = a && a.get ? a.get('sis_src') : '';
+        if (!src) return;
+        var k = b.get('kind');
+        var label = k === 'equation' ? (eqName[a.get('sis_eqlib')] || 'Equation') : k === 'table' ? ytext(a.get('caption')) : ytext(b.get('body')).slice(0, 60);
+        out.blocks.push({ rid: b.get('id'), kind: k, src: src, doc: a.get('sis_doc') || '', by: a.get('sis_by') || '', sig: a.get('sis_sig') || '', sectionId: s.id, index: i, num: (num[k] || {})[b.get('id')] || null, label: label || '' });
+      });
+    });
+    out.notes = S.session.getNoteLinks().map(function (L) { return { rid: 'note:' + L.key, kind: 'note', src: L.docId, doc: L.docId, by: L.by, sectionId: L.sectionId, title: L.title }; });
+    var lib = S.session._valueLibArr(), stamps = {};
+    if (lib && lib.forEach) lib.forEach(function (m) { if (m && m.get) stamps[m.get('id')] = { src: m.get('sis_src') || '', doc: m.get('sis_doc') || '', by: m.get('sis_by') || '', cell: m.get('sis_cell') || '', sig: m.get('sis_sig') || '' }; });
+    out.values = S.session.getValueEntries().map(function (v) { return Object.assign({ rid: v.id, key: v.key, num: v.num, value: v.value, unit: v.unit, kind: v.kind }, stamps[v.id] || {}); });
+    return out;
+  };
+
+  /* ── values: a value of the notebook registered in the manuscript's value library (Gabe: "Attaching a value anywhere
+   * in the notebook just adds it to the RM") ── */
+  function valueFields(v) {
+    var n = typeof v.num === 'number' && isFinite(v.num);
+    return { kind: n ? 'number' : 'text', num: n ? v.num : null, value: n ? '' : String(v.value || ''), unit: String(v.unit || ''), note: String(v.note || '') };
+  }
+  SOCK.keyFree = function (paperId, key) {
+    var E = MS.papers[paperId], S = E && E.S;
+    return S ? !S.session.getValueByKey(key) : null;
+  };
+  SOCK.value = function (paperId, v) {
+    return withPaper(paperId, function (S) {
+      var key = String(v.key || '');
+      if (!PaperSchemas.isValidValueKey(key)) throw new Error('A value’s name is letters, digits, - and _ (it starts with a letter or digit).');
+      if (S.session.getValueByKey(key)) throw new Error('The manuscript has a value named ' + key + ' already: give this one another name.');
+      var e = S.session.addValueEntry(Object.assign({ key: key }, valueFields(v)));
+      if (!e) throw new Error('The value could not be added.');
+      S.session.updateValueEntry(e.id, { sis_src: String(v.src || ''), sis_doc: String(v.docId || ''), sis_by: S.user.uid, sis_cell: String(v.cell || ''), sis_sig: String(v.sig || '') });
+      return { rid: e.id, key: key };
+    });
+  };
+  SOCK.valueUpdate = function (paperId, link, v) {
+    return withPaper(paperId, function (S) {
+      var ok = S.session.updateValueEntry(link.r, Object.assign(valueFields(v), { sis_sig: String(v.sig || '') }));
+      return ok ? { ok: true } : { gone: true };
+    });
+  };
+  SOCK.valueRemove = function (paperId, link) {
+    return withPaper(paperId, function (S) { S.session.deleteValueEntry(link.r); return true; });
   };
 
   MS.page = page; MS.open = open; MS.load = load; MS.cite = cite;
