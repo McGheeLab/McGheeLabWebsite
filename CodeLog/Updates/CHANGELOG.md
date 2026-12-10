@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.159] — 2026-12-10 — Scientia: in a component, Enter writes a new line and Shift+Enter makes a new component below (Settings → Writing in components brings back the old order)
+
+Gabe: "Also, reverse the key Enter for a new block to Shift+Enter and vice-versa."
+
+The app only (09, 20a, 20f, 24-kinds.css). Plan: `CodeLog/ClaudesPlan/V4.159_enter_new_line_shift_enter_new_component.md`.
+
+### Changed
+- **Enter ↔ Shift+Enter in a component's text** (`ED.splitOnShift`, `ED.isSplit(e)`, `ED.isBreak(e)` in `ED.onKey`): **Enter** writes a new line; **Shift+Enter** makes a new component below, the text split at the caret.
+  - On a list line Enter still makes the next item (13u, unchanged).
+  - Protocol steps keep Enter for the next step.
+- **Settings → Features → Writing in components → A new component below, splitting the text at the caret** (`newblock`: Shift+Enter, the default, or Enter, the old order), with a live preview of the two keys as set.
+- The list of keys (`SHORT.items`) shows the two rows as set.
+
+### Tests
+- `v159_t.mjs`, real key events, on the plain build and the lab desktop build: 7 / 7 each.
+
 ## [V4.158] — 2026-12-10 — Scientia: an image dragged onto another panel moves there with its caption (onto an image, the two change panels); when the panel it leaves is empty, you choose what happens to its caption for the whole panel
 
 Gabe: "Dragging an image to a panel adds it to that panel along with the captions, etc... For example, two images snipped out of an HTML report with written captions for the individual images and for the whole panel. You modify the image panel of one to be a 1x2, and drag the other image to that empty image slot. THe image gets added and moves the caption with it, but the overall caption for the image panel doesn't automatically, with a prompt to the user for which one he wants to keep. wants to delete the other, or wants to convert it to a text component."

@@ -82,7 +82,11 @@ body.f-off-iterlinks .iter-to{display:none} body.f-off-iterlinks .box.iter-off{o
 .pv-itl-main{flex:1;min-width:0} .pv-itl-v{border-radius:9px;padding:0 6px;background:#0e7490;color:#fff;font:600 9px/14px var(--f-m);letter-spacing:.04em;text-transform:none}
 .pv-itl-w{height:30px;margin:0 8px} .pv-itl-w svg{width:100%;height:100%;display:block;overflow:visible}
 .pv-itl-row{display:grid;grid-template-columns:1fr 1fr;gap:14px} .pv-itl-row .pvb-tx{font-size:12px}
-.pv-itl-off{opacity:.45;filter:grayscale(1)} .pv-itl + .fpv-cap,.pv-itl .fpv-cap{margin-top:8px}
+.pv-itl-off{opacity:.45;filter:grayscale(1)}
+/* V4.159 · Writing in components: which Enter makes a new component (preview) */
+.pv-enter{display:grid;gap:6px;justify-items:start} .pv-enter .pvb{width:100%}
+.pv-enter-k{display:inline-block;border:1px solid var(--rule-2);border-bottom-width:2px;border-radius:5px;padding:0 6px;font:600 10.5px/17px var(--f-m);color:var(--ink);background:var(--surface-2)} .pv-enter-k.nb{margin-left:14px} .pv-enter-k.nb::before{content:'↓ ';color:var(--ink-3)}
+.pv-enter-new .pvb-tx{color:var(--ink-3);font-style:italic} .pv-itl + .fpv-cap,.pv-itl .fpv-cap{margin-top:8px}
 /* V3.975 · 15d the portfolio: structure dots, the sort button */
 .pfdots{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .pfdot{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--c);color:#fff;font:700 10.5px/1 var(--f-m);cursor:default;box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 25%,transparent);transition:transform .12s}

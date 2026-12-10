@@ -158,6 +158,7 @@ A note has a **header box** (title, type, profile fields, tags, ✎ for note det
 - **Move:** drag by the header. Boxes snap to 14 px and never overlap. Hold **Shift** while dragging to move one grid cell (14 px) at a time — a component, a region by its title, or a lasso selection.
 - **Resize:** drag the right edge or the corner grip — as large as you like, there is no limit. Image panels and slides keep their shape: drag their corner down and they grow both ways; PDFs, HTML pages and tables take any width and height. Hold **Shift** while you drag and it grows or shrinks one grid cell at a time, as Shift moves it (the cell is Settings → Moving around the paper → *A component settles to*).
 - **Title:** each component has a title line. **Tab** or **Enter** in the title moves to the text.
+- **New line, new component:** in the text, **Enter** writes a new line (on a list line, the next item), and **Shift+Enter** makes a new component below, the text split at the caret. Settings → Features → Writing in components → *A new component below* swaps the two back (Enter splits). A phone's keyboard has no Shift+Enter: use ＋ there.
 - **Stamp:** each component shows its full date and time (e.g. 16 Oct 2026 14:32). Click the stamp to move it to any date and time.
 - **⋯ menu:** edit, label as a structure, Data, materials & code…, Move to another note…, Delete component…
 - **Delete:** select the component and press **Delete**, or use ⋯ → Delete component. It goes at once, with no question — Ctrl+Z brings it back (the note says what went with it).
@@ -231,7 +232,7 @@ A slim grey bar lies along the bottom of the window. It shows where you are (pro
 | End a list | Enter on an empty item |
 | **Bold** / *italic* / underline | Ctrl+B / **Alt+I** / Ctrl+U (Ctrl+I is *cite*) |
 | Style for what you type next | Press the style key with nothing selected. Press it again, or type `:`, to stop. |
-| New line inside a list item | Shift+Enter |
+| New line inside a list item (no new marker) | Shift+Enter, when *A new component below* is set to Enter; with Shift+Enter (the default) there is none: Enter makes the next item |
 
 **Auto-replace as you type.** Backspace right after a replacement puts back what you typed. Each group can be switched off in Settings → Features → Writing in components.
 

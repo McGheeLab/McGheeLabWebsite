@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (23 changes — ready to push)
+## Pending (24 changes — ready to push)
+- **Typing in Scientia (V4.159):** in a component, Enter now writes a new line and Shift+Enter starts a new component below (they used to be the other way round). Settings → Features → Writing in components switches them back.
 - **Image panels (V4.158):** you can drag an image from one panel onto another panel's cell — it moves there with its caption and label (onto an image, the two swap). When the panel it leaves is empty, you're asked about its caption for the whole panel: which caption the panel keeps, and whether the other becomes a text component or is deleted; the empty panel then goes. Settings → Features → Figures & decks can skip the question.
 - **Iterations (V4.157):** a new version of a component keeps what the component has. A text version is written with the text editor bar (the caret goes into its text, no longer into "how it improved"); its fields come along; a table keeps its columns, a plot its settings, a well plate its key of colours. A component wired to a version now says which one ("→ v1") — click it to bring that version up — and is greyed while the card shows another version. Settings → Features → Links to a version.
 - **Tasks and ticks from Scientia reach RM even if you switch away at once (V4.156).** Fixed: a task you made in a note, or a step you ticked, just before leaving the Scientia tab could wait until you came back before it showed up in RM.
