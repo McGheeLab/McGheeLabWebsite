@@ -126,11 +126,25 @@ document.addEventListener('pointerup',function(e){if(!pen||e.pointerId!==pen.id)
 function penSel0(){var S=getSelection();var t=String(S).replace(/\\s+/g,' ').trim();if(t.length<2)return;var r=S.getRangeAt(0).getBoundingClientRect();var N=norm(),i=N.s.indexOf(t);P.postMessage({sis:'sel',text:t,prefix:i>0?N.s.slice(Math.max(0,i-32),i):'',suffix:i>=0?N.s.slice(i+t.length,i+t.length+32):'',x:r.right,y:r.bottom,pen:true},'*');}
 var st=document.createElement('style');st.textContent='mark.sis-q{background:rgba(246,213,92,.55);color:inherit;border-radius:2px;cursor:pointer}mark.sis-flash{outline:2px solid #e08a00;background:rgba(255,160,0,.6)}';(document.head||document.documentElement).appendChild(st);
 P.postMessage({sis:'ready'},'*');})();<\/script>`,
+  /** V4.160 (Gabe: "Clicking on a link in an HTML should bring you to that position within the HTML."): the page is shown as a copy (srcdoc)
+      whose <base> is its stored file, so a link to a place in it ("#results", or "report.html#results" by its own file name) pointed at
+      another document and went nowhere. In the copy such a click scrolls the page to that place — through any closed <details> around
+      it, outlined a moment — and "#" or "#top" to the top. A link the page's own script handles, or with Ctrl/Shift/Alt, is left alone. */
+  LINKS: name => `<script>(function(){var N=decodeURIComponent("${encodeURIComponent(String(name || ''))}");
+function place(a){var raw=a.getAttribute('href')||'',i=raw.indexOf('#');if(i<0)return null;var pre=raw.slice(0,i).trim();
+if(pre){var f=pre.split('?')[0].split('/').pop();try{f=decodeURIComponent(f);}catch(x){}if(a.href.split('#')[0]!==document.baseURI.split('#')[0]&&!(N&&f===N))return null;}
+var id=raw.slice(i+1);try{id=decodeURIComponent(id);}catch(x){}return id;}
+function go(id){var t=id?(document.getElementById(id)||document.getElementsByName(id)[0]):null;if(id&&!t&&id.toLowerCase()!=='top')return;
+for(var p=t&&t.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS'&&!p.open)p.open=true;
+scrollTo({top:t?Math.max(0,t.getBoundingClientRect().top+scrollY-8):0,behavior:'smooth'});
+if(t){t.classList.add('sis-target');setTimeout(function(){t.classList.remove('sis-target');},1600);}}
+document.addEventListener('click',function(e){if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;var a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');if(!a)return;var id=place(a);if(id===null)return;e.preventDefault();go(id);});
+var st=document.createElement('style');st.textContent='.sis-target{outline:2px solid rgba(224,138,0,.8);outline-offset:3px;border-radius:2px}';(document.head||document.documentElement).appendChild(st);})();<\/script>`,
   async fill(fr, rec, srcId) {
     fr._qsrc = srcId;
     try { const txt = await (await fetch(MEDIA.url(rec))).text(), base = `<base href="${new URL(MEDIA.url(rec), location.href).href}">`;
       const html = /<head[^>]*>/i.test(txt) ? txt.replace(/<head[^>]*>/i, m => m + base) : base + txt;
-      const add = QUOTE.SCRIPT + (QUOTE.more ? QUOTE.more(srcId) : '');   // + what the page was left at, and its notes (13zze)
+      const add = QUOTE.SCRIPT + QUOTE.LINKS(rec.name) + (QUOTE.more ? QUOTE.more(srcId) : '');   // + its links within itself (V4.160), what the page was left at, and its notes (13zze)
       fr.removeAttribute('src'); fr.srcdoc = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => add + '</body>') : html + add; }
     catch { fr.src = MEDIA.url(rec); }
   },
