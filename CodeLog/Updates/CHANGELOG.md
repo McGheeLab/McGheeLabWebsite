@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.165] — 2026-12-10 — Scientia: fix — snipping a figure out of an HTML page works with the pen in writing mode (it wrote ink instead)
+
+Gabe: "Snip feature in HTML did not work"
+
+The app only (13zzm, 13zze). Plan: `CodeLog/ClaudesPlan/V4.165_html_snip_in_pen_mode.md`.
+
+### Bug Fixes
+- **Snip figure did nothing while the pen was writing.** The snip's `paint()` gave up when the page's ink was on, so snip
+  mode drew no outlines and no capture layer, and the ink script (first to hear the pen in the page) turned the tap or
+  the box into a stroke of ink.
+  - `paint()` sets `html.sis-snipping` first and draws snip mode whatever the pen.
+  - The ink script's `pointerdown` listeners (the stroke; the finger that scrolls) stand aside while the page is
+    snipping. The pen writes again when the snip ends.
+
+### Tests
+- `v165_t.mjs`, real pen and mouse events in the page, on the plain build and the lab desktop build: 8 / 8 each (V4.164's: 5 / 8).
+
 ## [V4.164] — 2026-12-10 — Manuscripts: sockets — image panels, equations, tables and notes connected to a section of the manuscript card, as widgets that drag between sections; values registered from anywhere; the manuscript in RM follows
 
 Gabe: "Manuscript should have sockets that allow you to connect image panels (as figures), equations, notes, tables, values to a section. Each one of these added become a little widget in the manuscript that you can click & drag between skeleton parts in the manuscript. All of this syncs to the manuscript tab in RM." Then: "In RM, you can add a Figure, etc... with the Add button, which is how this should be treated. RM should only have note links that opens a new tab to go to the lab notebook's canvas. It should work just like the mirror. If you add something to the manuscript via the notebook, it mirrors to the RM side. Instead of tying a value to a section, it just registers it. Attaching a value anywhere in the notebook just adds it to the RM. Build a way to send table data. Add what you need to add to transfer between the two. Generally, communication and syncing between the two should work seamlessly."

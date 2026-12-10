@@ -29,6 +29,12 @@
      label, file } and a "clipped from" wire, as a PDF's.
    The page stays sandboxed: SCRIPT, added to its copy (13zw QUOTE.more),
    finds and outlines the figures and says which was picked.
+   V4.165 (Gabe: "Snip feature in HTML did not work"): the scissors work in
+   pen mode. While the pen wrote on pages (13zze INKSCRIPT, `INK`), snipping
+   drew nothing (paint gave up on INK) and the pen's tap or box became ink
+   (the ink script takes the pen first). Snipping now draws its outlines and
+   its box layer whatever the pen, and the page's ink waits while the page
+   is snipping (html.sis-snipping, set before anything else is drawn).
    ========================================================================== */
 const HSNIP = {
   on: new Set(), busy: false,
@@ -78,7 +84,7 @@ function layer(){if(!L||!L.isConnected){L=document.createElement('div');L.classN
 function outline(F){var a=F.art,d=document.createElement('div'),b=document.createElement('button');d.className='sis-snip-hs'+(F.kind==='equation'?' eq':'')+(a.h<64?' low':'');d.style.cssText='left:'+a.x+'px;top:'+a.y+'px;width:'+a.w+'px;height:'+a.h+'px';
 b.type='button';b.className='sis-snip-b';b.textContent='\\uff0b '+badge(F);b.title=(F.label?F.label+'\\n':'')+(F.kind==='equation'?'Into an equation on top of the page (checked by you first)':'Put it on the canvas, on top of the page');
 b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();go(F);});d.appendChild(b);return d;}
-function paint(){var g=layer();if(!OK||INK){g.replaceChildren();return;}var list=MODE?figs():HOT?[HOT]:[];
+function paint(){var g=layer();document.documentElement.classList.toggle('sis-snipping',!!(OK&&MODE));if(!OK||(INK&&!MODE)){g.replaceChildren();return;}var list=MODE?figs():HOT?[HOT]:[];
 if(MODE){if(!CAP){CAP=document.createElement('div');CAP.className='sis-snip-cap';}var p=page();CAP.style.width=p[0]+'px';CAP.style.height=p[1]+'px';if(CAP.parentNode!==g)g.insertBefore(CAP,g.firstChild);}else if(CAP)CAP.remove();
 [].slice.call(g.children).forEach(function(c){if(c!==CAP)c.remove();});   // the capture layer stays put: a box being drawn holds the pointer on it
 list.forEach(function(F){g.appendChild(outline(F));});if(DRAG&&DRAG.mq)g.appendChild(DRAG.mq);if(ASK){g.appendChild(ASK.bar);g.appendChild(ASK.keep);}document.documentElement.classList.toggle('sis-snipping',MODE);}
