@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (27 changes — ready to push)
+## Pending (28 changes — ready to push)
+- **Undo in Scientia (V4.163):** fixed — Ctrl+Z could get stuck when a card had been pushed out of the way (after typing in the card above it, or putting something on it); one Ctrl+Z now takes back the change and the push together.
 - **The pen in Scientia (V4.162):** fixed — erasing with the back of the Surface pen lagged in a note with a lot of handwriting; it keeps up with the pen again.
 - **Photos in Scientia (V4.161):** the camera opens on the front camera, a button switches to the other one, and you can zoom with 1× 2× 3× or a pinch. After Take, As a float puts the photo in the note as a float, waiting for its note. One Ctrl+Z now takes a photo out.
 - **HTML pages in Scientia (V4.160):** fixed — a link to a place in the page (a table of contents, "back to top", a figure reference) now scrolls the page there; it used to do nothing.
