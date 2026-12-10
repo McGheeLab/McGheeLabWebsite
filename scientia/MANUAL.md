@@ -535,6 +535,11 @@ Open it with the ＋ **Quick cast** → **⋯** (everything that can go in this 
 ### Image panels
 - **Crop:** click an image. Draw any rectangle, or use Free / 1:1 / 4:3 / 3:4 / 16:9. ← ↑ → ↓ go to the other images, keeping each crop.
 - **Rearrange:** drag an image onto another to swap them, or drop a file on a cell.
+- **Between panels:** drag an image onto a cell of another panel. On an empty cell it moves there; on an image the two change panels. It takes its caption, crop, label and connections with it.
+  - When the panel it leaves has no image left, its **caption for the whole panel** doesn't move by itself. A dialog shows both captions: choose which one the panel keeps, and whether the other **becomes a text component** (under the panel, with its terms and structures) or **is deleted**. **Leave them as they are** changes nothing.
+  - The empty panel then goes, and its connections move to the panel the image went to. It stays, empty, when the whole panel is labelled, ink is glued to it, or it is bridged into another note.
+  - **Ctrl+Z** undoes the caption choice, and again the move.
+  - Settings → Features → Figures & decks → **When a dragged image leaves its panel empty** can skip the dialog: this panel keeps its caption (or takes the other when it has none), and the other becomes a text component.
 - **Grid:** the **2×2 ▾** button changes the grid and turns letters on or off.
 - **Labels:** each image has a letter, a caption and **+ label** (make it a structure). ⋯ → **Label the whole panel as…** does the same for the whole panel.
 - **⤢** maximises the panel. Resize it from the corner grip.

@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.158] — 2026-12-10 — Scientia: an image dragged onto another panel moves there with its caption (onto an image, the two change panels); when the panel it leaves is empty, you choose what happens to its caption for the whole panel
+
+Gabe: "Dragging an image to a panel adds it to that panel along with the captions, etc... For example, two images snipped out of an HTML report with written captions for the individual images and for the whole panel. You modify the image panel of one to be a 1x2, and drag the other image to that empty image slot. THe image gets added and moves the caption with it, but the overall caption for the image panel doesn't automatically, with a prompt to the user for which one he wants to keep. wants to delete the other, or wants to convert it to a text component."
+
+The app only (13x, 20a, 20-canvas.css). Plan: `CodeLog/ClaudesPlan/V4.158_image_between_panels.md`.
+
+### Added
+- **An image dragged onto another panel's cell** (`FIG.take`): it moves to an empty cell, or swaps with an image there.
+  - Its caption, crop, label (its structure, now originating in its new panel) and the wires to that image go with it (`FIG.rehome`).
+  - One Ctrl+Z (`FIG.oneStep`).
+  - Before, a drop from another panel was ignored.
+- **The caption for the whole panel it leaves empty** (`FIG.emptied`, `FIG.captionAsk`): a dialog shows both captions.
+  - You choose which caption the panel keeps, and whether the other *becomes a text component* (under the panel, its terms and structures with it) or *is deleted*.
+  - When this panel has none: *becomes this panel's caption* / *a text component* / *is deleted*.
+  - *Leave them as they are* changes nothing.
+  - `FIG.settle` → `toText` / `dropText` / `moveText`; then the empty panel goes (`EDIT.purge`), its wires to the whole panel first moved to the panel (`FIG.relink`).
+  - It stays, empty, when the whole panel is labelled, ink is glued to it, or it is bridged into another note (`FIG.keeps`).
+  - The choice is one Ctrl+Z; the move another.
+- **Settings → Features → Figures & decks:**
+  - **When a dragged image leaves its panel empty** (`captions`: ask, or keep this panel's and turn the other into a text component);
+  - the description;
+  - a live preview of the dialog or the result (`FIG.pvCaptions`).
+
+### Tests
+- `v158_t.mjs`, real drag and drop (CDP `Input.setInterceptDrags`), on the plain build and the lab desktop build: 15 / 15 each.
+- `v157_t.mjs` still 22 / 22.
+
 ## [V4.157] — 2026-12-10 — Scientia: a new version keeps what its component has (a text version is written with the text editor bar; fields, a table's columns, a plot's settings, a plate's key); a component wired to a version says which ("→ v1"), and is greyed while the card shows another version
 
 Gabe, 2 Dec: "Iterations of a component should retain the properties of that component. For example, iterations of a regular text component should have the text editor bar and all properties that come along with it. Components connected to the iteration block should specify to which iteration they are talking about and the others that are talking about an iteration not currently viewed by the iteration card should be grayed out, signalling that they are connected to another iteration."
