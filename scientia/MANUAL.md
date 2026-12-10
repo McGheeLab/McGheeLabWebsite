@@ -571,6 +571,7 @@ Open it with the ＋ **Quick cast** → **⋯** (everything that can go in this 
 - **Viewing:**
   - PDF: **Pages** scrolls through them; **One at a time** pages with ‹ › (or ← →).
   - ⤢ maximise, ↗ open in a new tab, Replace, and resize from the corner.
+  - **A link to a place in the page** (a contents list, "back to top", a figure reference) scrolls the page there, on the note and maximised. The place is outlined a moment, and a folded section around it opens.
 - **Quoting:**
   - **Select text** in a PDF or HTML page (mouse or pen) and pick from the menu: a **structure** (letter keys), a plain highlight colour, **❝ Quote here**, or **Connect to…**.
   - A quote becomes a component beside the file with "❝ from file, p. N"; click that line to scroll back to the passage.

@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.160] — 2026-12-10 — Scientia: fix — a link to a place in an HTML page (a contents list, "back to top") now goes there
+
+Gabe: "Clicking on a link in an HTML should bring you to that position within the HTML."
+
+The app only (13zw). Plan: `CodeLog/ClaudesPlan/V4.160_html_links_within_the_page.md`.
+
+### Bug Fixes
+- **A link within an HTML page went nowhere.** The page is shown as a `srcdoc` copy whose `<base>` is its stored file (`QUOTE.fill`), so `#sec3` pointed at another document; the click left the page where it was.
+  - `QUOTE.LINKS(name)` is now added to the copy. A click on a link to a place in the page (`#x`, the base URL with `#x`, or the page's own file name with `#x`) scrolls the page there, on the note, maximised and in the reader.
+  - The target is found by id or `name`; a closed `<details>` around it opens; it is outlined a moment; `#` / `#top` go to the top.
+  - A link the page's own script handles, modified clicks and links elsewhere are left alone.
+  - The file name goes in URL-encoded, so no name can close the script.
+
+### Tests
+- `v160_t.mjs`, real clicks inside the page, on the plain build and the lab desktop build: 10 / 10 each.
+
 ## [V4.159] — 2026-12-10 — Scientia: in a component, Enter writes a new line and Shift+Enter makes a new component below (Settings → Writing in components brings back the old order)
 
 Gabe: "Also, reverse the key Enter for a new block to Shift+Enter and vice-versa."
