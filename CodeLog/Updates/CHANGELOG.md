@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.167] — 2026-12-10 — Scientia: an image panel's letters (A, B, C…) white or black, as Settings → Figures & decks says
+
+Gabe: "In the image panel, I need to see the letters of the panels (A-Z) in the top left of the image as black or white depending on your choice in settings."
+
+The app only (13x, 13zx, 14e, 20a). Plan: `CodeLog/ClaudesPlan/V4.167_panel_letters_white_or_black.md`.
+
+### Features
+- **Panel letters (A, B, C…): White or Black**, in Settings → Features → Figures & decks, with a live preview (a white plot
+  and a dark micrograph with their letters). The letters in each image's top-left corner were always white and all but
+  vanished on a light image; black ones have a thin white edge, as white ones have a dark one. They follow it on the panel,
+  a reference to one of its images and its bubble (`FIG.lk`). White is the default, as before.
+- A panel whose single image had no letter (a clip, a snip, a photo) shows its letters once its layout has more cells.
+
+### Tests
+- `v167_t.mjs`, real clicks, the letters' pixels counted on screen: plain build and lab desktop build 7 / 7 each
+  (V4.166's: 2 / 7).
+
 ## [V4.166] — 2026-12-10 — Scientia: fix — snipping a page written in newer CSS colours (color(), color-mix(), oklch(), lab()) no longer says "Could not snip that"
 
 Gabe: "When snipping, it says could not snip" — "Attempting to parse an unsupported color function "color""

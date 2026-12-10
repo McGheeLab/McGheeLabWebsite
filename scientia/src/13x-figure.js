@@ -12,11 +12,16 @@
    V4.158: an image can be dragged onto another panel's cell (FIG.take, at
    the end of this file), with its caption; the caption for the whole panel
    it leaves is asked about.
+   V4.167: the letters are white or black, as Settings → Figures & decks →
+   Panel letters says (FIG.lk); a panel whose one image had no letter (a
+   clip, a snip, a photo) shows its letters once its layout has more cells.
    ========================================================================== */
 const FIG = {
   GAP: 4, PRESETS: [[1, 1], [1, 2], [1, 3], [1, 4], [2, 1], [2, 2], [2, 3], [3, 2], [3, 3], [4, 1]],
   cells(b) { const F = b.fig; const n = F.rows * F.cols; F.cells = F.cells || []; while (F.cells.length < n) F.cells.push({ id: uid('fc') }); return F.cells.slice(0, n); },
   letter: i => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? Math.floor(i / 26) : ''),
+  /** V4.167: the letters' colour from Settings: '.k' makes them black (with a white edge), '' white (with a dark one). */
+  lk: () => (FEAT.tune('figures', 'letters') === 'black' ? '.k' : ''),
   aspect(c) { if (c.board && !c.media) { const e = BOARD.crop(c.board); return e ? clamp(e.w / e.h, .25, 4) : (c.board.w || 4) / (c.board.h || 3); } const m = c.media && MEDIA.get(c.media); if (!m || !m.w || !m.h) return 4 / 3; const k = c.crop || { x: 0, y: 0, w: 1, h: 1 }; return (k.w * m.w) / (k.h * m.h); },
   /** Sizes for every cell: a row's images share a height and fill the width exactly. */
   layout(b, W) {
@@ -91,7 +96,7 @@ const FIG = {
           if (m) { const k = c.crop || { x: 0, y: 0, w: 1, h: 1 }, iw = w / k.w, ih = hh / k.h; frame.append(MEDIA.el(m, { style: { position: 'absolute', width: iw + 'px', height: ih + 'px', left: -k.x * iw + 'px', top: -k.y * ih + 'px', maxWidth: 'none', pointerEvents: 'none' } })); }
           else if (wb) frame.append(BOARD.preview(c.board));
           else frame.append(h('div.fg-empty', h('span.fg-add', '+ image'), ro ? null : h('button.fg-wb', { title: 'A whiteboard instead of an image (the lab’s board) — it fills the window to draw on', on: { click: e => { e.stopPropagation(); BOARD.make(M.block(b.id), i); } } }, '✎ Whiteboard')));
-          if (F.letters !== false && (m || wb)) frame.append(h('span.fg-letter', FIG.letter(i)));
+          if (F.letters !== false && (m || wb)) frame.append(h('span.fg-letter' + FIG.lk(), FIG.letter(i)));
           // V3.942 — a whiteboard crops to its drawing, like an image (a click still opens all of it); or shows the whole page
           if (wb && !ro && !wb.lab) { const on = wb.crop !== false; frame.append(h('button.fg-wbcrop', { title: on ? 'Cropped to the drawing — show the whole page instead' : 'Crop to the drawing, like an image (the board stays whole: a click opens it)',
             on: { click: e => { e.stopPropagation(); const cur = M.block(b.id), cc = FIG.cells(cur)[i]; if (!cc || !cc.board) return; if (on) cc.board.crop = false; else delete cc.board.crop; FIG.save(cur); changed(); } } }, on ? 'Whole page' : 'Crop to the drawing')); }
@@ -138,7 +143,7 @@ const FIG = {
   },
   layoutMenu(b, e) {
     const set = (r, c) => { const n = r * c, have = FIG.cells(b).filter(x => x.media || x.board); if (have.length > n && !confirm(`${have.length} images won't fit in ${r}×${c}; the last ${have.length - n} will be taken out of the panel (their files stay). Continue?`)) return;
-      const keep = [...have, ...FIG.cells(b).filter(x => !x.media && !x.board)]; b.fig.rows = r; b.fig.cols = c; b.fig.cells = keep.slice(0, n); FIG.cells(b); FIG.save(b); changed(); };
+      const keep = [...have, ...FIG.cells(b).filter(x => !x.media && !x.board)]; if (b.fig.letters === false && b.fig.rows * b.fig.cols === 1 && n > 1) b.fig.letters = true; b.fig.rows = r; b.fig.cols = c; b.fig.cells = keep.slice(0, n); FIG.cells(b); FIG.save(b); changed(); };
     ctxMenu(e.clientX, e.clientY + 8, [{ head: 'Panel layout (rows × columns)' }, ...FIG.PRESETS.map(([r, c]) => ({ label: (r === b.fig.rows && c === b.fig.cols ? '✓ ' : '') + r + ' × ' + c, run: () => set(r, c) })),
       { label: 'Custom…', run: async () => { const v = await askText('Rows × columns', 'e.g. 2x3', b.fig.rows + 'x' + b.fig.cols); const m = /^(\d+)\s*[x×*]\s*(\d+)$/.exec(v || ''); if (m && +m[1] > 0 && +m[2] > 0 && +m[1] * +m[2] <= 36) set(+m[1], +m[2]); else if (v) toast('Use rows×columns, up to 36 cells'); } },
       'sep', { label: (b.fig.letters !== false ? 'Hide' : 'Show') + ' panel letters', run: () => { b.fig.letters = b.fig.letters === false; FIG.save(b); changed(); } }]);
@@ -374,5 +379,14 @@ Object.assign(FIG, {
     return h('div.pv-fgc', h('div.pv-fgc-res', h('div.pv-fgc-panel', h('div.pv-fgc-cells', cell('A', true), cell('B', true)), h('div.pv-fgc-cap', 'Traction maps of the 8 kPa gels.')),
       h('div.pv-fgc-txt', h('b', 'Caption · Clip 2'), h('span', 'Forces fall at the edge.'))),
       h('div.fpv-cap', 'Without asking: this panel keeps its caption (or takes the other’s when it has none), and the other becomes a text component under it.'));
+  },
+  /** V4.167 — Settings → Features → Figures & decks: the letters' colour, on a light image (a plot) and a dark one (cells). */
+  pvLetters() {
+    const k = FIG.lk(), svg = inner => '<svg viewBox="0 0 150 100" width="100%" height="100%" preserveAspectRatio="none">' + inner + '</svg>';
+    const plot = svg('<rect width="150" height="100" fill="#fff"/><path d="M24 12 V86 H142" fill="none" stroke="#333" stroke-width="1.5"/><rect x="40" y="58" width="20" height="28" fill="#c0392b"/><rect x="74" y="40" width="20" height="46" fill="#c0392b"/><rect x="108" y="22" width="20" height="64" fill="#c0392b"/>');
+    const dots = svg('<rect width="150" height="100" fill="#0b0b10"/>' + Array.from({ length: 26 }, (_, i) => '<circle cx="' + ((i + 1) * 0.7548777 % 1 * 150).toFixed(1) + '" cy="' + ((i + 1) * 0.5698403 % 1 * 100).toFixed(1) + '" r="' + (2 + i % 4) + '" fill="#5dff8a" opacity="' + (0.35 + (i % 5) / 8).toFixed(2) + '"/>').join(''));
+    const cell = (inner, L) => { const c = h('span.pv-fgl-c'); c.innerHTML = inner; c.append(h('span.fg-letter' + k, L)); return c; };
+    return h('div.pv-fgl', h('div.pv-fgl-row', cell(plot, 'A'), cell(dots, 'B')),
+      h('div.fpv-cap', k ? 'Black letters, with a thin white edge: they stand out on light images, such as plots and figures snipped from a page.' : 'White letters, with a thin dark edge: they stand out on dark images, such as micrographs.'));
   },
 });

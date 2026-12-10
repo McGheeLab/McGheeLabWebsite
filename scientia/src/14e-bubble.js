@@ -110,7 +110,7 @@ const BUBBLE = {
   mc(sp, cls, g, cx, cy, uses) {
     return h('div.bb-c.' + cls + (sp.imgs.length ? '.p' : '') + (uses ? '.uses' : ''), { 'data-id': sp.id, style: { width: g.w + 'px', left: (cx - g.w / 2) + 'px', top: (cy - g.h / 2) + 'px', fontSize: (16 * g.S) + 'px', '--ln': g.lines || 2 } },
       h('div.bb-h', h('span', sp.head), sp.label ? h('b', sp.label) : null, sp.open ? h('span.bb-open', { title: 'A barrier with no resolution yet' }, 'open') : null),
-      sp.imgs.length ? h('div.bb-imgs', { style: { '--cols': g.cols } }, sp.imgs.map(m => h('span', h('img', { src: m.src, alt: sp.label + ' ' + m.letter, draggable: false }), sp.imgs.length > 1 ? h('b', m.letter) : null))) : null,
+      sp.imgs.length ? h('div.bb-imgs', { style: { '--cols': g.cols } }, sp.imgs.map(m => h('span', h('img', { src: m.src, alt: sp.label + ' ' + m.letter, draggable: false }), sp.imgs.length > 1 ? h('b' + (typeof FIG !== 'undefined' ? FIG.lk() : ''), m.letter) : null))) : null,
       sp.body ? sp.body : null, uses ? h('div.bb-also', '● uses it too') : null);
   },
   el(o) {
