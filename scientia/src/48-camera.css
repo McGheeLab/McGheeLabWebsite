@@ -1,16 +1,29 @@
 /* ==========================================================================
    48 · Take a photo into the note (V4.93, 14fh): the camera window, its preview in Settings
+   V4.161: the picture's own box (a zoom of it is clipped there), the zoom buttons, As a float, the named switch
    ========================================================================== */
-.cam{display:flex;flex-direction:column;gap:10px}
-.cam-stage{position:relative;display:grid;place-items:center;min-height:260px;max-height:62vh;border-radius:12px;background:#000;overflow:hidden}
-.cam-v,.cam-shot{display:block;max-width:100%;max-height:62vh;object-fit:contain}
-.cam-v[hidden],.cam-shot[hidden],.cam-msg[hidden],.cam-bar [hidden]{display:none}
+.cam{display:flex;flex-direction:column;gap:10px;--camh:max(180px,min(62vh,calc(100vh - 300px)))}   /* V4.161: the picture never pushes Take out of a short window */
+.cam-stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:min(260px,var(--camh));max-height:var(--camh);border-radius:12px;background:#000;overflow:hidden}
+.cam-shot{display:block;max-width:100%;max-height:var(--camh);object-fit:contain}
+/* V4.161: the live picture in a box of its own shape, which clips a zoom of the picture (--ar from the video) */
+.cam-clip{position:relative;display:block;overflow:hidden;aspect-ratio:var(--ar,1.7778);width:min(100%,calc(var(--camh) * var(--ar,1.7778)));touch-action:none;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.cam-clip.zoomed{cursor:grab} .cam-clip.zoomed:active{cursor:grabbing}
+.cam-v{display:block;width:100%;height:100%;object-fit:cover;transform-origin:0 0;pointer-events:none}
+.cam-zoom{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:3px;padding:3px;border-radius:999px;background:rgba(0,0,0,.5)}
+.cam-z{min-width:36px;height:28px;padding:0 7px;border:0;border-radius:999px;background:transparent;color:#eee;font:600 12px var(--f-d);cursor:pointer}
+.cam-z:hover{background:rgba(255,255,255,.18)} .cam-z.on{background:rgba(255,255,255,.92);color:#111}
+.cam-z:focus-visible{outline:2px solid #fff;outline-offset:1px}
+.cam-clip[hidden],.cam-shot[hidden],.cam-msg[hidden],.cam-zoom[hidden],.cam-bar [hidden]{display:none}
 .cam-msg{position:absolute;margin:0;color:#ddd;font:500 13px var(--f-d)}
 .cam-bar{display:flex;align-items:center;gap:8px}
-.cam-flip{font-size:16px}
+.cam-flip{font-size:13px;white-space:nowrap}
+.cam-float{display:inline-flex;align-items:center;gap:4px} .cam-float .fl-cl{color:var(--float-ink,var(--float))}
 .pv-cam{display:flex;align-items:center;gap:8px}
-.pv-camv{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;width:110px;height:76px;padding:6px;border-radius:9px;background:linear-gradient(160deg,#2b3a3a,#111);color:#eee;box-sizing:border-box}
+.pv-camv{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;width:124px;height:90px;padding:6px;border-radius:9px;background:linear-gradient(160deg,#2b3a3a,#111);color:#eee;box-sizing:border-box}
 .pv-camv b{font:600 9.5px var(--f-d)} .pv-camv i{font:normal 600 9px var(--f-d);padding:2px 8px;border-radius:999px;background:var(--teal);color:#fff}
+.pv-camflip{position:absolute;top:5px;right:6px;font:600 8.5px var(--f-d);color:#ddd}
+.pv-camz{display:flex;gap:2px;padding:1px;border-radius:999px;background:rgba(255,255,255,.12)} .pv-camz em{font:normal 600 8px var(--f-d);padding:1px 4px;border-radius:999px;color:#ddd} .pv-camz em.on{background:#eee;color:#111}
+.pv-camouts{display:flex;flex-direction:column;gap:6px}
 .pv-camar{color:var(--ink-3)}
 .pv-camp{display:flex;flex-direction:column;gap:3px;width:96px;padding:5px;border-radius:8px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--rule)}
-.pv-camh{font:600 9px var(--f-d);color:var(--ink-2)} .pv-camimg{height:48px;border-radius:5px;background:linear-gradient(160deg,#6a8a7a,#2b3a3a)}
+.pv-camh{display:flex;align-items:center;gap:3px;font:600 9px var(--f-d);color:var(--ink-2)} .pv-camfl{box-shadow:inset 0 0 0 1px var(--float,#9fb7e8)} .pv-camfl .fl-cl{color:var(--float-ink,var(--float))} .pv-camfl .fl-cl svg{width:11px;height:11px} .pv-camimg{height:48px;border-radius:5px;background:linear-gradient(160deg,#6a8a7a,#2b3a3a)}

@@ -27,8 +27,6 @@ export default {
       await R.sleep(1500);
     }],
     ['The camera shows what it sees, live: point it at the plate and press Take', async (R, c) => {
-      // at this window height the Take button sits half below the box: scroll it, as a hand would
-      await R.wheel(160, [520, 300]);
       await K(R, '.cam-take');
       if (!await R.until(`!document.querySelector('.cam-shot').hidden`, 3000)) throw new Error('no photo was taken');
       await R.sleep(1500);
