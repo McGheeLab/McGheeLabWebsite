@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (21 changes — ready to push)
+## Pending (22 changes — ready to push)
+- **Iterations (V4.157):** a new version of a component keeps what the component has. A text version is written with the text editor bar (the caret goes into its text, no longer into "how it improved"); its fields come along; a table keeps its columns, a plot its settings, a well plate its key of colours. A component wired to a version now says which one ("→ v1") — click it to bring that version up — and is greyed while the card shows another version. Settings → Features → Links to a version.
 - **Tasks and ticks from Scientia reach RM even if you switch away at once (V4.156).** Fixed: a task you made in a note, or a step you ticked, just before leaving the Scientia tab could wait until you came back before it showed up in RM.
 - **Links in chat work whole (V4.155).** Fixed: a link with underscores in it, such as every Google Drive share link, was clickable only up to the first underscore, and the underscores disappeared from the text. The whole link is clickable now.
 - **Scientia costs less to leave open (V4.154).** A Scientia tab you are not using no longer keeps asking the lab's server for news, and the server's background work only runs when your notebook changed. Nothing changes in how it looks or syncs. The protocol editor also stops announcing you to co-editors when its tab is hidden.

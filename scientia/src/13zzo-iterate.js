@@ -14,6 +14,16 @@
      1), v, why }; version 1 carries nothing — it is v1 once it has a next.
      The notebook folder's Markdown (13o) says which version it is and how
      it improved.
+   • V4.157 (Gabe: "Iterations of a component should retain the properties
+     of that component. For example, iterations of a regular text component
+     should have the text editor bar and all properties that come along with
+     it."): the next version keeps what the component has, not only its kind
+     and title — its fields, its size; a table its sheets, columns and header
+     row (the rows empty), a plot its settings, a well plate its view and
+     its key of colours (keep).
+     A text version is written in its own text, so the caret goes there,
+     where the text editor bar comes with it (it had waited in "how it
+     improved", a plain caption with no bar); the caption stays under it.
    ========================================================================== */
 KREL.push({ id: 'iterates', label: 'next version', dir: true, verb: 'is improved in', inv: 'improves on' }); REL.iterates = KREL[KREL.length - 1];
 WIRECOL.iterates = '#0e7490';
@@ -67,11 +77,33 @@ const ITER = {
     if (!ITER.FILE.has(b.kind)) b.label = from.label || b.label;   // a file keeps its own name
     if (from.w) b.w = from.w; if (from.h && b.h != null) b.h = from.h;
     if (b.kind === 'figure' && from.fig && b.fig) b.fig.letters = from.fig.letters;
+    try { ITER.keep(from, b); } catch (e) { console.warn('[iteration] keep', e); }
     b.modified = isoLocal(new Date()); DB.put('blocks', b); M.wire(from.id, b.id, ITER.REL, true); changed();
     const pane = App.panes().find(p => p.docId === b.docId && p.paper); if (pane && pane.reveal) setTimeout(() => pane.reveal(b.id), 120);
-    setTimeout(() => ITER.ask(b.id), 300);
-    toast('Version ' + v + ' of “' + snippet(M.blockName(from), 32) + '” is ' + (typeof IDECK !== 'undefined' && !IDECK.spread(from) ? 'up, the earlier ones on its slides' : 'beside it') + ': say under it how it improved', 5200);   // V3.974
+    const text = b.kind === 'component'; setTimeout(() => text ? ITER.write(b.id) : ITER.ask(b.id), 300);   // V4.157: a text version is written in its own text, with the editor bar
+    toast('Version ' + v + ' of “' + snippet(M.blockName(from), 32) + '” is ' + (typeof IDECK !== 'undefined' && !IDECK.spread(from) ? 'up, the earlier ones on its slides' : 'beside it') + (text ? ': write it, and under it how it improved' : ': say under it how it improved'), 5200);   // V3.974
   },
+  /** V4.157 — what the next version keeps of the component it improves on: everything that is not what it says. Its fields (the
+      key–value rows under it); a table its sheets, its header row and its columns, the rows left empty; a plot its settings (its
+      columns too when it plots the same table); a well plate how it shows its wells and its key of colours. Kind, title and size are kept by attach. */
+  keep(from, b) {
+    if (!(b.fields || []).length && (from.fields || []).length) b.fields = from.fields.map(f => Object.assign({}, f));
+    if (b.kind === 'table' && from.table && Array.isArray(from.table.sheets) && from.table.sheets.length) {
+      const head = !!from.table.header;
+      b.table = { sheets: from.table.sheets.map((s, i) => { const C = s.cells || [], W = Math.max(1, ...C.map(r => (r || []).length)), blank = () => Array(W).fill(''), n = Math.max(3, C.length - (head ? 1 : 0));
+        return { name: s.name || 'Sheet' + (i + 1), cells: [...(head && C[0] ? [Array.from({ length: W }, (_, c) => C[0][c] == null ? '' : C[0][c])] : []), ...Array.from({ length: n }, blank)] }; }),
+        cur: Math.min(from.table.cur || 0, from.table.sheets.length - 1), header: head };
+      if (typeof TABLE !== 'undefined' && TABLE.sum) TABLE.sum(b);
+    }
+    if (b.kind === 'plot' && from.plot && b.plot) {
+      const same = from.plot.src === b.plot.src && (from.plot.sheet || 0) === (b.plot.sheet || 0);
+      b.plot = Object.assign({}, b.plot, ['type', 'err', 'logX', 'logY', 'bins'].reduce((o, k) => (from.plot[k] !== undefined && (o[k] = from.plot[k]), o), {}),
+        same ? { x: from.plot.x, ys: (from.plot.ys || []).slice(), errs: Object.assign({}, from.plot.errs), group: from.plot.group } : {});
+    }
+    if (b.kind === 'plate') { ['mode', 'infoShow'].forEach(k => { if (from[k] !== undefined) b[k] = from[k]; }); if (from.legend && Object.keys(from.legend).length) b.legend = JSON.parse(JSON.stringify(from.legend)); }   // its key of colours, not its wells
+  },
+  /** V4.157 — the caret at the end of a text version's own text: the editor bar (13zzf) comes with it. */
+  write(id) { const ed = $(`.box[data-id="${id}"] > .ed`); if (!ed || ed.contentEditable !== 'true') return ITER.ask(id); ed.focus({ preventScroll: true }); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r); },
   /** The caption's words into the version (true when they changed). */
   store(id, ed) { const cur = M.block(id); if (!cur || !cur.iter || !ed.isConnected) return false; const t = ed.innerText.replace(/ /g, ' ').replace(/\s+$/, ''); if (t === (cur.iter.why || '')) return false; cur.iter.why = t; cur.modified = isoLocal(new Date()); DB.put('blocks', cur); return true; },
   ask(id) { const ed = $(`.box[data-id="${id}"] > .iter-why .iter-ed`); if (!ed || ed.contentEditable === 'false') return; ed.focus({ preventScroll: true }); const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(r); },

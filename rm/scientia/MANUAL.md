@@ -385,13 +385,22 @@ A **Story** is a kind of component for telling — a talk, a paper's thread, a l
 ### Iterations
 An **Iteration** is the next version of a component: Run 2 of a report, the figure redone, the hypothesis reworded.
 - **Make one:** the component's ⋯ → **New iteration**, or Iteration in the kind label's list (double-click it), or `/iteration` with the component selected.
-- **What you get:** a blank component of the same type and kind, and the component now shows **one version at a time**, with all of them as **slides** in a column inside its left edge, like PowerPoint. It has the same size and label: an image panel keeps its grid, a table starts empty. An HTML page, a PDF or slides ask for the new version's file, and that file keeps its own name.
+- **What you get:** the same component, empty, and the component now shows **one version at a time**, with all of them as **slides** in a column inside its left edge, like PowerPoint.
+  - It keeps what the component has: its kind, title, size and fields. An image panel keeps its grid, a table its sheets, columns and header row (the rows empty), a plot its type, error bars and axes, a well plate its view and its key of colours (not its wells).
+  - A text version is a text component like any other: the caret goes into its text, and the text editor bar comes with it.
+  - An HTML page, a PDF or slides ask for the new version's file, and that file keeps its own name.
 - **The slides:** each shows a small picture of its version as it looks (its words, its images; a page or a PDF by its name), with v1, v2… above it. **Click a slide** to bring that version up; the column scrolls when there are many. **+** at its foot makes the next version. With the component selected, **↑ ↓** (or ← →) go through them. Picking a version in the version tag's menu brings it up too. The component is the slides' width wider, so the text keeps its room.
 - **Delete a version:** **×** on its slide, or right-click the slide → **Delete**. It goes at once and the others close up, numbered again: delete the first and the second becomes the first; with one left it is an ordinary component again. **Ctrl+Z** brings it back. With a pen hand, a touch on × does nothing (the palm).
 - **One size:** resize the component and every version takes the same width (and height, for a page or a PDF).
 - The version tag's menu offers **Spread out** (every version beside the one before, wired **next version**, each keeping its own size) and **Show as slides** to bring them back.
-- **How it improved:** under the new version, like an image panel's caption, is the question "How did v2 improve on v1?"; the caret waits there. What you write is kept with that version.
+- **How it improved:** under the new version, like an image panel's caption, is the question "How did v2 improve on v1?". For an image panel, a table or a file, the caret waits there. What you write is kept with that version.
 - **Which version:** each version shows **v1**, **v2**, **v3**… in its header. Click it to list every version, with how each improved, to go to one, or to make the next.
+- **What talks to which version:** a component wired to one of the versions says which, in its header: **→ v1** (or **↔ v1 v3** for several).
+  - The version on screen is filled; **click a number** to bring that version up.
+  - Its wire goes to the component even while that version is not on screen, and its tip names the version ("Stiffness claim · v1").
+  - While another version is up, a component that talks only about versions not on screen is **greyed**, its wire dotted. Select it or write in it and it is in full colour.
+  - "Plot which table?" names a table's versions ("Forces · v2").
+  - Settings → Features → **Links to a version** turns this off; **Grey out what talks to another version** keeps the v-numbers without the greying.
 - `/collection iteration` shows every version in the Atlas.
 - **Troubleshooting** is a component kind made for this: set it on an empty component and it starts with **Problem / Tried / Outcome**; each attempt is a new version, its slide named "attempt 2" (**+** under the slides for the next). It resolves a barrier and leads to a resolution, a decision or a method.
 

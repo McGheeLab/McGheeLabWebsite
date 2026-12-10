@@ -64,6 +64,25 @@ body.f-off-challenges .box .bh .cg-cite{display:none} body.f-off-challenges .box
 .isl-file{font:600 10px/1.3 var(--f-d)} .isl-file span{display:block;font-weight:400;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .isl-new{flex:none;border:1px dashed var(--rule-2);background:transparent;border-radius:6px;color:var(--it,#0e7490);font:600 15px/1 var(--f-d);padding:6px;cursor:pointer} .isl-new:hover{background:var(--surface-2)}
 .box.folded.has-slides{padding-left:0;min-height:0} .box.folded > .iter-slides{display:none}
+/* V4.157 · 13zzq what is wired to a version says which (→ v1, the one on screen filled); greyed, its wire dotted, while another version is up */
+.iter-to{flex:none;display:inline-flex;align-items:center;gap:1px;height:16px;margin:0 3px;padding:0 2px 0 5px;border:1px solid color-mix(in srgb,var(--it,#0e7490) 60%,transparent);border-radius:9px;font:600 10px/14px var(--f-m);letter-spacing:.03em;color:var(--ink-2);text-transform:none}
+.box:not(.slim) > .bh > span.iter-to{flex:none;overflow:visible}   /* which version it talks about never shrinks: the stamp and the title give way first (as specific as 20-canvas's shared rule, after it) */
+.iter-to .it-ar{font-weight:500;color:var(--ink-3);margin-right:2px}
+.iter-to .it-v{border:0;background:transparent;color:inherit;font:inherit;height:12px;line-height:12px;padding:0 4px;border-radius:7px;cursor:pointer}
+.iter-to .it-v:hover{background:color-mix(in srgb,var(--it,#0e7490) 20%,transparent)} .iter-to .it-v.up,.iter-to .it-v.up:hover{background:var(--it,#0e7490);color:#fff}
+.box.iter-off{opacity:.45;filter:grayscale(1);transition:opacity .15s,filter .15s} .box.iter-off:focus-within,.box.iter-off.sel{opacity:1;filter:none}
+svg.wires path.w.iter-off,svg.wires path.w.und.iter-off{stroke-dasharray:2 5;opacity:.38;filter:grayscale(1)} svg.wires .wend.iter-off{opacity:.38} .wl.iter-off{opacity:.5;filter:grayscale(1)}
+body.f-off-iterlinks .iter-to{display:none} body.f-off-iterlinks .box.iter-off{opacity:1;filter:none}
+.pv-itl{display:grid;gap:0;max-width:440px}
+.pv-itl-card{display:flex;background:var(--surface);border:1px solid var(--rule);border-left:3px solid var(--k-hypothesis,#9c36b5);border-radius:7px;overflow:hidden;box-shadow:var(--shadow)}
+.pv-itl-sl{display:flex;flex-direction:column;gap:4px;width:92px;flex:none;padding:5px;border-right:1px solid var(--rule);background:color-mix(in srgb,var(--ink) 3%,var(--surface))}
+.pv-itl-s{display:flex;flex-direction:column;gap:1px;text-align:left;border:1px solid var(--rule-2);background:var(--surface);border-radius:5px;padding:3px 5px;cursor:pointer;color:var(--ink-2);font:9px/1.25 var(--f-b)}
+.pv-itl-s b{font:600 9px var(--f-m);color:#0e7490;letter-spacing:.06em;text-transform:uppercase} .pv-itl-s span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pv-itl-s.on{border-color:#0e7490;box-shadow:0 0 0 2px color-mix(in srgb,#0e7490 28%,transparent);color:var(--ink)}
+.pv-itl-main{flex:1;min-width:0} .pv-itl-v{border-radius:9px;padding:0 6px;background:#0e7490;color:#fff;font:600 9px/14px var(--f-m);letter-spacing:.04em;text-transform:none}
+.pv-itl-w{height:30px;margin:0 8px} .pv-itl-w svg{width:100%;height:100%;display:block;overflow:visible}
+.pv-itl-row{display:grid;grid-template-columns:1fr 1fr;gap:14px} .pv-itl-row .pvb-tx{font-size:12px}
+.pv-itl-off{opacity:.45;filter:grayscale(1)} .pv-itl + .fpv-cap,.pv-itl .fpv-cap{margin-top:8px}
 /* V3.975 · 15d the portfolio: structure dots, the sort button */
 .pfdots{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .pfdot{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--c);color:#fff;font:700 10.5px/1 var(--f-m);cursor:default;box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 25%,transparent);transition:transform .12s}
