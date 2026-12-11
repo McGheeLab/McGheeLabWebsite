@@ -24,7 +24,8 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (33 changes — ready to push)
+## Pending (34 changes — ready to push)
+- **Read here in the Scientia Library (V4.169):** fixed — it opened the paper's page on RM in a new window; it now opens the PDF in the notebook's own reader, beside the paper's reading note.
 - **Image panel letters in Scientia (V4.168):** every image panel now shows its letters, including snips, clips, photos and a single pasted picture; a panel's own menu can still hide them.
 - **Image panel letters in Scientia (V4.167):** the letters A, B, C… on a panel's images can be white or black (Settings → Figures & decks), so they show on light images such as plots.
 - **Snipping HTML pages in Scientia (V4.166):** fixed — snipping a figure from some pages said "Could not snip that" (pages written with newer colour styles); they snip now, with their colours.

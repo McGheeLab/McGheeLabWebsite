@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.169] — 2026-12-11 — Scientia: fix — the Library's Read here opens the paper's PDF in this app's reader, not a window on RM
+
+Gabe: "The read here button in library does not open the PDF inside the lab notebook, but rather creates a popup window in the RM library. Fix that"
+
+The lab layer's `readHere` (asked for; Alex reviews) and the app's 23d. Plan: `CodeLog/ClaudesPlan/V4.169_read_here_in_the_app.md`.
+
+### Bug Fixes
+- **Read here opened RM's page in a window** when the PDF in the notebook was the paper's own file rather than one pulled
+  from RM: `RMREAD.read` looked only for a pulled one, asked RM, and opened RM's page when RM had none or did not answer.
+  Now `readHere` passes that PDF (`{ rec, here }`) and it opens in this app's reader; Read here never opens a window on RM.
+- **From the Library the reader did not open** (only the reading note): it now opens beside the paper's reading note
+  (`RDX.goTab`, as the app's own Library does).
+
+### Tests
+- `v169_t.mjs` (lab desktop build) and `v169w_t.mjs` (website build), real clicks: 7 / 7 each (V4.168's: 1 / 7 each).
+
 ## [V4.168] — 2026-12-10 — Scientia: every image panel shows its letters (snips, clips, photos, one pasted picture too), unless its own menu hid them
 
 Gabe, after V4.167: "It does not add letters for all panels."

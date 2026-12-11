@@ -51,7 +51,10 @@ if (DESKLAB.on()) {
    the paper card (or in the note on screen; with no note, the paper's reading note) and stays there: the next Read
    opens that card, and another note reuses the file. RM's highlights (api/rm/annotations, read-only) are drawn on its
    pages in RM's colours, found by their words, and listed in the reader's side panel; a highlight clicked on the card
-   is where it opens. What you highlight in it is a quote in this note, as in any PDF; it does not go to RM. */
+   is where it opens. What you highlight in it is a quote in this note, as in any PDF; it does not go to RM.
+   V4.169: the Library's Read here (lab-mode §3) passes the PDF that put the button there (read(pid, href, { rec, here })):
+   the paper's own file attached to it, or one pulled from RM. That file opens in this reader; Read here never opens a
+   window on RM (it used to ask RM for a PDF it did not need, and open RM's page when RM had none or did not answer). */
 const RMREAD = {
   PAGE: /\/rm\/pages\/library-paper\.html\?id=([^&#]+)/,
   HL: { yellow: '#facc15', green: '#4ade80', red: '#f87171', blue: '#60a5fa', purple: '#a78bfa', orange: '#fb923c', pink: '#f472b6' },   // RM's (lab-mode's HL)
@@ -69,24 +72,29 @@ const RMREAD = {
   site(href, why) { if (why) toast(why + ' — opening its page on the lab site', 4000); try { (RMREAD.open0 || window.open).call(window, href, '_blank', 'noopener'); } catch (e) { } },   // V3.963: Read here (lab-mode §3) uses read() on the website too, where nothing is wired
   /** The note it opens beside: the paper card's, else the one on screen (null: none). */
   pane(card) { const ps = App.panes(); return (card && ps.find(p => p.docId === card.docId)) || (ps.includes(App.pane) ? App.pane : ps[0]) || null; },
-  async read(pid, href) {
+  /** o.here (V4.169, the Library's Read here): o.rec is the PDF already in this notebook — the paper's own file, or one
+   *  pulled from RM — and it opens in this app's reader, never in a window on RM; from the Library page (no note on
+   *  screen) beside the paper's reading note (RDX.goTab), on a phone in that note. */
+  async read(pid, href, o = {}) {
     if (RMREAD.busy[pid]) return; const from = RMREAD.recent(RMREAD.from), focus = RMREAD.recent(RMREAD.focus); RMREAD.from = RMREAD.focus = null;
-    if (RDOCK.phone()) return RMREAD.site(href);
+    const here = !!o.here, phone = RDOCK.phone(), away = why => here ? void toast((why || 'It could not open here') + ' — the PDF is in your notebook', 5000) : RMREAD.site(href, why);
+    if (phone && !here) return RMREAD.site(href);
     RMREAD.busy[pid] = true;
     try {
       const r = RMREAD.lib(pid), fb = from && M.block(from.id), pane = RMREAD.pane(fb && fb.status === 'live' ? fb : null), card = pane && fb && fb.docId === pane.docId ? fb : null;
-      const d = pane ? M.doc(pane.docId) : r ? READER.litDoc(r) : null; if (!d) return RMREAD.site(href);
-      let b = M.liveBlocks(d.id).find(x => x.kind === 'pdf' && x.rmPaper === pid), rec = b && MEDIA.get(b.media);
+      const d = pane ? M.doc(pane.docId) : r ? READER.litDoc(r) : null; if (!d) return away();
+      const mine = here && o.rec && MEDIA.get(o.rec.id) ? o.rec : null;
+      let b = M.liveBlocks(d.id).find(x => x.kind === 'pdf' && (x.rmPaper === pid || (mine && x.media === mine.id))), rec = b && MEDIA.get(b.media);
       if (!rec) {   // no card of it here yet (or its file is not on this computer)
-        rec = DB.where('media', m => m.kind === 'pdf' && m.rmPaper === pid)[0];
+        rec = mine || DB.where('media', m => m.kind === 'pdf' && m.rmPaper === pid)[0];
         if (!rec) {
-          if (r && r.rm && !r.rmPdf) return RMREAD.site(href, 'RM has no PDF of this paper yet');
+          if (r && r.rm && !r.rmPdf) return away('RM has no PDF of this paper yet');
           toast('Fetching the paper from RM…');
           let blob = null, err = '';
           try { const res = await fetch('api/rm-pdf?id=' + encodeURIComponent(pid), { cache: 'no-store' });
             if (res.ok && /pdf/.test(res.headers.get('Content-Type') || '')) blob = await res.blob(); else { const j = await res.json().catch(() => null); err = (j && j.error) || 'HTTP ' + res.status; } }
           catch (e) { err = String(e.message || e); }
-          if (!blob) return RMREAD.site(href, 'The PDF did not come from RM (' + err + ')');
+          if (!blob) return away('The PDF did not come from RM (' + err + ')');
           const name = String((r && r.title) || 'Paper').replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 80) + '.pdf';
           rec = await MEDIA.add(new File([blob], name, { type: 'application/pdf' }), { extra: { rmPaper: pid } });
         }
@@ -99,8 +107,9 @@ const RMREAD = {
         b = M.addBlock(d.id, card ? card.id : null, { kind: 'pdf', label: (r && r.title) || 'Paper', media: rec.id, rmPaper: pid, x: Math.round(x / 14) * 14, y: Math.round(y / 14) * 14, w: 616, h: 560, view: 'scroll', cur: 0 });
         b.body = { text: b.label, marks: [] }; DB.put('blocks', b); changed(); PDFW.words(b);
       }
-      if (pane) { RDOCK.open(M.block(b.id)); if (!RDOCK.st || RDOCK.st.id !== b.id) return RMREAD.site(href, 'The reader could not open here'); }
-      else { _ls.set('rdock:' + d.id, { id: b.id, side: 'left', zoom: 1 }); App.go('#/doc/' + d.id); }   // the reader comes with the note (13zzb)
+      if (phone) return void App.openComponent(b.id);   // Read here on a phone: the note, at its PDF (the reader beside a note needs a wider screen)
+      if (pane) { RDOCK.open(M.block(b.id)); if (!RDOCK.st || RDOCK.st.id !== b.id) { if (here) App.openComponent(b.id); return away('The reader could not open here'); } }
+      else RDX.goTab(b.id);   // V4.169: the reader beside the paper's note (the note's old 'rdock:' record no longer opens it)
       const A = await RMREAD.load(pid, true), it = focus && A.items.find(x => x.id === focus.id);
       setTimeout(() => { const st = RDOCK.st; if (st && st.id === b.id && A.items.length) st.ov.classList.add('rd-side-on'); if (it) RMREAD.goto(b.id, it); }, 500);
     } finally { delete RMREAD.busy[pid]; }
