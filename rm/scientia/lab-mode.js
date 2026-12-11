@@ -115,9 +115,9 @@
     } catch (e) { toast('The PDF did not come from RM (' + (e.message || e) + ')', 5000); }
     finally { delete busy[pid]; }
   }
-  function readHere(r) {
+  function readHere(r) {   // V4.169: the PDF in this notebook (its own file, or pulled from RM) in this app's reader — never a window on RM
     var pid = String(r.rmId || r.id);
-    if (typeof RMREAD !== 'undefined' && RMREAD.read) return RMREAD.read(pid, RM.paper(pid)).catch(function (e) { warn('read here', e); });
+    if (typeof RMREAD !== 'undefined' && RMREAD.read) return RMREAD.read(pid, RM.paper(pid), { rec: localPdf(r), here: true }).catch(function (e) { warn('read here', e); });
     App.go('#/read/' + r.id);
   }
   /** Push: the paper to RM now (its details, by the hub's own syncUp), then its PDF when it has one and RM has none. */
