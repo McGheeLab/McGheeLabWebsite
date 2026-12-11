@@ -168,7 +168,7 @@ P.postMessage({sis:'snipready'},'*');})();<\/script>`,
       const clip = HSNIP.clipOf(src, o, page, label || 'Clip'), ext = blob.type === 'image/png' ? 'png' : 'webp';
       DB.beginGroup('clip');
       const rec = await MEDIA.add(new File([blob], `${clip.label} · ${clip.file}.${ext}`.replace(/[\\/:*?"<>|]+/g, '-'), { type: blob.type })), w = rec.w >= rec.h * .9 ? 476 : 336;
-      const b = FIG.create(M.doc(src.docId), HSNIP.spot(src, fr, client, w), 1, 1); FIG.cells(b)[0].media = rec.id; b.fig.letters = false; b.label = clip.label; b.w = w; CLIP.lift(b); b.clip = clip;
+      const b = FIG.create(M.doc(src.docId), HSNIP.spot(src, fr, client, w), 1, 1); FIG.cells(b)[0].media = rec.id; b.label = clip.label; b.w = w; CLIP.lift(b); b.clip = clip;
       M.saveBlockBody(b, { text: caption || '', marks: [] }); FIG.save(b); M.wire(b.id, src.id, CLIP.REL, true); changed(); HSNIP.after(src, fr); CLIP.fresh(b);
       $$('#toasts > *').forEach(t => t.remove()); toast(b.label + ' is on top of the page: drag it where you want it');
     } catch (e) { $$('#toasts > *').forEach(t => t.remove()); toast('Could not snip that: ' + (e.message || e)); }

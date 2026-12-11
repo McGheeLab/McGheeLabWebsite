@@ -174,7 +174,7 @@ const CAMERA = {
     let cur = null; const bg = DB.beginGroup; DB.beginGroup = () => { };
     try {
       const b = FIG.create(d, at, 1, 1); cur = M.block(b.id); const cells = FIG.cells(cur); cells[0].media = rec.id; cells[0].crop = null; delete cur.ph;
-      cur.label = 'Photo · ' + fmtTime(new Date()); cur.w = 420; cur.fig.letters = false;
+      cur.label = 'Photo · ' + fmtTime(new Date()); cur.w = 420;
       if (fl) cur.afloat = { at: isoLocal(new Date()), t: Date.now() };
       DB.put('blocks', cur); changed();
     } finally { DB.beginGroup = bg; }
