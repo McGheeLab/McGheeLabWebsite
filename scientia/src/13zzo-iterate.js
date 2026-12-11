@@ -76,7 +76,7 @@ const ITER = {
     if (from.ckind && !b.ckind) b.ckind = from.ckind;
     if (!ITER.FILE.has(b.kind)) b.label = from.label || b.label;   // a file keeps its own name
     if (from.w) b.w = from.w; if (from.h && b.h != null) b.h = from.h;
-    if (b.kind === 'figure' && from.fig && b.fig) b.fig.letters = from.fig.letters;
+    if (b.kind === 'figure' && from.fig && b.fig) { b.fig.letters = FIG.ltr(from.fig); if (from.fig.noLetters) b.fig.noLetters = true; }
     try { ITER.keep(from, b); } catch (e) { console.warn('[iteration] keep', e); }
     b.modified = isoLocal(new Date()); DB.put('blocks', b); M.wire(from.id, b.id, ITER.REL, true); changed();
     const pane = App.panes().find(p => p.docId === b.docId && p.paper); if (pane && pane.reveal) setTimeout(() => pane.reveal(b.id), 120);

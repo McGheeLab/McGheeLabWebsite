@@ -13,8 +13,12 @@
    the end of this file), with its caption; the caption for the whole panel
    it leaves is asked about.
    V4.167: the letters are white or black, as Settings → Figures & decks →
-   Panel letters says (FIG.lk); a panel whose one image had no letter (a
-   clip, a snip, a photo) shows its letters once its layout has more cells.
+   Panel letters says (FIG.lk).
+   V4.168: every image panel shows its letters — a clip, a snip, a photo,
+   one pasted image too — unless Hide panel letters (its layout button or
+   its ⋯ menu) hid them: fig.noLetters (FIG.ltr). The old fig.letters = false
+   those panels were made with no longer hides anything; fig.letters follows
+   noLetters on each save, for what reads it (the manuscript in RM).
    ========================================================================== */
 const FIG = {
   GAP: 4, PRESETS: [[1, 1], [1, 2], [1, 3], [1, 4], [2, 1], [2, 2], [2, 3], [3, 2], [3, 3], [4, 1]],
@@ -22,6 +26,9 @@ const FIG = {
   letter: i => String.fromCharCode(65 + (i % 26)) + (i >= 26 ? Math.floor(i / 26) : ''),
   /** V4.167: the letters' colour from Settings: '.k' makes them black (with a white edge), '' white (with a dark one). */
   lk: () => (FEAT.tune('figures', 'letters') === 'black' ? '.k' : ''),
+  /** V4.168: does the panel show its letters? Yes, unless its own menu hid them. */
+  ltr: F => !(F && F.noLetters),
+  toggleLetters(b) { if (FIG.ltr(b.fig)) b.fig.noLetters = true; else delete b.fig.noLetters; FIG.save(b); changed(); },
   aspect(c) { if (c.board && !c.media) { const e = BOARD.crop(c.board); return e ? clamp(e.w / e.h, .25, 4) : (c.board.w || 4) / (c.board.h || 3); } const m = c.media && MEDIA.get(c.media); if (!m || !m.w || !m.h) return 4 / 3; const k = c.crop || { x: 0, y: 0, w: 1, h: 1 }; return (k.w * m.w) / (k.h * m.h); },
   /** Sizes for every cell: a row's images share a height and fill the width exactly. */
   layout(b, W) {
@@ -30,7 +37,7 @@ const FIG = {
       row.forEach((c, i) => out.push({ c, w: as[i] * H, h: H, r, i: r * F.cols + i })); }
     return out;
   },
-  save(b) { b.modified = isoLocal(new Date()); FIG.syncText(b); DB.put('blocks', b); const d = M.doc(b.docId); d && M.touchDoc(d); },
+  save(b) { b.modified = isoLocal(new Date()); b.fig.letters = FIG.ltr(b.fig); FIG.syncText(b); DB.put('blocks', b); const d = M.doc(b.docId); d && M.touchDoc(d); },
   /** The searchable text: letters, captions and file names (the caption editor keeps its own text). */
   syncText(b) { b.fig.index = FIG.cells(b).map((c, i) => { const m = c.media && MEDIA.get(c.media); return m ? `${FIG.letter(i)}: ${c.caption || ''} ${m.name || ''}`.trim() : c.board ? `${FIG.letter(i)}: ${c.caption || ''} whiteboard`.trim() : ''; }).filter(Boolean).join(' · '); },
   create(d, p, rows, cols, files) {
@@ -96,7 +103,7 @@ const FIG = {
           if (m) { const k = c.crop || { x: 0, y: 0, w: 1, h: 1 }, iw = w / k.w, ih = hh / k.h; frame.append(MEDIA.el(m, { style: { position: 'absolute', width: iw + 'px', height: ih + 'px', left: -k.x * iw + 'px', top: -k.y * ih + 'px', maxWidth: 'none', pointerEvents: 'none' } })); }
           else if (wb) frame.append(BOARD.preview(c.board));
           else frame.append(h('div.fg-empty', h('span.fg-add', '+ image'), ro ? null : h('button.fg-wb', { title: 'A whiteboard instead of an image (the lab’s board) — it fills the window to draw on', on: { click: e => { e.stopPropagation(); BOARD.make(M.block(b.id), i); } } }, '✎ Whiteboard')));
-          if (F.letters !== false && (m || wb)) frame.append(h('span.fg-letter' + FIG.lk(), FIG.letter(i)));
+          if (FIG.ltr(F) && (m || wb)) frame.append(h('span.fg-letter' + FIG.lk(), FIG.letter(i)));
           // V3.942 — a whiteboard crops to its drawing, like an image (a click still opens all of it); or shows the whole page
           if (wb && !ro && !wb.lab) { const on = wb.crop !== false; frame.append(h('button.fg-wbcrop', { title: on ? 'Cropped to the drawing — show the whole page instead' : 'Crop to the drawing, like an image (the board stays whole: a click opens it)',
             on: { click: e => { e.stopPropagation(); const cur = M.block(b.id), cc = FIG.cells(cur)[i]; if (!cc || !cc.board) return; if (on) cc.board.crop = false; else delete cc.board.crop; FIG.save(cur); changed(); } } }, on ? 'Whole page' : 'Crop to the drawing')); }
@@ -143,10 +150,10 @@ const FIG = {
   },
   layoutMenu(b, e) {
     const set = (r, c) => { const n = r * c, have = FIG.cells(b).filter(x => x.media || x.board); if (have.length > n && !confirm(`${have.length} images won't fit in ${r}×${c}; the last ${have.length - n} will be taken out of the panel (their files stay). Continue?`)) return;
-      const keep = [...have, ...FIG.cells(b).filter(x => !x.media && !x.board)]; if (b.fig.letters === false && b.fig.rows * b.fig.cols === 1 && n > 1) b.fig.letters = true; b.fig.rows = r; b.fig.cols = c; b.fig.cells = keep.slice(0, n); FIG.cells(b); FIG.save(b); changed(); };
+      const keep = [...have, ...FIG.cells(b).filter(x => !x.media && !x.board)]; b.fig.rows = r; b.fig.cols = c; b.fig.cells = keep.slice(0, n); FIG.cells(b); FIG.save(b); changed(); };
     ctxMenu(e.clientX, e.clientY + 8, [{ head: 'Panel layout (rows × columns)' }, ...FIG.PRESETS.map(([r, c]) => ({ label: (r === b.fig.rows && c === b.fig.cols ? '✓ ' : '') + r + ' × ' + c, run: () => set(r, c) })),
       { label: 'Custom…', run: async () => { const v = await askText('Rows × columns', 'e.g. 2x3', b.fig.rows + 'x' + b.fig.cols); const m = /^(\d+)\s*[x×*]\s*(\d+)$/.exec(v || ''); if (m && +m[1] > 0 && +m[2] > 0 && +m[1] * +m[2] <= 36) set(+m[1], +m[2]); else if (v) toast('Use rows×columns, up to 36 cells'); } },
-      'sep', { label: (b.fig.letters !== false ? 'Hide' : 'Show') + ' panel letters', run: () => { b.fig.letters = b.fig.letters === false; FIG.save(b); changed(); } }]);
+      'sep', { label: (FIG.ltr(b.fig) ? 'Hide' : 'Show') + ' panel letters', run: () => FIG.toggleLetters(M.block(b.id)) }]);
   },
 
   /* ---------------- crop: any rectangle on the full image ---------------- */
@@ -225,6 +232,7 @@ WIDGETS.figure = { label: 'image panel', w: 560, body: FIG.body, menu: b => [
   { label: 'Maximise', run: () => FIG.max(b) },
   { label: 'Layout…', run: () => { const box = $(`.box[data-id="${b.id}"] .fg-bar .btn`); box && box.click(); } },
   { label: b.fig && b.fig.itemId && M.item(b.fig.itemId) ? 'Whole panel: ' + KIND[M.item(b.fig.itemId).kind].label : 'Label the whole panel as…', run: ev => FIG.kindMenu(ev || { clientX: innerWidth / 2, clientY: 200 }, 'The whole panel is…', k => FIG.labelPanel(M.block(b.id), k), b.fig && b.fig.itemId && (M.item(b.fig.itemId) || {}).kind) },
+  { label: (FIG.ltr(b.fig) ? 'Hide' : 'Show') + ' panel letters', run: () => FIG.toggleLetters(M.block(b.id)) },
   { label: 'Add images…', run: () => FIG.pick(b, 0) }] };
 INSERTS.push({ id: 'figure', group: 'Widgets', icon: '▦', label: 'Image panel…', sub: '1×1, 1×2, 2×2… or any m×n; start empty; flush to each image; crop, letters, captions, labels', run: (d, p) => FIG.insert(d, p) });
 

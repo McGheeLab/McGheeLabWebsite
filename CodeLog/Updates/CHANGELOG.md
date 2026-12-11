@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.168] — 2026-12-10 — Scientia: every image panel shows its letters (snips, clips, photos, one pasted picture too), unless its own menu hid them
+
+Gabe, after V4.167: "It does not add letters for all panels."
+
+The app only (13x and the five places that made a panel). Plan: `CodeLog/ClaudesPlan/V4.168_letters_on_every_panel.md`.
+
+### Bug Fixes
+- **Panels made from one image had no letters**, whatever Settings said: a clip, a snip of an HTML page, a camera photo,
+  one pasted picture and a figure from code were made with `letters = false`.
+  - A panel now shows its letters unless **Hide panel letters** hid them (`fig.noLetters`, `FIG.ltr`); the layout
+    button and now the panel's ⋯ menu hide or show them. Panels made before show theirs too; one hidden by hand
+    before shows them again until it is hidden once more.
+  - `FIG.save` keeps `fig.letters` in step for what still reads it (the manuscript's picture in RM).
+
+### Tests
+- `v168_t.mjs`, real clicks, the app's own paste: plain and lab desktop builds 8 / 8 each (V4.167's: 1 / 8).
+
 ## [V4.167] — 2026-12-10 — Scientia: an image panel's letters (A, B, C…) white or black, as Settings → Figures & decks says
 
 Gabe: "In the image panel, I need to see the letters of the panels (A-Z) in the top left of the image as black or white depending on your choice in settings."

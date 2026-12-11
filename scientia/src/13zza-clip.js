@@ -259,7 +259,7 @@ const CLIP = {
       const blob = await CLIP.render(m, n, r), ext = blob.type === 'image/png' ? 'png' : 'webp', paper = src.label || (m.name || 'PDF').replace(/\.pdf$/i, '');
       DB.beginGroup('clip');
       const rec = await MEDIA.add(new File([blob], `${label || 'Clip'} · ${paper} p${n}.${ext}`.replace(/[\\/:*?"<>|]+/g, '-'), { type: blob.type })), w = rec.w >= rec.h * .9 ? 476 : 336;
-      const b = FIG.create(M.doc(src.docId), CLIP.spot(src, n, r, w), 1, 1); FIG.cells(b)[0].media = rec.id; b.fig.letters = false; b.label = label || 'Clip'; b.w = w; CLIP.lift(b);
+      const b = FIG.create(M.doc(src.docId), CLIP.spot(src, n, r, w), 1, 1); FIG.cells(b)[0].media = rec.id; b.label = label || 'Clip'; b.w = w; CLIP.lift(b);
       b.clip = { src: src.id, media: m.id, page: n, rect: [r.x / r.W, r.y / r.H, r.w / r.W, r.h / r.H].map(v => +clamp(v, 0, 1).toFixed(4)), label: b.label, file: paper };
       M.saveBlockBody(b, { text: caption || '', marks: [] }); FIG.save(b); M.wire(b.id, src.id, CLIP.REL, true); changed(); CLIP.fresh(b);
       toast(b.label + ' is on top of the paper: drag it where you want it');

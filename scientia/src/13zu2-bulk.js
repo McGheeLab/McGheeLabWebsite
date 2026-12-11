@@ -138,7 +138,7 @@ const CLIPX = {
     const by = { image: [], pdf: [], html: [], sheet: [], deck: [], mhtml: [] }, skip = []; files.forEach(f => { const k = CLIPX.sort(f); if (k) by[k].push(f); else skip.push(f.name || 'a file'); });
     if (skip.length) toast('Can’t add ' + skip.join(', ') + ': pictures, PDFs, HTML pages, pages saved in the browser, spreadsheets and slides can be', 4500);
     let p = { x: at.x, y: at.y }; const next = () => { const q = p; p = { x: p.x + 42, y: p.y + 42 }; return q; }; DB.beginGroup('paste');
-    if (by.image.length) { const n = by.image.length, cols = n <= 4 ? n : 3, b = FIG.create(d, next(), Math.ceil(n / cols), cols, by.image.map(CLIPX.named)); b.fig.letters = n > 1; DB.put('blocks', b); toast(n > 1 ? plural(n, 'picture') + ' pasted as one image panel' : 'Pasted as an image panel'); }
+    if (by.image.length) { const n = by.image.length, cols = n <= 4 ? n : 3, b = FIG.create(d, next(), Math.ceil(n / cols), cols, by.image.map(CLIPX.named)); toast(n > 1 ? plural(n, 'picture') + ' pasted as one image panel' : 'Pasted as an image panel'); }
     by.pdf.forEach(f => CLIPX.through([f], () => PDFW.insert(d, next()))); by.html.forEach(f => CLIPX.through([f], () => EMBED.insert(d, next())));
     by.sheet.forEach(f => CLIPX.through([f], () => TABLE.insert(d, next()))); by.deck.forEach(f => CLIPX.through([f], () => DECK.insert(d, next())));
     by.mhtml.forEach(f => WEBCAP.fromMhtml(d, next(), f));
