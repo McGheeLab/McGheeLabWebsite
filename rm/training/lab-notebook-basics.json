@@ -1,0 +1,282 @@
+{
+ "title": "Lab Notebook basics",
+ "video": "lab-notebook-basics.mp4",
+ "poster": "lab-notebook-basics.jpg",
+ "v": "f3121010",
+ "made": "2026-12-16",
+ "duration": 340.3,
+ "width": 1920,
+ "height": 1200,
+ "bytes": 15480766,
+ "chapters": [
+  {
+   "id": "open",
+   "n": 1,
+   "title": "The two notebooks",
+   "t0": 6.5,
+   "t1": 31.4
+  },
+  {
+   "id": "picture",
+   "n": 2,
+   "title": "Add pictures and a video",
+   "t0": 31.4,
+   "t1": 94.1
+  },
+  {
+   "id": "arrange",
+   "n": 3,
+   "title": "Move, resize, undo",
+   "t0": 94.1,
+   "t1": 120.5
+  },
+  {
+   "id": "describe",
+   "n": 4,
+   "title": "Describe the result",
+   "t0": 120.5,
+   "t1": 161.1
+  },
+  {
+   "id": "weeks",
+   "n": 5,
+   "title": "A canvas for every week",
+   "t0": 161.1,
+   "t1": 185
+  },
+  {
+   "id": "scientia",
+   "n": 6,
+   "title": "Open Scientia",
+   "t0": 185,
+   "t1": 206.8
+  },
+  {
+   "id": "project",
+   "n": 7,
+   "title": "File results under a project",
+   "t0": 206.8,
+   "t1": 285.4
+  },
+  {
+   "id": "compare",
+   "n": 8,
+   "title": "Which notebook?",
+   "t0": 285.4,
+   "t1": 299.1
+  },
+  {
+   "id": "help",
+   "n": 9,
+   "title": "The ? button",
+   "t0": 299.1,
+   "t1": 340.3
+  }
+ ],
+ "captions": [
+  [
+   7.1,
+   "To get to the Lab Notebook from anywhere in RM: click Go to… at the top and type notebook."
+  ],
+  [
+   13,
+   "It opens on two choices."
+  ],
+  [
+   15.8,
+   "The simple notebook: one canvas each week. Start here."
+  ],
+  [
+   19.5,
+   "Scientia: the full notebook, organised by project. We come back to it."
+  ],
+  [
+   26.8,
+   "This is your canvas for this week. It is empty, and only you can see it."
+  ],
+  [
+   31.7,
+   "To add anything, click ＋ at the bottom of the canvas."
+  ],
+  [
+   36.4,
+   "Five buttons open. Point at one to read its name."
+  ],
+  [
+   40.8,
+   "Left open, they settle into a row beside ＋ and stay there."
+  ],
+  [
+   44.7,
+   "The picture button makes an image panel: a frame for pictures and videos."
+  ],
+  [
+   49.6,
+   "Pick a shape with a place for each file. 1 × 3 holds three side by side."
+  ],
+  [
+   54.4,
+   "The file window of your computer opens. Choose the files there: here, two pictures and a video."
+  ],
+  [
+   60.7,
+   "They fill the panel in order: A, B, C. A scratch in a cell layer at 0 hours, at 24 hours, and the time-lapse."
+  ],
+  [
+   67.9,
+   "Click under a picture to write its caption."
+  ],
+  [
+   77.5,
+   "Point at a video to play it."
+  ],
+  [
+   83.3,
+   "Files that work: JPG and PNG pictures, MP4 videos, each under 30 MB."
+  ],
+  [
+   87.9,
+   "Microscope files (.nd2, .czi, most .tif) do not show in a browser. Export a JPG, PNG or MP4 first."
+  ],
+  [
+   94.5,
+   "To move a box, drag it by the bar along its top."
+  ],
+  [
+   101,
+   "To make it larger or smaller, drag the handle in its bottom right corner."
+  ],
+  [
+   108.9,
+   "To delete a box, click ⋯ at its top right, then Delete."
+  ],
+  [
+   116.1,
+   "Deleted by mistake? Ctrl+Z (⌘+Z on a Mac) takes back the last change."
+  ],
+  [
+   120.9,
+   "Now say what the result shows. The pencil button adds a text box."
+  ],
+  [
+   126.6,
+   "It lands in the middle of the window, ready for typing."
+  ],
+  [
+   132.7,
+   "It is on top of the pictures. Drag it by its top bar to where it belongs."
+  ],
+  [
+   139.8,
+   "Drag its right edge to make it wider."
+  ],
+  [
+   146.2,
+   "Click label at the top of the box and give it a short name."
+  ],
+  [
+   154.4,
+   "There is no Save button: the notebook saves itself to your lab account. Keep your original files as well."
+  ],
+  [
+   161.5,
+   "Each week has its own canvas. A new one starts when you open the notebook in a new week."
+  ],
+  [
+   167.4,
+   "Earlier weeks are in the list at the top. ‹ and › go to the one before and the one after."
+  ],
+  [
+   176.8,
+   "Last week, as you left it."
+  ],
+  [
+   182.4,
+   "This week brings you back."
+  ],
+  [
+   185.4,
+   "The simple notebook is arranged by week. For results that belong to a project, open Scientia."
+  ],
+  [
+   192.1,
+   "The same canvas, now in Scientia. Nothing was lost: they are two views of the same notes."
+  ],
+  [
+   198.1,
+   "Scientia adds the tabs along the top…"
+  ],
+  [
+   200.9,
+   "…and a card on every note: its title, its type and its project. This one has no project yet."
+  ],
+  [
+   207.3,
+   "Portfolio lists your projects."
+  ],
+  [
+   213.6,
+   "The projects your PI assigned to you in RM are at the top. Find yours by name and click it."
+  ],
+  [
+   219.6,
+   "+ Note starts a note that is already filed under this project."
+  ],
+  [
+   226.2,
+   "The note’s card shows where it belongs: Project, Wound closure on soft gels."
+  ],
+  [
+   231.4,
+   "Give the note a title: select the old one and type."
+  ],
+  [
+   237.6,
+   "Drag the empty canvas to slide it and make room."
+  ],
+  [
+   245.3,
+   "Add your results as before. The quickest way: drag the files out of a folder and drop them on an empty part of the note."
+  ],
+  [
+   253.2,
+   "The note starts with one empty text box. Click it and describe the result."
+  ],
+  [
+   260.6,
+   "The note is private until you set Seen by to Lab members."
+  ],
+  [
+   265.7,
+   "Lab members can now read the note’s text on this project’s page in RM. Pictures and videos are not shown there."
+  ],
+  [
+   273,
+   "Back in Portfolio, the note is listed under its project."
+  ],
+  [
+   279.9,
+   "To show someone the pictures too, share the whole project with them: the people button."
+  ],
+  [
+   299.5,
+   "Stuck? Click ?. It is on the menu, in the simple notebook, and here in Scientia."
+  ],
+  [
+   305.2,
+   "Pick what you want to do."
+  ],
+  [
+   310.9,
+   "Each topic lists the steps, and rings the button that the step means."
+  ],
+  [
+   315.6,
+   "Next moves the ring to the following button."
+  ],
+  [
+   328.5,
+   "The same panel plays this video, one part at a time."
+  ]
+ ]
+}

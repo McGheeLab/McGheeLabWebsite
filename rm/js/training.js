@@ -146,6 +146,15 @@
     },
     {
       category: 'rm-hub',
+      slug: 'lab-notebook',
+      icon: 'book-open',
+      title: 'Lab Notebook basics',
+      desc: 'A six-minute video and a step-by-step guide for your first week: add pictures and videos of a result, describe them in a text box, file them under your project, and when to use the simple notebook or Scientia.',
+      available: true,
+      planVersion: 'V4.171',
+    },
+    {
+      category: 'rm-hub',
       slug: 'rm-daily-research',
       icon: 'test-tube',
       title: 'Daily research workflow',

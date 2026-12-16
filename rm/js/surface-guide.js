@@ -16,8 +16,9 @@
     'huddle': 'The Huddle is the lab’s shared board — plan your own week in <a href="/rm/pages/my-week.html">' + ICON.svg('sun') + ' My Week</a> and it posts here automatically.',
     'activity-overview': 'The Tracker is your review/analytics view — log what you’re doing in <a href="/rm/pages/my-week.html">' + ICON.svg('sun') + ' My Week</a> and events land here on their own.',
     'tasks': 'This is the organizing workspace — day-to-day “what am I doing today” lives in <a href="/rm/pages/my-week.html">' + ICON.svg('sun') + ' My Week</a>.',
-    'lab-notebook': 'The notebook is the canonical record of what you did — My Week plans create entry stubs here; write your results into them.',
-    'notebook': 'The notebook is the canonical record of what you did — add blocks (notes, calculators, protocols, a whiteboard) to each entry; My Week plans create entry stubs here.',
+    /* V4.171 — no banner on the Lab Notebook: it described the block notebook that the page no longer is, and a
+     * banner above a notebook that fills the window pushed its bottom controls (the ＋) off the screen. The
+     * notebook's own ? (rm/js/notebook-help.js) says how it is used. */
     'pmr': 'Weekly entries can be assembled from your notebook, tracker, tasks and My Week — use “⤓ Assemble” on a week instead of retyping.',
   };
 

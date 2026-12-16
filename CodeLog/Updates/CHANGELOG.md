@@ -4,6 +4,86 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.171] — 2026-12-16 — Lab Notebook: a ? with walkthroughs, and a training video for beginners
+
+Plan: [CodeLog/ClaudesPlan/V4.171_lab_notebook_help_and_training_video.md](../ClaudesPlan/V4.171_lab_notebook_help_and_training_video.md).
+Shipped on the instructor's word ("commit, push, and ftp"), 2026-12-16: committed and pushed with only this version's
+hunks of the shared logs, then uploaded by an FTP of this version's files alone (`deploy.py ftp --only …`). `sw.js` 1140.
+
+### Added
+- **A ? on the Lab Notebook** (`rm/js/notebook-help.js`, `rm/css/notebook-help.css`). It is on the menu ("New here?
+  How to use the notebook"), in the simple notebook's bar and beside Scientia's "Lab Notebook" button. A panel drops
+  from it with ten walkthroughs: add a picture or a video of a result, describe it in a text box, move / resize /
+  delete a box, move around and zoom, draw, find an earlier week, add a PDF or a web page, file results under a
+  project, add a picture in Scientia, go from one notebook to the other. Each step can ring the control it names
+  inside the notebook, and the panel keeps off that control. The panel also compares the two notebooks in seven
+  rows and says where the notebook is kept. On a phone, where the app shows its card layout, a topic says that its
+  steps are for the canvas and how to get it.
+- **A training video** (`rm/training/lab-notebook-basics.mp4`, `.jpg`, `.json`): 5 min 40 s, 1920 × 1200, H.264 without sound, 14.8 MB (15,480,766 bytes), version `f3121010`; 9 chapters, 51 captions; made-up data only (a member called Sam Rivera, a project called Wound closure on soft gels, three drawn pictures). No sound, the words are
+  under the picture. Nine chapters: the two notebooks, pictures and a video, move / resize / undo, describe the
+  result, a canvas for every week, Scientia, file results under a project, which notebook, the ? button. The panel
+  plays it, and a walkthrough plays its own chapter and stops at its end.
+- **A training page**, RM → Training → "Lab Notebook basics" (`rm/pages/training-lab-notebook.html`,
+  `rm/js/training-lab-notebook.js`): the video with its chapters and its captions as text, the comparison, every
+  walkthrough on one page. The card is on the Training index under Using RM.
+- **A recorder for training videos** (`scripts/training_video/`): a stage server that serves the working tree's
+  pages with every Firebase script removed and an in-memory stand-in signed in as a made-up member; a recorder that
+  drives a headless Chrome with a real pointer and keyboard, burns in captions and writes chapters; the script for
+  this video; the three drawn "results". The recording browser can resolve only the stage and Google's font hosts,
+  and a take in which a page asked for the lab's own services is not kept. Its README has the commands.
+- `scripts/tests/v4171-notebook-help.run.mjs`: does what the help says on the staged notebook and checks that each
+  step's own control is found, with every request outside the stage refused.
+
+### Changed
+- `rm/js/notebook-scientia.js`: the three ? buttons, a "Help" row in the Lab Notebook button's menu, "Watch the
+  overview" on the menu once the video's `.json` has loaded.
+- `rm/pages/notebook.html`: loads the help; no longer loads `surface-guide.js`. The "Learn this surface" banner
+  described the block notebook this page stopped showing at V3.983, and in an 800 px window it pushed the
+  notebook's ＋ off the bottom of the screen. `rm/js/surface-guide.js` drops its two Lab Notebook guides.
+- `rm/pages/training-rm-daily-research.html`: its notebook section says it describes the earlier notebook and
+  points to the new page.
+- `.gitignore`: `scripts/training_video/out/`. `CodeLog/features.json`: `rm.training`, `rm.notebook`.
+- `sw.js`: CACHE_VERSION 1139 → 1140.
+
+### Reviewed
+- ChatGPT (gpt-6.3-astra, read-only) reviewed the help, the video's script, the stage and the test against the
+  app's code: 19 findings, each checked in the code, all held in whole or in part. The words that were wrong for
+  a beginner are corrected in the help, the training page and the video: *Seen by → Lab members* shows a note's
+  **text** on the project's page in RM and not its pictures (to show pictures, share the project from Portfolio);
+  a week can be filed under a project and is then shared as a whole; a file dropped on a picture replaces it; a
+  finger slides the canvas and does not draw; the Website button cannot fetch an address on the lab site; a new
+  week's canvas is made when the notebook is opened. Code: the project step's ring could land on Quick notes; the
+  panel could still cover its control in a narrow window; a control scrolled out of its frame counted as on
+  screen; focus was lost when the steps were redrawn; the look-again timer ran behind the video; "Watch this
+  part" ran on past its part; the README's preview command replaced the published video. The plan lists them.
+- After that review, the stills of a take showed **Next** below the fold on a long topic: the video's clicks on it
+  missed, and a beginner would have had to scroll the panel to find it. Back / Step n of N / Next are now a footer
+  under the steps. The "Watch the overview" row gives the length in whole minutes, as the menu's button does.
+  ChatGPT reviewed that change: 4 findings, all held. The step, a note that appears under it later, or the button
+  the video was opened from could go out of sight when the panel was moved or made shorter. One function now keeps
+  in sight what the person is looking at. The test checks every step of two topics in a 720 px window, the late
+  note, the phone sheet and the return from the video; four of its checks fail with that function switched off.
+- "Watch this part" stopped up to a quarter of a second into the next part (the player's time event comes about four
+  times a second): it now steps back to the part's last frame, in the panel and on the training page.
+
+### Not changed
+- `rm/scientia/lab-mode.js`, `scientia/src` and the built Scientia files. No Firestore rule, index or function.
+- Firebase cost: none. One fetch of a small static `.json` per Lab Notebook page load.
+- Esc pressed inside the notebook does not close the help: the notebook uses Esc for its own windows.
+
+### Verified (on the stage, never against the lab's project)
+- `node scripts/tests/v4171-notebook-help.run.mjs`: 89 checks, all passed, twice. Every step that has a "Show me"
+  (34) finds its control after the step before it is done; the ring is round the control and the panel off it at
+  1280, 700 and 390 px; Next stays in sight and every step in view at 720 px; the late note, the phone sheet and
+  the return from the video keep what the person was looking at in view; "Watch this part" starts at its part and
+  stops on its last frame (played at 16×); a touch phone shows its phone layout and the help says so; malformed
+  video metadata is refused; no page asked for the lab's own services. With `keep()` switched off, four checks fail.
+- The video: a still at the end of every caption (61) read against its caption, and the help scene frame by frame.
+- The training page at 1280 and 390 px: no sideways scroll; the stacked comparison and the chapter chips fit.
+- Gates: `node --check` on every new or changed script; `node scripts/gen-icons.mjs --check --scan --emoji` (no
+  colour emoji, icons current); `python3 scripts/merge_check.py worktree` clean; `python3 scripts/scientia_build.py
+  --check` current; `CodeLog/features.json` parses.
+
 ## [V4.169] — 2026-12-11 — Scientia: fix — the Library's Read here opens the paper's PDF in this app's reader, not a window on RM
 
 Gabe: "The read here button in library does not open the PDF inside the lab notebook, but rather creates a popup window in the RM library. Fix that"

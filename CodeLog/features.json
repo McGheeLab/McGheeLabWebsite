@@ -833,7 +833,7 @@
    "id": "rm.notebook",
    "name": "Lab Notebook",
    "side": "rm",
-   "summary": "Notebook entries on the canvas engine: widgets for protocol runs, inventory items, papers, collections, figures; the ✓ reports to My Week; Scientia as a notebook.",
+   "summary": "Notebook entries on the canvas engine: widgets for protocol runs, inventory items, papers, collections, figures; the ✓ reports to My Week; Scientia as a notebook; the ? with step-by-step walkthroughs (notebook-help.js).",
    "keywords": [
     "notebook",
     "entry",
@@ -843,14 +843,17 @@
     "collection",
     "mirror",
     "journal",
-    "note"
+    "note",
+    "help",
+    "walkthrough"
    ],
    "paths": [
     "rm/js/lab-notebook.js",
     "rm/js/notebook-*.js",
     "rm/pages/notebook*.html",
     "rm/pages/lab-notebook.html",
-    "rm/css/notebook*.css"
+    "rm/css/notebook*.css",
+    "scripts/tests/v4171-notebook-help.*"
    ],
    "extends": "rm.canvas-engine",
    "related": [
@@ -858,7 +861,8 @@
     "rm.protocols",
     "rm.inventory",
     "rm.library",
-    "scientia.cloud"
+    "scientia.cloud",
+    "rm.training"
    ]
   },
   {
@@ -1035,7 +1039,7 @@
    "id": "rm.training",
    "name": "Training",
    "side": "rm",
-   "summary": "Instrument and skills training tracks with lessons, quizzes and bench sign-off.",
+   "summary": "Instrument and skills training tracks with lessons, quizzes and bench sign-off; training videos of the lab site, recorded from a staged copy with made-up data.",
    "keywords": [
     "training",
     "lesson",
@@ -1044,15 +1048,21 @@
     "certificate",
     "microscope",
     "track",
-    "onboarding"
+    "onboarding",
+    "video",
+    "recorder",
+    "caption"
    ],
    "paths": [
     "rm/js/training*.js",
     "rm/pages/training*.html",
-    "rm/css/training.css"
+    "rm/css/training.css",
+    "rm/training/**",
+    "scripts/training_video/**"
    ],
    "related": [
-    "site.modules"
+    "site.modules",
+    "rm.notebook"
    ]
   },
   {

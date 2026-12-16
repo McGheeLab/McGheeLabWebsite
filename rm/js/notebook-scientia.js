@@ -301,6 +301,7 @@ async function show(target, mode, week) {
   if (S.hooks.renderTabs) S.hooks.renderTabs();
   clearInterval(S.tick); S.tick = setInterval(paintStatus, 30000);
   if (S.panel) renderPanel();
+  if (HELP()) HELP().refresh();
 }
 function hide() {
   if (!S.active) return;
@@ -483,7 +484,7 @@ function menu(opts) {
   if (S.active) hide();
   let m = $('nbc-menu');
   if (!m) { m = document.createElement('div'); m.id = 'nbc-menu'; m.className = 'nbc-menu'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Lab Notebook'); r.appendChild(m); m.addEventListener('click', onMenuClick); }
-  S.menuOpen = true; paintMenu();
+  S.menuOpen = true; paintMenu(); if (HELP()) HELP().refresh();
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
   setTimeout(() => { const b = m.querySelector(`.nbc-choice[data-m="${lastMode() || 'simple'}"]`); if (b) b.focus({ preventScroll: true }); }, 0);
 }
@@ -511,7 +512,10 @@ function paintMenu() {
       </button>
     </div>
     ${n ? `<p class="nbc-menu-old">Your earlier canvas notebook (${n} entr${n === 1 ? 'y' : 'ies'}) is kept as it was: <button type="button" class="nbc-linkb" data-m="canvas">open it</button></p>` : ''}
+    ${HELP() ? `<div class="nbc-menu-help"><span>New here?</span>${HELP().buttonHtml({ label: 'How to use the notebook', at: 'menu' })}<button type="button" class="nbh-linkb" data-nbh="video" id="nbc-menu-watch" hidden>${icon('play')}<span>Watch the overview</span></button></div>` : ''}
   </div>`;
+  /* V4.171 — the overview video is offered once its file is known to be on the site */
+  if (HELP()) HELP().loadMeta().then(v => { const w = $('nbc-menu-watch'); if (w && v) { w.hidden = false; w.querySelector('span').textContent = 'Watch the overview (' + Math.max(1, Math.round(v.duration / 60)) + ' min)'; } });
 }
 function onMenuClick(e) {
   const b = e.target.closest('[data-m]'); if (!b) return;
@@ -521,15 +525,20 @@ function onMenuClick(e) {
   else if (k === 'canvas') { closeMenu(); const o = S.menuOpts || {}; if (o.openCanvas) Promise.resolve(o.openCanvas()).catch(err => console.warn('[notebook] canvas', err)); }
 }
 function backToMenu() { menu(); }
+/* V4.171 — the ? (rm/js/notebook-help.js): it asks where the person is, so a walkthrough can say "these steps are done
+   in Scientia" and ring the control a step names inside the app's frame. Absent (the script did not load), no ? is drawn. */
+function HELP() { return window.NOTEBOOK_HELP || null; }
+if (HELP()) HELP().setContext(() => ({ mode: S.menuOpen ? 'menu' : S.active ? S.mode : 'menu', frame: S.frame, go: (m) => show(m === 'simple' ? null : (S.route || null), m === 'simple' ? 'simple' : 'full') }));
 /* the full Scientia: a small button at its bottom left — the menu, the simple notebook, sync with your computer */
 function paintFab() {
   const f = $('nbc-fab'); if (!f) return;
-  f.innerHTML = `<button type="button" class="nbc-fab-b" data-f="menu" title="Lab Notebook — the menu, the simple notebook, sync with your computer"><span class="nbc-sis-dot nbc-fdot"></span><span>Lab Notebook</span></button>`;
+  f.innerHTML = `<button type="button" class="nbc-fab-b" data-f="menu" title="Lab Notebook — the menu, the simple notebook, sync with your computer"><span class="nbc-sis-dot nbc-fdot"></span><span>Lab Notebook</span></button>${HELP() ? HELP().buttonHtml({ at: 'fab' }) : ''}`;
   const b = f.querySelector('[data-f="menu"]');
   b.addEventListener('click', () => {
     const items = [
       { label: 'Notebook menu', sub: 'The simple notebook or Scientia', run: backToMenu },
       { label: 'Simple notebook', sub: 'This week’s canvas', run: () => show(null, 'simple') },
+      ...(HELP() ? [{ label: 'Help', sub: 'How to add pictures and text, file results under a project', run: () => HELP().open({ at: 'fab' }) }] : []),
       { label: 'Sync with your computer…', sub: 'Connect the desktop app, upload or download the notebook', run: () => togglePanel(true) },
       { label: 'Download (JSON)', sub: 'Everything, as the desktop app imports it', run: download },
       { label: 'Open on its own', sub: 'Scientia in a tab of its own', run: () => window.open(SRC + (S.route || ''), '_blank', 'noopener') }];
@@ -550,6 +559,7 @@ function paintBar() {
     <button type="button" class="nbc-ib nbc-sb-step" data-s="go" data-w="${newer ? esc(newer.week) : ''}"${newer ? '' : ' disabled'} title="${newer ? esc(newer.title) : 'No later week'}">›</button>
     ${S.week && S.today && S.week !== S.today ? '<button type="button" class="nbc-sb-b" data-s="today">This week</button>' : ''}
     <span class="spacer"></span>
+    ${HELP() ? HELP().buttonHtml({ label: 'Help', at: 'bar' }) : ''}
     <button type="button" class="nbc-sb-b" data-s="full"${cur ? '' : ' disabled'} title="This week’s canvas in the full Scientia — the same note, with everything else">Open in Scientia</button>`;
   if (!b.dataset.wired) {
     b.dataset.wired = '1';

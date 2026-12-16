@@ -78,6 +78,8 @@ rm/scientia/board.html
 rm/scientia/desktop/
 rm/scientia/demos/
 scientia/demokit/out/
+# training videos: takes that are being worked on, their frames and stills (the kept take is rm/training/)
+scripts/training_video/out/
 scientia/images/
 scientia/recordings/
 scientia/backup/
