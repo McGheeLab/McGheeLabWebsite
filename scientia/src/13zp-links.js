@@ -40,9 +40,11 @@ const GEST = {
 /** The image panel behind a box: itself, or the panel an embedded copy shows. */
 const FIGOF = b => b && b.fig ? b : (b && b.kind === 'ref' && !b.refItemId && M.block(b.refBlockId) && M.block(b.refBlockId).fig ? M.block(b.refBlockId) : null);
 const LINKS = {
+  /** V4.175: in a paper or page open over the note (what lies under it is not a place to drop) — but not in its note canvas. */
+  inFile: el => !!(el.closest('.embed-max') && !el.closest('.canvas-host')),
   part: null,     // an end that is one image: { box, cell, other, otherCell, t }
-  paneAt(x, y, skip) { for (const el of document.elementsFromPoint(x, y)) { if (skip && skip.contains(el)) continue; const host = el.closest('.canvas-host'); if (host && host._dv) return { pane: host._dv, el }; } return null; },
-  boxAt(x, y, skip) { for (const el of document.elementsFromPoint(x, y)) { if (skip && (skip === el || skip.contains(el))) continue; const b = el.closest('.box.cmp'); if (b) return { box: b, cell: el.closest('.fg-cell'), step: el.closest('.pstep') }; if (el.closest('.canvas-host')) return null; } return null; },
+  paneAt(x, y, skip) { for (const el of document.elementsFromPoint(x, y)) { if (skip && skip.contains(el)) continue; if (LINKS.inFile(el)) return null; const host = el.closest('.canvas-host'); if (host && host._dv) return { pane: host._dv, el }; } return null; },
+  boxAt(x, y, skip) { for (const el of document.elementsFromPoint(x, y)) { if (skip && (skip === el || skip.contains(el))) continue; if (LINKS.inFile(el)) return null; const b = el.closest('.box.cmp'); if (b) return { box: b, cell: el.closest('.fg-cell'), step: el.closest('.pstep') }; if (el.closest('.canvas-host')) return null; } return null; },
   /** A region's title (or a folded region) under a screen point: its id (13v — a region connects like a component). */
   regionAt(x, y) { for (const el of document.elementsFromPoint(x, y)) { const t = el.closest('.rg-tab, .region.folded'); if (t) return t.closest('.region').dataset.rg; if (el.closest('.box.cmp, .canvas-host')) return null; } return null; },
   /** What a drop landed on, as a wire's end part: an image's media id, or 'st:<step id>' (a step of a protocol; 13zpb), or null. */
@@ -69,7 +71,7 @@ const LINKS = {
   drag(pane, fromId, fromCell, e) {
     const P = pane.paper, A = () => Object.assign(pane.partRect(fromId, fromCell) || { x: 0, y: 0, w: 1, h: 1 }, { id: fromId }); document.body.classList.add('wiring');
     const ownHost = P.el.closest('.canvas-host');
-    const mv = ev => { const p = P.toWorld(ev.clientX, ev.clientY);
+    const mv = ev => { const p = P.toWorld(ev.clientX, ev.clientY); if (typeof PNOTE !== 'undefined') PNOTE.over(pane, fromId, ev);
       const at = LINKS.paneAt(ev.clientX, ev.clientY), elsewhere = at && at.pane !== pane;
       $$('.box.target,.pstep.target').forEach(x => x.classList.remove('target')); $$('.canvas-host.droptarget').forEach(x => x.classList.remove('droptarget'));
       const over = LINKS.boxAt(ev.clientX, ev.clientY);
@@ -83,6 +85,7 @@ const LINKS = {
       $$('.box.target,.pstep.target').forEach(x => x.classList.remove('target')); $$('.canvas-host.droptarget').forEach(x => x.classList.remove('droptarget')); pane.drawWires();
       const over = LINKS.boxAt(ev.clientX, ev.clientY), at = LINKS.paneAt(ev.clientX, ev.clientY), other = at && at.pane !== pane ? at.pane : null;
       const part = fromCell ? { box: fromId, cell: fromCell } : null;
+      if (typeof PNOTE !== 'undefined' && PNOTE.dropped(pane, fromId, part, ev)) return;   // V4.175: on a highlight of a paper: linked to that passage
       if (over && over.box.dataset.id !== fromId) { const to = over.box.dataset.id, oc = LINKS.partOf(over);
         const pair = [M.block(fromId), M.block(to)].map(x => x && x.kind).sort().join('+');
         if (!other && !fromCell && pair === 'calc+eq') { const c = [M.block(fromId), M.block(to)].find(x => x.kind === 'calc'); EQ.widen(c); M.wire(fromId, to, 'related', false); CALC._focus = c.id; toast('Wired — the calculator now solves the equation'); return; }

@@ -30,7 +30,7 @@ const SHZOOM = {
     cand = null; if (!SHZOOM.on() || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.button > 0 || !e.target || !e.target.closest) return;
     const box = e.target.closest('.box[data-id]'); if (!box || e.target.closest('button, input, select, textarea, a, .bh .cfold, .rg-tab, .dt, .code-foot')) return;
     const ed = e.target.closest('[contenteditable="true"]'), act = document.activeElement; if (ed && act && (ed === act || ed.contains(act))) return;   // typing in it: Shift+click extends the selection
-    const pane = (typeof App !== 'undefined' && App.panes ? App.panes() : [DocView]).find(p => p && p.paper && p.paper.world && p.paper.world.contains(box)); if (!pane) return;
+    const pane = (typeof App !== 'undefined' && App.panes ? App.allPanes() : [DocView]).find(p => p && p.paper && p.paper.world && p.paper.world.contains(box)); if (!pane) return;
     const v = pane.paper.view; cand = { id: box.dataset.id, pane, x: e.clientX, y: e.clientY, t: Date.now(), v: { x: v.x, y: v.y, z: v.z } };
     if (ed) e.preventDefault();   // no caret in a box you are not typing in: the click decides
   }, true);

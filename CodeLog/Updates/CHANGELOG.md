@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.175] — 2026-12-28 — Scientia: a small note canvas beside a paper, in the notes as the paper's region
+
+Gabe, 28 Dec 2026: "Each paper should not have an entire note next to them, but rather a third button next to highlighter, which is the note button. It pulls up a small canvas next to the paper, taking a little more space than the highlighter side tab, and there, you can create components just as in a real note with all pills pulling up as expanded below the canvas. Components can be linked by dragging them inside the canvas or to a highlighted component in the PDF, automatically linking the paper quote to the component you created in the mini canvas. That mini canvas is then imported into notes as a region that refreshes as more is made from the reader interface. The paper regions need to show up as a new look, with the PDF component showing up in it/next to it, and with the region name defined by the paper name."
+
+New module `17l-papernote.js` (`PNOTE`) and `49-papernote.css`. Plan: `CodeLog/ClaudesPlan/V4.175_paper_note_canvas.md`.
+
+### Added
+- **The note button**, under the highlighter's in the reader: a canvas beside the paper (440 px, its edge drags), every pill
+  expanded in a tray below it. It is a pane on the paper's own note, showing only the paper's region (`makePane` + `only`).
+- **Linking:** a component, or its circle, dropped on a highlight of the PDF or HTML page is wired to that quote, and the quote joins the canvas.
+- **The paper's region** (`region.paper`): named after the paper, holding the PDF, its highlights and what the canvas made; own look, *Read* on its title.
+- **In other notes:** the region imported elsewhere is a live copy (`region.paperOf`, `map`, `off`) that takes in what is added later. Something removed from a copy stays out of it.
+- Settings → Reading → Note canvas beside a paper: opens alone or beside its note, width, which highlights show, ask what a link is.
+
+### Changed
+- A paper opens on its own, not beside its whole note. The square on the tab row, or the setting, brings the note back.
+- `App.allPanes()` (11-shell) includes the canvases; the pen, shift-zoom, freewrite, docks and commands use it.
+- `rm/scientia/lab-mode.js` §11, pills only: a pane with `tray` gets the pills' items laid out there (for Alex to review).
+
+### Tests
+- `v175_t.mjs`, with mouse, pen and keys: 26 / 26 on the desktop build and 26 / 26 on the website build.
+
 ## [V4.174] — 2026-12-28 — Scientia: highlight a PDF with your finger, on the phone
 
 Gabe, 28 Dec 2026: "I want the phone version of my lab notebook to have a highlighter mode in while you're reading. Which is that when you first hold with your finger on a line, it's a quick highlight, which means you just drag up until the end point of the highlight. And it creates the highlight. And if you tap the highlight button, then you can highlight word by word or like every time you hit a word, it highlights the whole word. And when you're done highlighting a bunch of lines, you can exit the highlight mode and it saves all those highlights."

@@ -12,8 +12,8 @@ const DocView = {
     if (!d) { this.paper = null; this.host = null; return h('div.canvas-host', h('div.empty-c', 'Note not found')); }   // V3.942 — no paper: update() draws it whole when the note arrives
     const host = h('div.canvas-host'); host._dv = this; this.host = host;
     host.addEventListener('pointerdown', () => { App.pane = this; }, true); host.addEventListener('focusin', () => { App.pane = this; });
-    this.paper = makePaper(host, { view: (_ls.get('view:' + docId, null)) || undefined,
-      onView: debounce(v => _ls.set('view:' + docId, v), 400),
+    this.paper = makePaper(host, { view: (_ls.get('view:' + (this.viewKey || docId), null)) || undefined,   // V4.175: a paper's note canvas (17l) keeps a view of its own
+      onView: debounce(v => _ls.set('view:' + (this.viewKey || docId), v), 400),
       onTap: () => { this.select(null); },
       onDouble: (e, p) => this.newAt(p.x - 20, p.y - 20),
       onContext: (e, p) => this.menu(e, p) });
@@ -24,7 +24,7 @@ const DocView = {
     host.append(this.dock, this.hint, this.ctools);
     this.paper.el.addEventListener('pointerdown', e => this.pointer(e));
     this.fill(d);
-    if (!_ls.get('view:' + docId, null)) requestAnimationFrame(() => { if (this._arrived === docId) return;   // V4.103: it was opened to land on a component (landOn ran first)
+    if (!this.only && !_ls.get('view:' + docId, null)) requestAnimationFrame(() => { if (this._arrived === docId) return;   // V4.103: it was opened to land on a component (landOn ran first)
       this.settle(); const bb = this.bbox(); if (bb) this.paper.fit({ x0: bb.x0, y0: bb.y0, x1: bb.x1, y1: Math.min(bb.y1, bb.y0 + 1100) }, false); });
     return host;
   },
@@ -33,7 +33,8 @@ const DocView = {
     // V3.942 — the note was opened before it had arrived (a reload while the notebook loads, a note that came with the
     // sync): there is no paper to update yet, so it is drawn whole
     if (!this.paper || !this.host || !this.host.isConnected) { App._mounted = false; return App.refresh(); }
-    const ae = document.activeElement, box = ae && ae.closest && ae.closest('.box'), ed = ae && ae.classList && ae.classList.contains('ed') ? ae : null;
+    const act = document.activeElement, ae = act && this.host.contains(act) ? act : null;   // V4.175: only what is typed in here (the same component may be open in a paper's note canvas too)
+    const box = ae && ae.closest && ae.closest('.box'), ed = ae && ae.classList && ae.classList.contains('ed') ? ae : null;
     let keep = null; if (ed && box) { const s = ED.selection(ed), cb = M.block(box.dataset.id); keep = { id: box.dataset.id, pos: s ? (cb && cb.body ? ED.movedPos(ED.read(ed, cb.body.marks).text, cb.body.text, s.from) : s.from) : 0, label: false }; }
     else if (ae && ae.classList && ae.classList.contains('blab') && box) keep = { id: box.dataset.id, label: true };
     else if (ae && ae.classList && ae.classList.contains('synth-in')) keep = { synth: true, a: ae.selectionStart, z: ae.selectionEnd, v: ae.value };
@@ -48,7 +49,7 @@ const DocView = {
     const p = prof(d.type), w = this.paper.world;
     d.layout = d.layout || { head: { x: 0, y: 0 } };
     if (M.liveBlocks(d.id).some(b => b.x == null)) { M.autoLayout(d); }
-    $$(':scope > .nextbtn', this.host).forEach(x => x.remove()); { const nb = CHAIN.button(d, this); if (nb) this.host.append(nb); }
+    $$(':scope > .nextbtn', this.host).forEach(x => x.remove()); if (!this.only) { const nb = CHAIN.button(d, this); if (nb) this.host.append(nb); }
     if (!this.side) App.setTitle(d.title, [typechip(d.type), CHAIN.runChip(d), CHAIN.strip(d), h('span', M.docPath(d).replace(/ › [^›]*$/, '')), h('span', 'edited ' + fmtWhen(d.modified)), this.travel && !this.travel.viewer ? h('span.pill.warn', 'as it stood ' + fmtWhen(this.travel.at)) : null],
       { editable: !this.travel, onEdit: v => { if (v && v !== d.title) { d.title = v; M.touchDoc(d); changed(); } }, more: this.travel ? null : e => this.docMenu(d, e) });
     // V3.980 (Gabe: "changing a thing or two in any note causes whiteboards, PDFs, or HTMLs to refresh/take time to reload"): a page,
@@ -56,8 +57,8 @@ const DocView = {
     // as it is, loaded; the others are drawn again
     const kept = new Map(); if (!this.travel) $$(':scope > .box.cmp[data-id]', w).forEach(x => { if (x._shape) kept.set(x.dataset.id, x); });
     $$(':scope > .box, :scope > .wl, :scope > .obsbox', w).forEach(x => { if (kept.get(x.dataset.id) !== x) x.remove(); });
-    const src = this.travel || { doc: d, blocks: M.docBlocks(d.id) };
-    w.append(this.headBox(src.doc));
+    const src = this.travel || { doc: d, blocks: this.only ? this.only(M.docBlocks(d.id)) : M.docBlocks(d.id) };   // V4.175: `only` — a pane that shows part of its note (17l)
+    if (!this.only) w.append(this.headBox(src.doc));
     const live = src.blocks.filter(b => b.status !== 'superseded' && b.status !== 'removed'), places = [];
     for (const b of live) {
       const old = kept.get(b.id), sh = !this.travel && DocView.heavy(b) ? this.shape(b, src.doc, p) : null;
@@ -70,7 +71,7 @@ const DocView = {
     kept.forEach(x => x.remove());   // drawn again (a PDF's viewer was taken into its new box), or gone from the note
     places.forEach(([el, ph]) => { if (w.moveBefore) try { w.moveBefore(el, ph); } catch (e) { } ph.remove(); });   // back in its place among the others, still loaded (where the browser can move it so)
     PROTO.obsLayer(this, src.doc);
-    w.append(this.synthBox(src.doc, live));
+    if (!this.only) w.append(this.synthBox(src.doc, live));
     this.drawWires(); this.renderDock(d); this.renderHint(d, live);
     requestAnimationFrame(() => { this.settle(); this.drawWires(); });
     this.focusPending();
@@ -372,7 +373,7 @@ const DocView = {
     // ink floats where it was written; so does a box put on top of another on purpose (`float` = that spot: a clip on its paper,
     // 13zza) until it is moved
     const floats = b => b.float && b.float.x === b.x && b.float.y === b.y;
-    const live = M.liveBlocks(d.id).filter(b => b.x != null && b.kind !== 'ink' && !floats(b)), auto = live.filter(b => b.auto);
+    const live = (this.only ? this.only(M.liveBlocks(d.id)) : M.liveBlocks(d.id)).filter(b => b.x != null && b.kind !== 'ink' && !floats(b)), auto = live.filter(b => b.auto);
     const head = this.rectOf('_head'); let moved = false;
     const put = b => { DB.put('blocks', b); const el = $(`.box[data-id="${b.id}"]`, this.paper.world); if (el) el.style.top = b.y + 'px'; };
     // V3.996 — gravity (Gabe: "collapsing anything gravity pulls back any previously displaced by the same amount from the expansion of it"). A box pushed
@@ -386,7 +387,8 @@ const DocView = {
     live.forEach(b => { const e = lastPush(b); if (!e) return; if (!grav || !e.at || e.at.x !== b.x || e.at.y !== b.y) { drop(b, e); DB.put('blocks', b); return; } if (!kids.has(e.by)) kids.set(e.by, []); kids.get(e.by).push(b); });
     const back = (x, e, m) => { x.y -= m; e.dy -= m; e.at = { x: x.x, y: x.y }; if (e.dy <= 0) drop(x, e); moved = true; put(x); };
     const lift = (id, k) => (kids.get(id) || []).forEach(x => { const e = lastPush(x); if (!e || e.by !== id) return; const m = Math.min(k, e.dy); if (m <= 0) return; back(x, e, m); lift(x.id, m); });
-    kids.forEach((xs, id) => { if (RP && RP.id === id) return; const r = this.rectOf(id), hNow = r ? r.h : 0;
+    kids.forEach((xs, id) => { if (RP && RP.id === id) return; const r = this.rectOf(id), hNow = r ? r.h : 0; if (this.only && !r) return;   // not shown here: its height is not known
+     
       xs.forEach(x => { const e = lastPush(x); if (!e || e.by !== id || e.h == null) return; const s = e.h - hNow; if (s < 7) return;
         const m = Math.min(e.dy, Math.round(s / 14) * 14); e.h = hNow; if (m <= 0) return; back(x, e, m); lift(x.id, m); }); });
     // boxes never overlap: a box that grew (or was placed automatically) pushes the ones below it down

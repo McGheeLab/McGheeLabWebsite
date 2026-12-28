@@ -76,7 +76,7 @@ const CLIPX = {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key || '').toLowerCase() !== 'c' || $('.ovl') || $('.pop')) return;
     const t = e.target, s = getSelection(); if (t && t.closest && t.closest('input,textarea,select,math-field')) return; if (s && s.rangeCount && !s.isCollapsed) return;
     let sel = INK.sel && (INK.sel.items.length || LASSO2.boxes().length) ? INK.sel : null;
-    if (!sel) { const pane = App.panes().includes(App.pane) ? App.pane : null, b = pane && pane.sel && M.block(pane.sel); if (!b || b.status !== 'live' || pane.travel) return;
+    if (!sel) { const pane = App.allPanes().includes(App.pane) ? App.pane : null, b = pane && pane.sel && M.block(pane.sel); if (!b || b.status !== 'live' || pane.travel) return;
       sel = { docId: pane.docId, items: b.kind === 'ink' ? ((b.ink && b.ink.strokes) || []).map((_, i) => ({ id: b.id, i })) : [], boxes: b.kind === 'ink' ? [] : [b.id], pane }; }
     const keep = INK.sel; INK.sel = sel; let n; try { n = LASSO2.copy({ sys: false }); } finally { INK.sel = keep; } if (!n) return;
     CLIPX.armed = Date.now(); setTimeout(() => { if (!CLIPX.armed) return; CLIPX.armed = 0; const C = LASSO2.clip; try { navigator.clipboard && navigator.clipboard.writeText((C && C.text) || '​').catch(() => { }); } catch { } }, 150);
@@ -97,7 +97,7 @@ const CLIPX = {
       const box = useFiles && !$('.ovl') && !$('.pop') && t.closest('.box.cmp[data-id]'), bp = box && DV(box), b = box && M.block(box.dataset.id); if (!bp || bp.travel || !b) return;
       e.preventDefault(); e.stopPropagation(); return CLIPX.addFiles(M.doc(b.docId), { x: b.x || 0, y: (b.y || 0) + bp.boxH(b.id) + 28 }, files); }
     if ($('.ovl') || $('.pop')) return;
-    const A = CLIPX.at, pane = A && Date.now() - A.t < 60000 && App.panes().includes(A.pane) ? A.pane : CMD.ctx().pane; if (!pane || pane.travel || !pane.paper) return; const d = M.doc(pane.docId); if (!d) return;
+    const A = CLIPX.at, pane = A && Date.now() - A.t < 60000 && App.allPanes().includes(A.pane) ? A.pane : CMD.ctx().pane; if (!pane || pane.travel || !pane.paper) return; const d = M.doc(pane.docId); if (!d) return;
     if (!raw && !text && !useFiles) return; e.preventDefault();
     const at = CLIPX.spot(pane); let j = null; try { j = raw && JSON.parse(raw); } catch (x) { }
     const C = CLIPX.copied(j, text); if (C) return CLIPX.pull(pane, at, C, Date.now() - CLIPX.shiftAt < 1500);

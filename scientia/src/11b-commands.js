@@ -35,7 +35,7 @@ const CMD = {
     run: (A, ctx) => x.kind === 'macro' ? MACRO.run(x.target, [], ctx) : x.kind === 'insert' ? CMD.run('insert', [x.target], ctx) : CMD.run(x.target, Array.isArray(x.args) ? x.args : CMD.tokens(x.args || ''), ctx) }; },
   describe(x) { return x.kind === 'macro' ? 'Runs the macro /' + x.target : x.kind === 'insert' ? 'Inserts ' + x.target : '/' + x.target + (x.args ? ' ' + (Array.isArray(x.args) ? x.args.join(' ') : x.args) : ''); },
   /** Where a command runs: the pane on screen and its note; from the text, the editor and its component too. */
-  ctx(extra) { const panes = App.panes ? App.panes() : [], pane = panes.includes(App.pane) ? App.pane : panes[0] || null, doc = pane && M.doc(pane.docId); return Object.assign({ pane, doc, el: null, block: null, at: null }, extra || {}); },
+  ctx(extra) { const panes = App.panes ? App.allPanes() : [], pane = panes.includes(App.pane) ? App.pane : panes[0] || null, doc = pane && M.doc(pane.docId); return Object.assign({ pane, doc, el: null, block: null, at: null }, extra || {}); },
   need(ctx) { if (!ctx.doc || !ctx.pane) throw new Error('open a note first'); return ctx.doc; },
   /** Run a command: `args` is a list (the bar: positional, quotes allowed) or an object by name (a macro). Returns false when it did not happen. */
   async run(slash, args, ctx) {

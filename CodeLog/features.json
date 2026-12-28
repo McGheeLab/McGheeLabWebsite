@@ -2282,6 +2282,7 @@
     "scientia/src/17i-readsets.js",
     "scientia/src/17j-minilib.js",
     "scientia/src/17k-phonehl.js",
+    "scientia/src/17l-papernote.js",
     "scientia/vendor/page-layout.js",
     "scientia/vendor/page-regions.js",
     "scientia/vendor/paper-cite.js"

@@ -54,7 +54,7 @@ const EDIT = {
   deleteBlocks(ids, { quiet } = {}) {
     const why = EDIT.blocker(ids); if (why) { toast(why, 5000); return false; }
     ids.forEach(id => $$(`.box[data-id="${id}"]`).forEach(el => el.remove()));
-    App.panes().forEach(p => { if (p.sel && ids.includes(p.sel)) p.sel = null; p.drawWires && p.drawWires(); });
+    App.allPanes().forEach(p => { if (p.sel && ids.includes(p.sel)) p.sel = null; p.drawWires && p.drawWires(); });
     requestAnimationFrame(() => setTimeout(() => {
       DB.beginGroup(); const fp = EDIT.footprint(ids); EDIT.purge(fp); DB.beginGroup(); IX.rebuild(); changed();
       if (!quiet) { const bits = [fp.items.length ? plural(fp.items.length, 'structure') : null, fp.wires.length ? plural(fp.wires.length, 'connection') : null, fp.refs.length ? plural(fp.refs.length, 'pulled-in copy', 'pulled-in copies') : null].filter(Boolean);

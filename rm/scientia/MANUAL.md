@@ -709,6 +709,7 @@ Open it with the ＋ **Quick cast** → **⋯** (everything that can go in this 
 ### Highlighting
 - **The reader's panel** has chips: **Mine** (this note's highlights), **RM** (the lab's, on a lab paper), **Notes** (the notes written under highlights). Switch any off to see the rest.
 - **With the mouse:** select text, then pick a colour, or press Ctrl+B (or your structure key) and a letter to make it a claim, evidence, barrier…. The source (paper and page) is filled in.
+- **Notes on a paper:** a paper opens on its own. The note button under the highlighter’s opens a small canvas beside it, its pills expanded below; double-click there to write. Drag a component, or its circle, onto a highlight to link the two. In the note, all of it is a region named after the paper, with the paper in it; **Read** on its title goes back. Send the region to another note and it takes in what you add later. The square on the tab row shows the whole note beside the paper. Settings → Reading → Note canvas beside a paper.
 - **With the pen,** the pen *is* a highlighter that takes whole words, from the first word touched to the last.
   - The highlight is saved in the last colour you used.
   - A small bar offers colours, **Make it…**, **Note** and **Undo**.
@@ -937,6 +938,7 @@ Your computer is the hub. Open **Settings → Notebook & devices → Devices** a
 - **Offline:** with the computer off, an installed device keeps working ("offline · N"). Its changes go to the computer when it's back.
 - **Conflicts:** changes that can merge are merged automatically. When two devices changed the same field, **⚠** shows both versions; keep one.
 - **⟳ Full sync** (Settings → Notebook & devices → Devices on a device) reloads everything from the computer.
+- **Highlight a PDF with your finger** (phone layout): **Read** on its card opens it on the whole screen. Hold a finger on a line, drag to where the highlight ends and lift. For several, tap **Highlight**: every word you touch is taken whole, a tap takes one word (a tap on a new one takes it off), two fingers scroll, and **Done** saves them all. Settings → Reading → Highlight with a finger.
 - **The phone layout** has five screens:
   - **Today**;
   - **Search**;

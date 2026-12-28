@@ -32,7 +32,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
   applyTheme(); applyKindCSS(); IX.rebuild(); DB.undoStack = []; DB.resnap(); DB.beginGroup();
   bootShell();
   document.addEventListener('keydown', e => {
-    const DocView_ = App.pane && App.panes().includes(App.pane) ? App.pane : DocView;
+    const DocView_ = App.pane && App.allPanes().includes(App.pane) ? App.pane : DocView;
     if (!App.panes().length || $('.ovl') || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable="true"]'))) return;
     const k = (e.key || '').toLowerCase(), mod = e.ctrlKey || e.metaKey;
     if (KEYS.is(e, 'fit')) { e.preventDefault(); DocView_.paper.fit(DocView_.bbox()); }

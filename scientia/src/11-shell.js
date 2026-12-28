@@ -62,6 +62,8 @@ const App = {
   openBlock(id) { return App.openComponent(id); },
   /** Live note panes on screen: one, or up to four (2×2). */
   panes() { return App.route.name === 'doc' ? [DocView] : App.route.name === 'split' ? PANES.slice(0, SplitView.parse(App.route.args).docs.length) : []; },
+  /** V4.175 — those, and the note canvases open beside papers (17l): what the keys, the pills and the pen may be working in. */
+  allPanes() { return typeof PNOTE === 'undefined' ? App.panes() : [...App.panes(), ...PNOTE.live()]; },
   /** Every connection opens its target. Alt+click opens it in another pane (up to four); Ctrl+click opens it in the pane you clicked in. */
   jump(id, e, isDoc) {
     if (!isDoc) return App.openComponent(id, e);   // a component: the standard way in

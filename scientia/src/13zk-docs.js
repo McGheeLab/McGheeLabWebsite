@@ -327,7 +327,7 @@ INSERTS.push({ id: 'pdf', group: 'Widgets', icon: '▤', label: 'PDF…', sub: '
   // ← → page through the slide deck or PDF under the mouse (or selected), when not typing
   document.addEventListener('keydown', e => {
     if (DOCS._max || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || $('.ovl') || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable="true"]'))) return;
-    const pane = App.pane && App.panes().includes(App.pane) ? App.pane : DocView, sel = pane && pane.sel && M.block(pane.sel), b = DOCS.hover ? M.block(DOCS.hover) : (sel && (sel.kind === 'deck' || sel.kind === 'pdf') ? sel : null);
+    const pane = App.pane && App.allPanes().includes(App.pane) ? App.pane : DocView, sel = pane && pane.sel && M.block(pane.sel), b = DOCS.hover ? M.block(DOCS.hover) : (sel && (sel.kind === 'deck' || sel.kind === 'pdf') ? sel : null);
     if (!b) return; e.preventDefault(); e.stopPropagation(); DOCS.step(b, e.key === 'ArrowRight' ? 1 : -1);
   }, true);
 }

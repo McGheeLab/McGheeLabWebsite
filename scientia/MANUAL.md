@@ -709,6 +709,7 @@ Open it with the ＋ **Quick cast** → **⋯** (everything that can go in this 
 ### Highlighting
 - **The reader's panel** has chips: **Mine** (this note's highlights), **RM** (the lab's, on a lab paper), **Notes** (the notes written under highlights). Switch any off to see the rest.
 - **With the mouse:** select text, then pick a colour, or press Ctrl+B (or your structure key) and a letter to make it a claim, evidence, barrier…. The source (paper and page) is filled in.
+- **Notes on a paper:** a paper opens on its own. The note button under the highlighter’s opens a small canvas beside it, its pills expanded below; double-click there to write. Drag a component, or its circle, onto a highlight to link the two. In the note, all of it is a region named after the paper, with the paper in it; **Read** on its title goes back. Send the region to another note and it takes in what you add later. The square on the tab row shows the whole note beside the paper. Settings → Reading → Note canvas beside a paper.
 - **With the pen,** the pen *is* a highlighter that takes whole words, from the first word touched to the last.
   - The highlight is saved in the last colour you used.
   - A small bar offers colours, **Make it…**, **Note** and **Undo**.

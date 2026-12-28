@@ -1,0 +1,71 @@
+/* ---------- 17l · a paper's note canvas (V4.175) ---------- */
+/* the button, under the highlighter's */
+.nc-cap{position:absolute;z-index:8;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--surface);color:var(--ink-2);cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.10),0 18px 34px -20px rgba(0,0,0,.55),inset 0 0 0 1px var(--rule);transition:background .2s,color .2s}
+.nc-cap:hover{background:var(--surface-2);color:var(--ink)}
+.nc-cap:focus-visible,.nc-b:focus-visible,.nc-ti:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+.nc-k{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--paper);font:600 9.5px/16px var(--f-m);text-align:center}
+.nc-k:empty,.mx-row.nc-on > .nc-cap{display:none}
+/* the column, in the room the row gives up */
+.embed-max .mx-row.nc-on{position:relative;margin-right:var(--ncw,440px)}
+.nc-col{position:absolute;left:100%;top:0;bottom:0;width:var(--ncw,440px);box-sizing:border-box;z-index:9;display:flex;flex-direction:column;min-height:0;background:var(--paper);border-left:1px solid var(--rule);animation:nc-in .26s cubic-bezier(.2,.9,.25,1)}
+@keyframes nc-in{from{opacity:.3;transform:translateX(26px)}to{opacity:1;transform:none}}
+.nc-grip{position:absolute;left:-4px;top:0;bottom:0;width:8px;z-index:3;cursor:ew-resize;touch-action:none}
+.nc-grip:hover{background:color-mix(in srgb,var(--teal) 30%,transparent)}
+.nc-top{flex:none;display:flex;align-items:center;gap:4px;height:36px;padding:0 6px 0 12px;border-bottom:1px solid var(--rule);background:var(--surface);color:var(--ink-3)}
+.nc-ic{display:flex} .nc-ic svg{width:15px;height:15px}
+.nc-tt{flex:1;min-width:0;margin-left:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 12.5px/1.2 var(--f-b);color:var(--ink)}
+.nc-b{flex:none;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--ink-2);cursor:pointer}
+.nc-b:hover{background:var(--surface-2);color:var(--ink)}
+.nc-host{position:relative;flex:1;min-height:0}
+.nc-empty{position:absolute;left:0;right:0;top:40%;z-index:1;text-align:center;font:500 13px/1.4 var(--f-b);color:var(--ink-3);pointer-events:none}
+.nc-empty[hidden]{display:none}
+/* the pen's settings along its foot, not over what is written */
+.nc-host > .canvas-host > .ink-bar{left:8px!important;right:8px!important;top:auto!important;bottom:8px;max-width:none}
+/* the pills, expanded */
+.nc-tray{flex:none;display:flex;flex-direction:column;gap:4px;max-height:42%;overflow:auto;padding:7px 8px 9px;border-top:1px solid var(--rule);background:var(--surface)}
+.nc-tray:empty,body.f-off-pills .nc-tray{display:none}
+.nc-row{display:flex;flex-wrap:wrap;gap:2px}
+.nc-row + .nc-row{padding-top:4px;border-top:1px solid color-mix(in srgb,var(--rule) 60%,transparent)}
+.nc-ti{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:32px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--ink-2);font:600 13px/1 var(--f-b);cursor:pointer}
+.nc-ti:hover{background:var(--surface-2);color:var(--ink)}
+.nc-ti.sel{background:var(--ink);color:var(--paper)}
+.nc-ti svg{width:17px;height:17px;pointer-events:none} .nc-ti > *{pointer-events:none}
+.nc-dot{width:14px;height:14px;border-radius:50%} .nc-bar{width:18px;border-radius:3px;background:currentColor}
+@media (pointer:coarse){.nc-ti{width:42px;height:40px}}
+/* in the canvas its own region has no frame: all of it is the region */
+.nc-host .region.rg-paper{display:none!important}
+.nc-host .lensbar{display:none}
+/* a component dragged onto a highlight */
+body:is(.wiring,.nc-carry) .embed-max iframe{pointer-events:none}
+.nc-line{position:fixed;inset:0;width:100vw;height:100vh;z-index:1400;pointer-events:none}
+.nc-line path{fill:none;stroke:var(--mag);stroke-width:2;stroke-dasharray:5 4} .nc-line circle{fill:var(--mag)}
+.q-hl.nc-target{outline:2px solid var(--mag);outline-offset:1px;opacity:1}
+/* the paper on its own: the reader over the note, which keeps its size and place under it */
+body.rd-on.rd-solo #app{grid-template-columns:minmax(0,1fr)}
+body.rd-on.rd-solo #view{grid-column:1;visibility:hidden}
+body.rd-on.rd-solo .rd-wrap{grid-column:1;border:0;box-shadow:none}
+body.rd-solo .rd-swap{display:none}
+.nc-beside{display:inline-flex;align-items:center;justify-content:center}
+.nc-lib span{display:inline-flex;vertical-align:-3px;margin-right:5px} .nc-lib svg{width:14px;height:14px}
+/* the paper's region in a note: a folder of paper, the paper's title over it */
+body:not(.f-off-papernote) .region.rg-paper{border:1px solid color-mix(in srgb,var(--rg) 34%,var(--rule));border-radius:6px 14px 14px 14px;background:linear-gradient(180deg,color-mix(in srgb,var(--rg) 11%,var(--paper)) 0 44px,color-mix(in srgb,var(--rg) 4%,var(--paper)) 44px);box-shadow:0 1px 2px rgba(0,0,0,.06),0 16px 32px -26px rgba(0,0,0,.5)}
+body:not(.f-off-papernote) .region.rg-paper > .rg-tab{top:0;left:0;right:0;height:44px;box-sizing:border-box;gap:8px;padding:0 10px 0 12px;border:0;border-bottom:1px solid color-mix(in srgb,var(--rg) 26%,transparent);border-radius:0;background:none;color:var(--ink)}
+body:not(.f-off-papernote) .region.rg-paper.folded > .rg-tab{height:100%;border-bottom:0;right:auto;max-width:560px}
+body:not(.f-off-papernote) .region.rg-paper .rg-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px/1.25 var(--f-s,Georgia,serif);color:var(--ink)}
+.rg-psub{flex:none;font:500 11.5px/1 var(--f-b);color:var(--ink-3);white-space:nowrap}
+.rg-pic{flex:none;display:inline-flex;color:color-mix(in srgb,var(--rg) 80%,var(--ink))} .rg-pic svg{width:16px;height:16px}
+.rg-read{flex:none;height:22px;padding:0 9px;border:1px solid color-mix(in srgb,var(--rg) 45%,transparent);border-radius:11px;background:var(--surface);color:var(--ink);font:600 11px/1 var(--f-b);cursor:pointer}
+.rg-read:hover{background:color-mix(in srgb,var(--rg) 14%,var(--surface))}
+body.f-off-papernote :is(.rg-psub,.rg-pic,.rg-read){display:none}
+@media (prefers-reduced-motion:reduce){.nc-col{animation:none}}
+/* the live preview */
+.pv-nc{display:flex;gap:8px;min-height:150px;padding:10px;border:1px solid var(--rule);border-radius:8px;background:color-mix(in srgb,var(--ink) 6%,var(--paper))}
+.pv-nc-page{flex:1;min-width:0;display:grid;gap:7px;align-content:start;padding:14px;background:var(--surface);border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.pv-nc-page i,.pv-nc-note i{display:block;height:5px;border-radius:2px;background:var(--surface-3)} .pv-nc i.s{width:60%}
+.pv-nc-page i.hl{background:#F6D55C;width:82%} .pv-nc-page i.two{width:64%}
+.pv-nc-col{flex:none;display:flex;flex-direction:column;min-width:96px;padding:8px;border-radius:6px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--rule);transition:width .24s}
+.pv-nc-card{margin-bottom:6px;padding:5px 7px;border-radius:5px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--rule);font:500 10.5px/1.3 var(--f-b);color:var(--ink)}
+.pv-nc-card.q{box-shadow:inset 0 0 0 1px var(--rule),inset 3px 0 0 #F6D55C}
+.pv-nc-wire{width:1.5px;height:9px;margin:-6px 0 0 18px;background:var(--mag)}
+.pv-nc-tray{display:flex;gap:4px;margin-top:auto;padding-top:7px;border-top:1px solid var(--rule)} .pv-nc-tray i{width:9px;height:9px;border-radius:50%;background:var(--ink-3)}
+.pv-nc-note{flex:1;display:grid;gap:8px;align-content:start;padding:14px 10px;border-left:1px solid var(--rule)}

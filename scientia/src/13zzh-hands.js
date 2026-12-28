@@ -41,7 +41,7 @@ const HANDS = {
   pan: { raf: 0, at: 0, vx: 0, vy: 0, P: null, ax: null, ay: null, lx: null, ly: null, in: null, out: false, ptype: '', feed: null, raw: null, busy: false, asked: 0, stuck: false, ctlAt: 0 },
   hand: () => window.SIS_LAB && SIS_LAB.handNow ? SIS_LAB.handNow() : (INK.mouse ? (INK.tool === 'eraser' ? 'eraser' : INK.tool) : 'move'),
   userAt: 0, recent: () => Date.now() - HANDS.userAt < 2000,
-  pane: () => { const ps = App.panes ? App.panes() : []; return ps.includes(App.pane) ? App.pane : ps[0] || null; },
+  pane: () => { const ps = App.panes ? App.allPanes() : []; return ps.includes(App.pane) ? App.pane : ps[0] || null; },
   /** Called after every ink-bar paint (the hand changed, or not). */
   follow() {
     if (HANDS.guard) return; const h = HANDS.hand(); HANDS.placeBar(); if (h === HANDS.last) return; const prev = HANDS.last; HANDS.last = h; if (h !== 'move') HANDS.quiet();
@@ -59,7 +59,7 @@ const HANDS = {
   },
   /** The ink bar beside the expanded ✎ pill; back to its corner when the pill closes. */
   placeBar() {
-    App.panes().forEach(p => { const host = p.host; if (!host) return; const bar = $(':scope > .ink-bar', host), pill = $(':scope > .lab-pills > .lab-pill-hand.open', host);
+    App.allPanes().forEach(p => { const host = p.host; if (!host) return; const bar = $(':scope > .ink-bar', host), pill = $(':scope > .lab-pills > .lab-pill-hand.open', host);
       if (!bar) return; if (!pill) { if (bar.dataset.beside) { delete bar.dataset.beside; bar.style.left = bar.style.top = bar.style.right = ''; } return; }
       const H = host.getBoundingClientRect(), R = pill.getBoundingClientRect(), bw = bar.offsetWidth || 320, bh = bar.offsetHeight || 44, onRight = R.left + R.width / 2 > H.left + H.width / 2;
       const left = onRight ? Math.max(8, R.left - H.left - bw - 160) : Math.min(H.width - bw - 8, R.right - H.left + 160), top = Math.max(8, Math.min(H.height - bh - 8, R.top - H.top + R.height / 2 - bh / 2));
