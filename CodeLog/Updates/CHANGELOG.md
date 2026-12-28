@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.174] — 2026-12-28 — Scientia: highlight a PDF with your finger, on the phone
+
+Gabe, 28 Dec 2026: "I want the phone version of my lab notebook to have a highlighter mode in while you're reading. Which is that when you first hold with your finger on a line, it's a quick highlight, which means you just drag up until the end point of the highlight. And it creates the highlight. And if you tap the highlight button, then you can highlight word by word or like every time you hit a word, it highlights the whole word. And when you're done highlighting a bunch of lines, you can exit the highlight mode and it saves all those highlights."
+
+New module `17k-phonehl.js` (`PHL`) and `25b-phonehl.css`. Plan: `CodeLog/ClaudesPlan/V4.174_highlight_with_a_finger.md`.
+
+### Added
+- **Hold, drag, lift:** a finger held on a line starts a highlight at that word; lifting makes it. A finger that moves first scrolls.
+- **Highlight:** every word touched is taken whole; a tap takes one word, or takes a new one off; two fingers scroll. **Done**
+  saves them all as one Ctrl+Z step. Closing the paper or leaving the app saves them too.
+- **Read** on a note's PDF card opens it on the whole screen, and the card shows its highlights on the phone.
+- Settings → Reading → Highlight with a finger (phone), with a preview and how long to hold (350 ms).
+
+### Known limits
+- PDFs only: the phone layout does not show HTML pages. One highlight stays within a page.
+
+### Tests
+- `v174_t.mjs`, real touch input at a phone's size: 15 / 15.
+
 ## [V4.173] — 2026-12-28 — Scientia: a PDF that could not be opened offers to load it from RM, when it is a paper in RM's library
 
 Gabe, 28 Dec 2026: "When a PDF mentions that it could not be opened, offer to load the PDF if it is a paper from Library in RM."

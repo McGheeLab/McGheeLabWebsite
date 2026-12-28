@@ -937,6 +937,7 @@ Your computer is the hub. Open **Settings → Notebook & devices → Devices** a
 - **Offline:** with the computer off, an installed device keeps working ("offline · N"). Its changes go to the computer when it's back.
 - **Conflicts:** changes that can merge are merged automatically. When two devices changed the same field, **⚠** shows both versions; keep one.
 - **⟳ Full sync** (Settings → Notebook & devices → Devices on a device) reloads everything from the computer.
+- **Highlight a PDF with your finger** (phone layout): **Read** on its card opens it on the whole screen. Hold a finger on a line, drag to where the highlight ends and lift. For several, tap **Highlight**: every word you touch is taken whole, a tap takes one word (a tap on a new one takes it off), two fingers scroll, and **Done** saves them all. Settings → Reading → Highlight with a finger.
 - **The phone layout** has five screens:
   - **Today**;
   - **Search**;

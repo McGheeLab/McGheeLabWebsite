@@ -24,7 +24,7 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (38 changes — ready to push)
+## Pending (39 changes — ready to push)
 - **Help on the Lab Notebook (V4.171):** the Lab Notebook has a ? button (on its menu, in the simple notebook's bar, and at the bottom left of Scientia). It lists what you might want to do — add a picture or a video of a result, describe it in a text box, find an earlier week, file results under your project — and walks you through each one step by step, ringing the button each step means. It also plays a new six-minute video, Lab Notebook basics, which is on the Training page too, with the same steps written out. The old "Learn this surface" banner on the notebook is gone.
 - **Read here in the Scientia Library (V4.169):** fixed — it opened the paper's page on RM in a new window; it now opens the PDF in the notebook's own reader, beside the paper's reading note.
 - **Image panel letters in Scientia (V4.168):** every image panel now shows its letters, including snips, clips, photos and a single pasted picture; a panel's own menu can still hide them.
@@ -669,3 +669,4 @@
 - V3.985 — A PDF opened from a learning module (Report 2's paper and questions) now opens in its new tab instead of Chrome's "This page has been blocked" page.
 - V4.172 — Scientia: a sentence you just typed no longer goes back to its earlier text when you click out of the component, and changes from other devices no longer redraw the note while you type.
 - V4.173 — Scientia: when a PDF could not be opened and the paper is in RM's library, a button under the message loads it from RM.
+- V4.174 — Scientia on the phone: highlight a PDF with your finger. Hold on a line and drag for one highlight, or tap Highlight to mark many and Done to save them.
