@@ -120,17 +120,32 @@ const ED = {
   },
 
   /* ---------------- wiring a body element ---------------- */
+  /** V4.172 (Gabe, 28 Dec 2026: "if I type a sentence, and click out of the component, the sentence sometimes reverses to a
+   *  previous state"): text on screen that is not in the notebook yet — element → its component's text when it was typed. */
+  unsaved: new Map(),
+  /** V4.172: where the caret goes when the text changed around it (another device's lines came in above, say). */
+  movedPos(was, now, pos) { if (was === now) return pos; const n = Math.min(was.length, now.length); let p = 0, s = 0; while (p < n && was[p] === now[p]) p++; while (s < n - p && was[was.length - 1 - s] === now[now.length - 1 - s]) s++;
+    return pos <= p ? pos : was.length - pos <= s ? now.length - (was.length - pos) : Math.min(pos, now.length); },
+  /** Write it now: before a redraw, and before another device's changes go in. */
+  flush() { for (const el of [...ED.unsaved.keys()]) { if (el._write) el._write(true); else ED.unsaved.delete(el); } },
   attach(el, b) {
     ED.render(el, b);
     const locked = M.isLocked(b) && !ED.unlocked.has(b.id);
     el.contentEditable = b.status === 'superseded' || b.kind === 'ref' || locked ? 'false' : 'true';
     el.classList.toggle('locked', locked);
     el.spellcheck = true;
-    const save = debounce(() => { const cur = M.block(b.id); if (!cur || !el.isConnected) return; const body = ED.read(el, cur.body.marks); if (body.text === cur.body.text && JSON.stringify(body.marks) === JSON.stringify(cur.body.marks)) return; M.saveBlockBody(cur, body); IX.rebuild(); DB.beginGroup(); DV(el).softRefresh(b.id); }, 450);
-    el._save = save;
+    // V4.172: what is typed is written at the pause (450 ms), and at once on leaving or before anything redraws or replaces the
+    // component (ED.flush); the search index and the chips follow at the pause, so a click on a chip still lands on it
+    let saveT = null, wrote = false;
+    const write = redrawing => { const was = ED.unsaved.get(el); ED.unsaved.delete(el); const cur = M.block(b.id); if (!cur || !el.isConnected) return;
+      if (redrawing && was !== undefined && was !== cur.body.text) return;   // a tool changed the text since, and its redraw is what comes: that stands
+      const body = ED.read(el, cur.body.marks); if (body.text === cur.body.text && JSON.stringify(body.marks) === JSON.stringify(cur.body.marks)) return; M.saveBlockBody(cur, body); DB.beginGroup(); wrote = true; };
+    const save = () => { const cur = M.block(b.id); if (cur) ED.unsaved.set(el, cur.body.text); clearTimeout(saveT);
+      saveT = setTimeout(() => { write(); if (!wrote) return; wrote = false; IX.rebuild(); if (el.isConnected) DV(el).softRefresh(b.id); }, 450); };
+    el._save = save; el._write = write;
     el.addEventListener('beforeinput', e => { ED.markerEscape(el, e); WRITE.colon(el, e); ED.edgeEscape(el, e); });
     el.addEventListener('input', e => { if (el.contentEditable === 'true') WRITE.autoReplace(el, e); if (typeof SLASH !== 'undefined' ? SLASH.onInput(el, b, e) : ED.slashCite(el, b, e)) return save(); if (!MATH.autoConvert(el, b, e)) save(); });   // V3.947: / and @ (13zzg)
-    el.addEventListener('blur', () => { save(); setTimeout(() => TERMSCAN.afterEdit(b.id), 700); });
+    el.addEventListener('blur', () => { save(); write(); setTimeout(() => TERMSCAN.afterEdit(b.id), 700); });
     el.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\r/g, '')); });
     el.addEventListener('keydown', e => ED.onKey(e, el, b, save));
     el.addEventListener('click', e => {

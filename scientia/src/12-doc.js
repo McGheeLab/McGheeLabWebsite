@@ -34,7 +34,7 @@ const DocView = {
     // sync): there is no paper to update yet, so it is drawn whole
     if (!this.paper || !this.host || !this.host.isConnected) { App._mounted = false; return App.refresh(); }
     const ae = document.activeElement, box = ae && ae.closest && ae.closest('.box'), ed = ae && ae.classList && ae.classList.contains('ed') ? ae : null;
-    let keep = null; if (ed && box) { const s = ED.selection(ed); keep = { id: box.dataset.id, pos: s ? s.from : 0, label: false }; }
+    let keep = null; if (ed && box) { const s = ED.selection(ed), cb = M.block(box.dataset.id); keep = { id: box.dataset.id, pos: s ? (cb && cb.body ? ED.movedPos(ED.read(ed, cb.body.marks).text, cb.body.text, s.from) : s.from) : 0, label: false }; }
     else if (ae && ae.classList && ae.classList.contains('blab') && box) keep = { id: box.dataset.id, label: true };
     else if (ae && ae.classList && ae.classList.contains('synth-in')) keep = { synth: true, a: ae.selectionStart, z: ae.selectionEnd, v: ae.value };
     this.fill(d);

@@ -19,7 +19,7 @@ const MOBILE = {
 
   /* ---------- the frame ---------- */
   render() {
-    MOBILE._dirty = false; MOBILE.fromHash(); const v = $('#view'); if (!v) return;
+    ED.flush(); MOBILE._dirty = false; MOBILE.fromHash(); const v = $('#view'); if (!v) return;
     const tabs = [['today', '◷', 'Today'], ['search', '⌕', 'Search'], ['capture', '＋', 'Capture'], ['timers', '⏱', 'Timers'], ['remind', '🔔', 'Reminders']];
     const body = MOBILE.tab === 'note' ? MOBILE.noteView(MOBILE.note) : MOBILE.tab === 'search' ? MOBILE.search() : MOBILE.tab === 'capture' ? MOBILE.capture() : MOBILE.tab === 'timers' ? MOBILE.timers() : MOBILE.tab === 'remind' ? MOBILE.reminders() : MOBILE.tab === 'more' ? MOBILE.more() : MOBILE.today();
     v.className = 'mview';

@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.172] — 2026-12-28 — Scientia: fix — a sentence just typed no longer goes back to its earlier text when you click out
+
+Gabe, 28 Dec 2026: "The desktop app constantly loads data or syncs, which creates some issues. For example, if I type a sentence, and click out of the component, the sentence sometimes reverses to a previous state than it was."
+
+The app (09 editor, 11 shell, 12 note, 13zc sync, 13ze phone) and the desktop's own hub (`sisync.py`). Plan: `CodeLog/ClaudesPlan/V4.172_typed_text_stays.md`.
+
+### Bug Fixes
+- **The last words were saved 450 ms after clicking out, and any redraw in between dropped them.** They are now written at
+  once on leaving, and before anything redraws or replaces the component (`ED.flush`).
+- **A change held back while the component was typed in was put over the newer text 600 ms after leaving it.** The device now
+  tells the hub it had not seen that change, so the hub merges the two; an answer older than this device's own last change is
+  left out (`SYNC.acked`), and the desktop's hub sends each record once, as its last change left it (the cloud's does since V4.116).
+- **Another device's change to the same card, arriving while you type in it, was overwritten.** It now joins at once, with the
+  caret kept at its words.
+- **Every incoming change redrew the note.** One that changes nothing no longer does, and the others are drawn at a pause in
+  the typing (1.2 s), or once a label, a table cell or the title is left.
+
+### Tests
+- `v172_t.mjs` (the app against the cloud hub's own code, a second device, slow answers, real clicks): 14 / 14; V4.171's app: 4 / 14.
+- The desktop hub (`sisync.py`): an older change of another device is no longer sent after this device's newer one.
+
 ## [V4.171] — 2026-12-16 — Lab Notebook: a ? with walkthroughs, and a training video for beginners
 
 Plan: [CodeLog/ClaudesPlan/V4.171_lab_notebook_help_and_training_video.md](../ClaudesPlan/V4.171_lab_notebook_help_and_training_video.md).

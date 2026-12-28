@@ -211,7 +211,13 @@ class Sync:
         with self.cv:
             if sid != self.sid or since < self.min_seq: return {'ok': True, 'reset': True, 'sid': self.sid, 'seq': self.seq}
             while True:
-                news = [o for o in self.ops if o['seq'] > since and o.get('conn') != conn]
+                # V4.172: each record once, as its last change left it (as the cloud hub answers): an older change of another
+                # device, sent after this device's own newer one, went over it
+                last = {}
+                for o in reversed(self.ops):
+                    if o['seq'] <= since: break
+                    last.setdefault((o['store'], o['id']), o)
+                news = sorted((o for o in last.values() if o.get('conn') != conn), key=lambda o: o['seq'])
                 left = end - time.time()
                 if news or left <= 0 or (known >= 0 and len(self.conflicts) != known): break
                 self.cv.wait(left)
