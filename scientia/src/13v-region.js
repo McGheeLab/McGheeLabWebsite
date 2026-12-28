@@ -16,6 +16,8 @@
    its components appear there, its regions re-made around them.
    ========================================================================== */
 const REGION = {
+  /** The room above a region's components: a paper's region (17l) has its title and authors there. */
+  top: r => r && r.paper ? 58 : REGION.TOP,
   PAD: 22, TOP: 34, FOLDH: 38, COLORS: ['#2A9D8F', '#E76F51', '#457B9D', '#9C6ADE', '#E9C46A', '#6A994E', '#D4A5A5', '#8D99AE'],
   list: d => (d && d.regions) || [],
   isRg: id => typeof id === 'string' && id.startsWith('rg_'),
@@ -42,7 +44,7 @@ const REGION = {
   /** What a connection to this component or region ends on in a pane: itself, or the folded region hiding it. */
   shown(pane, id) { const d = M.doc(pane.docId), hz = d && REGION.hider(d, id); return hz ? hz.id : id; },
   /** Where a region's top-left is when its members have no box on screen. */
-  home(d, r) { const bs = REGION.blocksOf(r, d).map(M.block).filter(b => b && b.x != null); return bs.length ? { x: Math.min(...bs.map(b => b.x)) - REGION.PAD, y: Math.min(...bs.map(b => b.y || 0)) - REGION.TOP } : { x: 0, y: 0 }; },
+  home(d, r) { const bs = REGION.blocksOf(r, d).map(M.block).filter(b => b && b.x != null); return bs.length ? { x: Math.min(...bs.map(b => b.x)) - REGION.PAD, y: Math.min(...bs.map(b => b.y || 0)) - REGION.top(r) } : { x: 0, y: 0 }; },
   save(d) { REGION._idx = null; M.touchDoc(d); DB.put('documents', d); },
   /** Empty regions go, and with them their place in the regions around them. */
   tidy(d) {
@@ -92,7 +94,7 @@ const REGION = {
       if (REGION.isRg(id)) { const k = REGION.list(d).find(x => x.id === id); R = k && REGION.rect(pane, k, seen); }
       else { const el = $(`:scope > .box[data-id="${id}"]`, w); if (el && el.offsetWidth) R = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }; }
       if (!R) return; n++; x0 = Math.min(x0, R.x); y0 = Math.min(y0, R.y); x1 = Math.max(x1, R.x + R.w); y1 = Math.max(y1, R.y + R.h); });
-    return n ? { x: x0 - REGION.PAD, y: y0 - REGION.TOP, w: x1 - x0 + REGION.PAD * 2, h: y1 - y0 + REGION.TOP + REGION.PAD } : null;
+    return n ? { x: x0 - REGION.PAD, y: y0 - REGION.top(r), w: x1 - x0 + REGION.PAD * 2, h: y1 - y0 + REGION.top(r) + REGION.PAD } : null;
   },
   /** The innermost region at a world point, measured without `skip` (a component or region being dropped). */
   at(pane, d, x, y, skip) {

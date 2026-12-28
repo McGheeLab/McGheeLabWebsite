@@ -4,6 +4,83 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.175] — 2026-12-28 — Scientia: a small note canvas beside a paper, in the notes as the paper's region
+
+Gabe, 28 Dec 2026: "Each paper should not have an entire note next to them, but rather a third button next to highlighter, which is the note button. It pulls up a small canvas next to the paper, taking a little more space than the highlighter side tab, and there, you can create components just as in a real note with all pills pulling up as expanded below the canvas. Components can be linked by dragging them inside the canvas or to a highlighted component in the PDF, automatically linking the paper quote to the component you created in the mini canvas. That mini canvas is then imported into notes as a region that refreshes as more is made from the reader interface. The paper regions need to show up as a new look, with the PDF component showing up in it/next to it, and with the region name defined by the paper name."
+
+New module `17l-papernote.js` (`PNOTE`) and `49-papernote.css`. Plan: `CodeLog/ClaudesPlan/V4.175_paper_note_canvas.md`.
+
+### Added
+- **The note button**, under the highlighter's in the reader: a canvas beside the paper (440 px, its edge drags), every pill
+  expanded in a tray below it. It is a pane on the paper's own note, showing only the paper's region (`makePane` + `only`).
+- **Linking:** a component, or its circle, dropped on a highlight of the PDF or HTML page is wired to that quote, and the quote joins the canvas.
+- **The paper's region** (`region.paper`): named after the paper, holding the PDF, its highlights and what the canvas made; own look, *Read* on its title.
+- **In other notes:** the region imported elsewhere is a live copy (`region.paperOf`, `map`, `off`) that takes in what is added later. Something removed from a copy stays out of it.
+- Settings → Reading → Note canvas beside a paper: opens alone or beside its note, width, which highlights show, ask what a link is.
+
+### Changed
+- A paper opens on its own, not beside its whole note. The square on the tab row, or the setting, brings the note back.
+- `App.allPanes()` (11-shell) includes the canvases; the pen, shift-zoom, freewrite, docks and commands use it.
+- `rm/scientia/lab-mode.js` §11, pills only: a pane with `tray` gets the pills' items laid out there (for Alex to review).
+
+### Tests
+- `v175_t.mjs`, with mouse, pen and keys: 26 / 26 on the desktop build and 26 / 26 on the website build.
+
+## [V4.174] — 2026-12-28 — Scientia: highlight a PDF with your finger, on the phone
+
+Gabe, 28 Dec 2026: "I want the phone version of my lab notebook to have a highlighter mode in while you're reading. Which is that when you first hold with your finger on a line, it's a quick highlight, which means you just drag up until the end point of the highlight. And it creates the highlight. And if you tap the highlight button, then you can highlight word by word or like every time you hit a word, it highlights the whole word. And when you're done highlighting a bunch of lines, you can exit the highlight mode and it saves all those highlights."
+
+New module `17k-phonehl.js` (`PHL`) and `25b-phonehl.css`. Plan: `CodeLog/ClaudesPlan/V4.174_highlight_with_a_finger.md`.
+
+### Added
+- **Hold, drag, lift:** a finger held on a line starts a highlight at that word; lifting makes it. A finger that moves first scrolls.
+- **Highlight:** every word touched is taken whole; a tap takes one word, or takes a new one off; two fingers scroll. **Done**
+  saves them all as one Ctrl+Z step. Closing the paper or leaving the app saves them too.
+- **Read** on a note's PDF card opens it on the whole screen, and the card shows its highlights on the phone.
+- Settings → Reading → Highlight with a finger (phone), with a preview and how long to hold (350 ms).
+
+### Known limits
+- PDFs only: the phone layout does not show HTML pages. One highlight stays within a page.
+
+### Tests
+- `v174_t.mjs`, real touch input at a phone's size: 15 / 15.
+
+## [V4.173] — 2026-12-28 — Scientia: a PDF that could not be opened offers to load it from RM, when it is a paper in RM's library
+
+Gabe, 28 Dec 2026: "When a PDF mentions that it could not be opened, offer to load the PDF if it is a paper from Library in RM."
+
+The app only (13zk, 17b, 23d). Plan: `CodeLog/ClaudesPlan/V4.173_load_the_pdf_from_rm.md`.
+
+### Added
+- **Load it from RM**, under "Could not open the PDF" and "The PDF is missing": on the card, maximised, beside a note, and in
+  the Library's reader. The paper is found by its card, its Library entry or its exact title, and is named above the button.
+- The PDF goes into the same file, so its highlights, snips and links stay, in every note that shows it.
+- When RM has the paper but no PDF of it, that is said instead of a button. A paper that is not in RM gets no offer.
+
+### Tests
+- `v173_t.mjs`, real clicks and the pen in writing mode: 10 / 10 on the lab desktop build and on the website build.
+
+## [V4.172] — 2026-12-28 — Scientia: fix — a sentence just typed no longer goes back to its earlier text when you click out
+
+Gabe, 28 Dec 2026: "The desktop app constantly loads data or syncs, which creates some issues. For example, if I type a sentence, and click out of the component, the sentence sometimes reverses to a previous state than it was."
+
+The app (09 editor, 11 shell, 12 note, 13zc sync, 13ze phone) and the desktop's own hub (`sisync.py`). Plan: `CodeLog/ClaudesPlan/V4.172_typed_text_stays.md`.
+
+### Bug Fixes
+- **The last words were saved 450 ms after clicking out, and any redraw in between dropped them.** They are now written at
+  once on leaving, and before anything redraws or replaces the component (`ED.flush`).
+- **A change held back while the component was typed in was put over the newer text 600 ms after leaving it.** The device now
+  tells the hub it had not seen that change, so the hub merges the two; an answer older than this device's own last change is
+  left out (`SYNC.acked`), and the desktop's hub sends each record once, as its last change left it (the cloud's does since V4.116).
+- **Another device's change to the same card, arriving while you type in it, was overwritten.** It now joins at once, with the
+  caret kept at its words.
+- **Every incoming change redrew the note.** One that changes nothing no longer does, and the others are drawn at a pause in
+  the typing (1.2 s), or once a label, a table cell or the title is left.
+
+### Tests
+- `v172_t.mjs` (the app against the cloud hub's own code, a second device, slow answers, real clicks): 14 / 14; V4.171's app: 4 / 14.
+- The desktop hub (`sisync.py`): an older change of another device is no longer sent after this device's newer one.
+
 ## [V4.171] — 2026-12-16 — Lab Notebook: a ? with walkthroughs, and a training video for beginners
 
 Plan: [CodeLog/ClaudesPlan/V4.171_lab_notebook_help_and_training_video.md](../ClaudesPlan/V4.171_lab_notebook_help_and_training_video.md).

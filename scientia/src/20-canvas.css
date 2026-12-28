@@ -489,6 +489,7 @@ body.resizing iframe{pointer-events:none}
 .embed-tools button:first-child{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .embed-rz{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;background:linear-gradient(135deg,transparent 50%,var(--ink-3) 50% 58%,transparent 58% 70%,var(--ink-3) 70% 78%,transparent 78%);z-index:2}
 .embed-missing{padding:20px;color:var(--ink-3)}
+.pdf-offer{margin-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:var(--ink-2)}
 .embed-max{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;background:var(--paper);animation:tin .15s}
 .em-bar{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--rule);background:var(--surface)}
 .em-frame{flex:1;border:0;width:100%;background:#fff}

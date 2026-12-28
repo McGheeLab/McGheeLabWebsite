@@ -90,10 +90,7 @@ const RMREAD = {
         if (!rec) {
           if (r && r.rm && !r.rmPdf) return away('RM has no PDF of this paper yet');
           toast('Fetching the paper from RM…');
-          let blob = null, err = '';
-          try { const res = await fetch('api/rm-pdf?id=' + encodeURIComponent(pid), { cache: 'no-store' });
-            if (res.ok && /pdf/.test(res.headers.get('Content-Type') || '')) blob = await res.blob(); else { const j = await res.json().catch(() => null); err = (j && j.error) || 'HTTP ' + res.status; } }
-          catch (e) { err = String(e.message || e); }
+          const { blob, err } = await RMREAD.getPdf(pid);
           if (!blob) return away('The PDF did not come from RM (' + err + ')');
           const name = String((r && r.title) || 'Paper').replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 80) + '.pdf';
           rec = await MEDIA.add(new File([blob], name, { type: 'application/pdf' }), { extra: { rmPaper: pid } });
@@ -113,6 +110,51 @@ const RMREAD = {
       const A = await RMREAD.load(pid, true), it = focus && A.items.find(x => x.id === focus.id);
       setTimeout(() => { const st = RDOCK.st; if (st && st.id === b.id && A.items.length) st.ov.classList.add('rd-side-on'); if (it) RMREAD.goto(b.id, it); }, 500);
     } finally { delete RMREAD.busy[pid]; }
+  },
+  /** A paper's PDF from RM: through this computer's server, or on the website from the hub's address for it. */
+  async getPdf(pid) {
+    let blob = null, err = '';
+    try {
+      const q = '?id=' + encodeURIComponent(pid), res = await fetch((window.SIS_DESKTOP ? 'api/rm-pdf' : 'api/rm/library/pdf') + q, { cache: 'no-store' });
+      if (res.ok && /pdf/.test(res.headers.get('Content-Type') || '')) blob = await res.blob();
+      else { const j = await res.json().catch(() => null); if (j && j.ok && j.url) { const f = await fetch(j.url); if (f.ok) blob = await f.blob(); else err = 'HTTP ' + f.status; } else err = (j && j.error) || 'HTTP ' + res.status; }
+      if (blob && !(await blob.slice(0, 1024).text()).includes('%PDF')) { blob = null; err = 'what came is not a PDF'; }
+    } catch (e) { err = String(e.message || e); }
+    return { blob, err };
+  },
+  /** V4.173: the paper in RM's library a PDF is of: { pid, lib } — by its card or its Library entry, else by its exact title. */
+  rmOf(b) {
+    const id = l => l && (l.rmId || (l.rmSync && l.rmSync.rmId) || (l.rm ? l.id : null)), l = RDX.libOf(b); if (id(l)) return { pid: String(id(l)), lib: l };
+    if (b.rmPaper) return { pid: String(b.rmPaper), lib: RMREAD.lib(b.rmPaper) };
+    const t = RMREAD.norm((l && l.title) || String(b.label || '').replace(/\.pdf$/i, '')), m = t.length >= 16 && DB.all('library').find(x => id(x) && RMREAD.norm(x.title) === t);
+    return m ? { pid: String(id(m)), lib: m } : null;
+  },
+  /** V4.173: under "Could not open the PDF": load it from RM into the same file, so its highlights, snips and links stay, in every note that has it. */
+  offer(b, again) {
+    if (!window.SIS_DESKTOP && !window.__sisCloud) return null;
+    const r = RMREAD.rmOf(b); if (!r) return null; const { pid, lib } = r, key = 'pdf:' + pid;
+    if (lib && lib.rm && !lib.rmPdf) return h('div.pdf-offer', 'This paper is in RM’s library, but RM has no PDF of it yet.');
+    const paint = () => $$('.pdf-offer button').forEach(x => { if (x.dataset.pid !== pid) return; const on = !!RMREAD.busy[key]; x.disabled = on; x.textContent = on ? 'Loading it from RM…' : 'Load it from RM'; });   // on every card of the paper
+    const btn = h('button.btn.sm.pri', { type: 'button', 'data-pid': pid, disabled: !!RMREAD.busy[key], on: { pointerdown: e => e.stopPropagation(), click: async e => { e.stopPropagation(); if (RMREAD.busy[key]) return;
+      RMREAD.busy[key] = true; paint();
+      try { const { blob, err } = await RMREAD.getPdf(pid); if (!blob) return void toast('The PDF did not come from RM (' + err + ')', 5000);
+        await RMREAD.keepPdf(b, pid, lib, blob); toast('The PDF is in your notebook'); delete RMREAD.busy[key]; again();
+        PDFW.cards.forEach(C => { if (C.failed && C.m && C.m.id === b.media) { C.tries = 0; C.retry = true; PDFW.want(C); } }); }
+      catch (x) { toast('The PDF could not be kept (' + (x.message || x) + ')', 5000); }
+      finally { delete RMREAD.busy[key]; paint(); } } } }, RMREAD.busy[key] ? 'Loading it from RM…' : 'Load it from RM');
+    return h('div.pdf-offer', h('span', lib && lib.title ? '“' + snippet(lib.title, 90) + '” is in RM’s library.' : 'This paper is in RM’s library.'), btn);
+  },
+  async keepPdf(b, pid, lib, blob) {
+    const m = b.media && MEDIA.get(b.media);
+    if (!m) {   // not even its record: a new file, in every card that showed the old one
+      const was = b.media, rec = await MEDIA.add(new File([blob], (b.label || 'Paper').replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 80) + '.pdf', { type: 'application/pdf' }), { extra: { rmPaper: pid } });
+      DB.where('blocks', x => x.kind === 'pdf' && (x.id === b.id || (was && x.media === was))).forEach(x => { x.media = rec.id; DB.put('blocks', x); });
+      if (lib && was && lib.pdf === was) { lib.pdf = rec.id; DB.put('library', lib); } return;
+    }
+    if (MEDIA.server !== true) await MEDIA.ping();
+    if (MEDIA.server && await MEDIA.upload(m.id, 'pdf', blob)) { m.path = 'images/' + m.id + '.pdf'; m.local = false; DB.put('media', m); if (DB.get('blobs', 'media:' + m.id)) DB.del('blobs', 'media:' + m.id); try { await fetch(m.path, { cache: 'reload' }); } catch (e) { } }
+    else { DB.put('blobs', { id: 'media:' + m.id, blob }); m.path = null; m.local = true; MEDIA._urls.delete(m.id); DB.put('media', m); }
+    PDFW.docs.delete(m.id);
   },
   /** RM's highlights of a paper, kept a minute; a card or reader of it is drawn again when they come. */
   load(pid, force) {
@@ -197,3 +239,4 @@ const RMREAD = {
       if (A && A.items.length) st.hl.textContent += ' · RM ' + A.items.length; return r; };
   }
 };
+PDFW.offer = RMREAD.offer;   // V4.173

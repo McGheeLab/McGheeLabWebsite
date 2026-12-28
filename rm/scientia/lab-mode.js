@@ -1641,6 +1641,12 @@
   }
   function paintPills(pane) {
     var host = pane && pane.host; if (!host || !host.isConnected || !pane.paper || !M.doc(pane.docId)) return;
+    /* V4.175 — a paper's note canvas (the app's PNOTE, 17l) shows every pill expanded in a tray below it: the same items, laid out there */
+    if (pane.tray) {
+      if (!host._lpTray) { host._lpTray = 1; bindZoomHand(pane, host); }
+      trackHand(); host.classList.toggle('lab-hand-zoom', LP.zoom); host.classList.toggle('lab-hand-move', handNow() === 'move'); host.classList.add('lab-pilled');
+      return pane.tray((LAB.simple ? ['insert', 'hand', 'view'] : ['insert', 'hand', 'tools', 'view']).map(function (n) { return { name: n, label: PILLS[n].label, items: pillItems(n, pane) }; }), paintAll);
+    }
     layoutLoad();   // V3.941 — the layout another computer saved arrives with the sync
     var box = $(':scope > .lab-pills', host);
     if (!box) { box = h('div.lab-pills.nopan'); host.append(box); bindZoomHand(pane, host); }
@@ -1659,7 +1665,7 @@
     });
     if (window.ResizeObserver) { if (!LP.ro) LP.ro = new ResizeObserver(debounce(paintAll, 90)); if (!host._lpRO) { host._lpRO = 1; LP.ro.observe(host); } }   // V4.35 — a turned tablet, Rotate, a narrower pane
   }
-  function paintAll() { try { App.panes().forEach(paintPills); } catch (e) { warn('pills', e); } }
+  function paintAll() { try { (App.allPanes || App.panes).call(App).forEach(paintPills); } catch (e) { warn('pills', e); } }
   LAB.paintPills = paintAll; LAB.setHand = setHand; LAB.handNow = handNow;
   /* the zoom hand: a tap zooms in ×1.5 at the point (Alt / right button: out, with the zoom-out cursor while Alt is
      held); a drag up or down zooms smoothly. Shift-tap fits the view to the component or region under the pointer

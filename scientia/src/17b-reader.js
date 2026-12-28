@@ -59,7 +59,7 @@ const ReaderView = {
     host.append(bar, h('div.rd-main', pages, side)); this.host = host; this.capturing = false;
     this.pagesEl = pages; this.side = side; this.zl = zl; this.pageEls = []; this.pendingPage = +page || null;
     this.drawSide();
-    pdfjsLib.getDocument({ url: MEDIA.url(rec), isEvalSupported: false }).promise.then(pdf => { this.pdf = pdf; this.layout(); }).catch(e => { pages.replaceChildren(h('div.empty-c', 'Could not open the PDF: ' + e.message)); });
+    pdfjsLib.getDocument({ url: MEDIA.url(rec), isEvalSupported: false }).promise.then(pdf => { this.pdf = pdf; this.layout(); }).catch(e => { pages.replaceChildren(h('div.empty-c', PDFW.failed({ media: lib.pdf, libId: lib.id, label: lib.title }, e, () => { App._mounted = false; App.refresh(); }))); });
     pages.addEventListener('mouseup', e => { if (!this.capturing) setTimeout(() => this.onSelect(e), 10); });
     pages.addEventListener('pointerdown', e => this.capDown(e));   // V3.993
     host.addEventListener('keydown', e => this.onKey(e)); host.tabIndex = -1;

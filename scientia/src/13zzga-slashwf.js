@@ -125,7 +125,7 @@ SWF.session = function ({ cmd, ctx, doc, pane, sim }) {
     fill(s) { return String(s == null ? '' : s).replace(/\{([A-Za-z_]\w*)\}/g, (x, k) => { if (k in W.vars) return W.vars[k]; const v = W.builtin(k); return v == null ? x : v; }); },
     /** Where commands run: this note's pane, the component, no editor. */
     cmdCtx() { const c = CMD.ctx({ pane, doc }); return Object.assign(c, { block: W.b && !W.sim ? M.block(W.b) : null, el: null, at: null }); },
-    onScreen() { if (!pane || pane.docId !== doc.id || (typeof App !== 'undefined' && App.panes && !App.panes().includes(pane))) throw new Error('the note is not on screen any more — put this step before the one that leaves it'); },
+    onScreen() { if (!pane || pane.docId !== doc.id || (typeof App !== 'undefined' && App.panes && !App.allPanes().includes(pane))) throw new Error('the note is not on screen any more — put this step before the one that leaves it'); },
     finish() {
       if (W.sim) return; try { IX.rebuild(); } catch (e) { }
       const b = W.b && M.block(W.b); if (b && !W.moved && b.docId === doc.id && pane && pane.docId === doc.id) pane.focusAfterRender = { id: b.id, pos: W.at };

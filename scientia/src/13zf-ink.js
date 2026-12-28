@@ -280,7 +280,7 @@ const INK = {
 
   /* ---------- the ink bar ---------- */
   setTool(t) { INK.tool = t; _ls.set('inkTool', t); if (t !== 'lasso') INK.clearSel(); INK.paintBars(); },
-  paintBars() { App.panes().forEach(p => p.host && INK.bar(p)); },
+  paintBars() { App.allPanes().forEach(p => p.host && INK.bar(p)); },
   bar(pane) {
     const host = pane.host; if (!host) return; let el = $(':scope > .ink-bar', host);
     if (!INK.shown) { el && el.remove(); return; } if (!el) { el = h('div.ink-bar.nopan'); host.append(el); }

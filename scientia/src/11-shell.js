@@ -13,6 +13,7 @@ const App = {
   go(hash) { if (location.hash === hash) App.refresh(); else location.hash = hash; },
   parse() { const p = (location.hash || '#/home').slice(2).split('/'); return { name: p[0] || 'home', args: p.slice(1).map(decodeURIComponent) }; },
   refresh() {
+    ED.flush();   // V4.172: a redraw never drops text still waiting to be saved
     const r = App.parse(), view = VIEWS[r.name] || VIEWS.home, same = r.name === App.route.name && r.args.join('/') === App.route.args.join('/') && App._mounted;
     App.route = r; hideHover();
     App.renderTabs(); App.renderDock();
@@ -61,6 +62,8 @@ const App = {
   openBlock(id) { return App.openComponent(id); },
   /** Live note panes on screen: one, or up to four (2×2). */
   panes() { return App.route.name === 'doc' ? [DocView] : App.route.name === 'split' ? PANES.slice(0, SplitView.parse(App.route.args).docs.length) : []; },
+  /** V4.175 — those, and the note canvases open beside papers (17l): what the keys, the pills and the pen may be working in. */
+  allPanes() { return typeof PNOTE === 'undefined' ? App.panes() : [...App.panes(), ...PNOTE.live()]; },
   /** Every connection opens its target. Alt+click opens it in another pane (up to four); Ctrl+click opens it in the pane you clicked in. */
   jump(id, e, isDoc) {
     if (!isDoc) return App.openComponent(id, e);   // a component: the standard way in
@@ -158,7 +161,7 @@ const App = {
     try { await document.documentElement.requestFullscreen(); if (navigator.keyboard && navigator.keyboard.lock) await navigator.keyboard.lock(['KeyW']); App.focusMode = !!(navigator.keyboard && navigator.keyboard.lock); toast(App.focusMode ? 'Focus mode — Ctrl+W marks a term. Esc (hold) to leave.' : 'Focus mode — this browser cannot lock Ctrl+W; use ' + keyLabel(settings().termKey)); }
     catch (e) { toast('Fullscreen refused: ' + e.message); }
   },
-  undo() { const g = DB.undo(); if (!g) return toast('Nothing to undo in this session'); IX.rebuild(); App.refresh(); toast('Undone'); },
+  undo() { ED.flush(); const g = DB.undo(); if (!g) return toast('Nothing to undo in this session'); IX.rebuild(); App.refresh(); toast('Undone'); },
   redo() { const g = DB.redo(); if (!g) return toast('Nothing to redo'); IX.rebuild(); App.refresh(); toast('Redone'); },
 };
 

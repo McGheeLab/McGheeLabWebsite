@@ -1052,7 +1052,7 @@ const FREEW = {
     M.touchDoc(d); IX.rebuild(); changed(); FREEW.oneStep(at0, fb.id);
     const pane = st.pane; FREEW.close(true);
     toast(fresh.length || nw ? 'In the note: ' + plural(fresh.length, 'component') + ' and ' + plural(nw, 'link') + (nr ? ', ' + plural(nr, 'region') : '') + ' — Take back on the freewrite (or Ctrl+Z) takes them out' : 'Nothing new to add — it is all in the note already', 4200);
-    setTimeout(() => { try { const pn = pane && App.panes().includes(pane) ? pane : App.panes().find(p => p.docId === d.id); if (!pn || !fresh.length) return; const bs = [cur, ...fresh.map(M.block)].filter(Boolean); pn.paper.fit(pn.bboxOf(bs)); } catch (e) { } }, 160);
+    setTimeout(() => { try { const pn = pane && App.allPanes().includes(pane) ? pane : App.panes().find(p => p.docId === d.id); if (!pn || !fresh.length) return; const bs = [cur, ...fresh.map(M.block)].filter(Boolean); pn.paper.fit(pn.bboxOf(bs)); } catch (e) { } }, 160);
     return fresh;
   },
 

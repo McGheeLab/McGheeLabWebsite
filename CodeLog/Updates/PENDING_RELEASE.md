@@ -24,7 +24,7 @@
 > understand — what they can now do, or what stopped being broken.
 > Technical detail belongs in CHANGELOG, not here.
 
-## Pending (36 changes — ready to push)
+## Pending (40 changes — ready to push)
 - **Help on the Lab Notebook (V4.171):** the Lab Notebook has a ? button (on its menu, in the simple notebook's bar, and at the bottom left of Scientia). It lists what you might want to do — add a picture or a video of a result, describe it in a text box, find an earlier week, file results under your project — and walks you through each one step by step, ringing the button each step means. It also plays a new six-minute video, Lab Notebook basics, which is on the Training page too, with the same steps written out. The old "Learn this surface" banner on the notebook is gone.
 - **Read here in the Scientia Library (V4.169):** fixed — it opened the paper's page on RM in a new window; it now opens the PDF in the notebook's own reader, beside the paper's reading note.
 - **Image panel letters in Scientia (V4.168):** every image panel now shows its letters, including snips, clips, photos and a single pasted picture; a panel's own menu can still hide them.
@@ -667,3 +667,7 @@
 - V3.971 — BME 466 Module 8 "The Exchange" is on the site: five tabs on how the capillary wall trades water, oxygen and cells with the tissue, with eleven whiteboard simulations (the osmometer, the Krogh cylinder, the T cell at the wall, and others). It still needs adding to the class page.
 - V3.984 — BME 466 Report 2 "Read, Use, Relate" is staged for its release on 2026-11-12: students pick one of three recent papers, read it, use lecture's relations on its numbers and say what the lecture adds; the first tab says what students may and may not do with AI, and shows the papers only once they have ticked that they read each part; the paper and its questions, made for each student's own numbers, are two PDFs on the second tab; the module records their numbers. Uploaded 2026-11-12; it still needs adding to the class page.
 - V3.985 — A PDF opened from a learning module (Report 2's paper and questions) now opens in its new tab instead of Chrome's "This page has been blocked" page.
+- V4.172 — Scientia: a sentence you just typed no longer goes back to its earlier text when you click out of the component, and changes from other devices no longer redraw the note while you type.
+- V4.173 — Scientia: when a PDF could not be opened and the paper is in RM's library, a button under the message loads it from RM.
+- V4.174 — Scientia on the phone: highlight a PDF with your finger. Hold on a line and drag for one highlight, or tap Highlight to mark many and Done to save them.
+- V4.175 — Scientia: a paper you read has a note button that opens a small canvas beside it. Drag what you write onto a highlight to link them; it all shows in your note as a region named after the paper.

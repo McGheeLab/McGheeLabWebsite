@@ -140,7 +140,7 @@ const PDFW = {
     return { bar, count };
   },
   body(b, d, pane, ro) {
-    if (!MEDIA.get(b.media)) return h('div.pdfw', h('div.embed-missing', 'The PDF is missing.'));
+    if (!MEDIA.get(b.media)) return h('div.pdfw', PDFW.failed(b, null, () => changed()));
     if (DocView.dry) return h('div.pdfw.pdf-dry', { 'data-sig': [b.media, b.view || 'scroll', b.view === 'page' ? (b.cur || 0) : '', b.w || 616, b.h || 560, ro ? 1 : 0].join('|') });   // V3.980: a trial build (DocView.shape) leaves the live viewer where it is; the page count it learns once open is not a change of the box
     if (!pane || pane.maxView || !pane.paper) return PDFW.full(b, d, pane, ro);
     const key = (Object.prototype.hasOwnProperty.call(pane, '_pdk') ? pane._pdk : (pane._pdk = ++PDFW.n)) + ':' + b.id, hit = PDFW.live.get(key), sig = PDFW.sig(b, ro);
@@ -151,6 +151,11 @@ const PDFW = {
     if (hit) PDFW.drop(hit);
     const C = PDFW.card(b, pane, ro, sig); C.key = key; PDFW.live.set(key, C); return C.el;
   },
+  /** V4.173 (Gabe, 28 Dec 2026: "When a PDF mentions that it could not be opened, offer to load the PDF if it is a paper
+      from Library in RM."): why it does not show, and under it the offer to load it, when there is one (23d's, RM's library). `again` draws it. */
+  offer: null,
+  failed(b, e, again) { let o = null; try { o = window.pdfjsLib && PDFW.offer ? PDFW.offer(b, again) : null; } catch (x) { console.warn('[pdf offer]', x); }
+    return h('div.embed-missing', h('div', e ? 'Could not open the PDF: ' + (e.message || e) : 'The PDF is missing.'), o); },
   /** Every page, drawn as you scroll and given back far off screen: the maximised view, the paper beside the note
       (13zzb, which passes pane.zoom) and the phone. Pages are sized from page 1 until drawn. */
   full(b, d, pane, ro) {
@@ -160,7 +165,7 @@ const PDFW = {
     const el = h('div.pdfw' + (maxed ? '.maxed' : ''), bar, stage);
     if (!maxed && !ro) el.append(DOCS.grip(b, stage, pane));
     el.addEventListener('mouseenter', () => { DOCS.hover = b.id; }); el.addEventListener('mouseleave', () => { if (DOCS.hover === b.id) DOCS.hover = null; });
-    requestAnimationFrame(async () => {
+    const draw = async () => {
       const zoom = (pane && pane.zoom) || 1, W = Math.round(Math.max(200, (stage.clientWidth || (b.w || 616) - 24) - 16) * zoom);
       try {
         const pdf = await PDFW.load(m); if (!b.pages || b.pages !== pdf.numPages) { const B = M.block(b.id); B.pages = pdf.numPages; DOCS.save(B); count.textContent = b.view === 'page' ? `${cur + 1} / ${pdf.numPages}` : plural(pdf.numPages, 'page'); if (!/Page 1\n/.test(B.body.text || '')) PDFW.words(B); }
@@ -177,8 +182,9 @@ const PDFW = {
           stage.addEventListener('scroll', debounce(() => { const top = stage.scrollTop, k = slots.findIndex(s => s.offsetTop + s.offsetHeight > top + 20); if (k >= 0) { const B = M.block(b.id); if (B.cur !== k) { B.cur = k; DOCS.save(B); } } }, 300));
           if (cur) requestAnimationFrame(() => { const s = slots[cur]; if (s) stage.scrollTop = s.offsetTop - 4; });
         }
-      } catch (e) { stage.replaceChildren(h('div.embed-missing', 'Could not open the PDF: ' + (e.message || e))); }
-    });
+      } catch (e) { stage.replaceChildren(PDFW.failed(b, e, draw)); }
+    };
+    requestAnimationFrame(draw);
     return el;
   },
 
@@ -246,7 +252,7 @@ const PDFW = {
       else if (!C.slots.length) { C.W = W; PDFW.slots(C, pdf.numPages); }
       else if (Math.abs(W - C.W) > 1) { C.W = W; C.slots.forEach(s => { PDFW.releaseSlot(s); s.replaceChild(PDFW.blank(W, PDFW.aspect.get(C.m.id) || 1.294), $('canvas.pdf-page', s)); }); }
       PDFW.plan(C);
-    } catch (e) { C.active = false; C.failed = true; if (!C.dead) C.stage.replaceChildren(h('div.embed-missing', 'Could not open the PDF: ' + (e.message || e)));
+    } catch (e) { C.active = false; C.failed = true; if (!C.dead) C.stage.replaceChildren(PDFW.failed(C.b, e, () => { C.tries = 0; C.retry = true; PDFW.want(C); }));
       // a file that isn't there yet (the web still loading its file list, a file on its way from another device): try again soon —
       // only on this timer (C.retry): a failed card is not re-activated by every pan or zoom (update); PDFW.load has already forgotten the failure
       if (!C.dead && (C.tries = (C.tries || 0) + 1) < 4) setTimeout(() => { if (!C.dead && !C.active) { C.retry = true; PDFW.want(C); } }, 1500 * C.tries); }
@@ -321,7 +327,7 @@ INSERTS.push({ id: 'pdf', group: 'Widgets', icon: '▤', label: 'PDF…', sub: '
   // ← → page through the slide deck or PDF under the mouse (or selected), when not typing
   document.addEventListener('keydown', e => {
     if (DOCS._max || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || $('.ovl') || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable="true"]'))) return;
-    const pane = App.pane && App.panes().includes(App.pane) ? App.pane : DocView, sel = pane && pane.sel && M.block(pane.sel), b = DOCS.hover ? M.block(DOCS.hover) : (sel && (sel.kind === 'deck' || sel.kind === 'pdf') ? sel : null);
+    const pane = App.pane && App.allPanes().includes(App.pane) ? App.pane : DocView, sel = pane && pane.sel && M.block(pane.sel), b = DOCS.hover ? M.block(DOCS.hover) : (sel && (sel.kind === 'deck' || sel.kind === 'pdf') ? sel : null);
     if (!b) return; e.preventDefault(); e.stopPropagation(); DOCS.step(b, e.key === 'ArrowRight' ? 1 : -1);
   }, true);
 }

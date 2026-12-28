@@ -22,7 +22,7 @@
    ========================================================================== */
 const SYNC = {
   on: false, local: /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), sid: null, seq: 0, conn: uid('k'),
-  outbox: new Map(), shadow: new Map(), deferred: new Map(), applying: false, loading: false, online: null, conflicts: 0, lastOk: null, error: null, device: null,
+  outbox: new Map(), shadow: new Map(), deferred: new Map(), acked: new Map(), applying: false, loading: false, online: null, conflicts: 0, lastOk: null, error: null, device: null,
   // V4.117: how it stands — the hub's newest op, whether this device knows it is in step, what failed (by channel), how far it has come
   head: null, more: false, caught: false, faults: {}, gone: null, prog: { pull0: null, pushed: 0, load: null, recv: null }, busySince: null, UNREACH_MS: 5 * 60000,
   SKIP: new Set(['journal', 'blobs', 'datasets']),
@@ -43,7 +43,9 @@ const SYNC = {
   /** A change made here: queued (one entry per record; the first `prev` and `base` are kept). */
   record(store, id, rec, del) {
     const k = SYNC.K(store, id); let e = SYNC.outbox.get(k);
-    if (!e) { const sh = SYNC.shadow.get(k); e = { store, id, base: SYNC.seq, prev: sh ? JSON.parse(sh) : null, v: 0 }; SYNC.outbox.set(k, e); }
+    // V4.172: another device's change to it that was held back while it was typed in has not been seen here: `base` stands before
+    // that change, so the hub merges the two (and answers with the result) instead of taking this one over it
+    if (!e) { const sh = SYNC.shadow.get(k), held = SYNC.deferred.get(k); e = { store, id, base: held ? held.base : SYNC.seq, prev: sh ? JSON.parse(sh) : null, v: 0 }; SYNC.outbox.set(k, e); SYNC.deferred.delete(k); }
     e.v++; e.del = !!del; e.rec = del ? null : JSON.parse(JSON.stringify(rec));
     SYNC.saveOutbox(); SYNC.kick(); SYNC.paintDot();
   },
@@ -92,15 +94,18 @@ const SYNC = {
   kick() { clearTimeout(SYNC._pushT); SYNC._pushT = setTimeout(() => SYNC.push(), 400); },
   async push(anySid) {
     if (!SYNC.on || SYNC._pushing || !SYNC.outbox.size) return true; SYNC._pushing = true;
-    const batch = [...SYNC.outbox.values()].slice(0, 400), sent = batch.map(e => [e, e.v]);
+    const batch = [...SYNC.outbox.values()].slice(0, 400), sent = batch.map(e => [e, e.v]), batchRec = new Map(batch.map(e => [e, e.rec]));
     try {
       const r = await fetch('api/sync/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sid: SYNC.sid, anySid: !!anySid, dev: SYNC.dev(), conn: SYNC.conn, name: SYNC.name(), ops: batch.map(e => ({ store: e.store, id: e.id, rec: e.rec, del: e.del, prev: e.prev, base: e.base })) }) });
       if (r.status === 401) { SYNC._pushing = false; SYNC.unpaired(); return false; }
       const j = await SYNC.answer(r); if (j.reset) { SYNC._pushing = false; return SYNC.reset(); }
-      let n = 0; for (const [e, v] of sent) { const k = SYNC.K(e.store, e.id); if (SYNC.outbox.get(k) === e && e.v === v) { SYNC.outbox.delete(k); n++; if (e.del) SYNC.shadow.delete(k); else SYNC.shadow.set(k, JSON.stringify(e.rec)); } }
+      ED.flush(); const echo = new Map((j.echo || []).map(o => [SYNC.K(o.store, o.id), o]));
+      let n = 0; for (const [e, v] of sent) { const k = SYNC.K(e.store, e.id); if (typeof j.seq === 'number') SYNC.acked.set(k, j.seq);
+        if (SYNC.outbox.get(k) === e && e.v !== v) { SYNC.rebase(e, batchRec.get(e), echo.get(k), j.seq); continue; }   // V4.172: changed again while it was being sent
+        if (SYNC.outbox.get(k) === e && e.v === v) { SYNC.outbox.delete(k); n++; if (e.del) SYNC.shadow.delete(k); else SYNC.shadow.set(k, JSON.stringify(e.rec)); } }
       SYNC.prog.pushed = SYNC.outbox.size ? SYNC.prog.pushed + n : 0;
       SYNC.saveOutbox(); SYNC.good('push'); SYNC.lastOk = new Date(); SYNC._backoff = 2000;
-      if ((j.echo || []).length) SYNC.apply(j.echo);
+      if (echo.size) SYNC.apply(j.echo, null, null, true);   // V4.172: the hub's merge of ours with another device's goes in at once, also into the card being typed in (its caret stays at its words: DocView.update)
       SYNC.setConflicts(j.conflicts);
       SYNC._pushing = false; SYNC.paintDot(); if (SYNC.outbox.size) SYNC.kick(); return true;
     } catch (e) {
@@ -121,7 +126,7 @@ const SYNC = {
         // a large answer shows as it arrives (its bytes), even before this device knows how far behind it is
         const j = await SYNC.answer(r, (frac, got) => { if (got > 262144 || SYNC.behind()) { SYNC.prog.recv = { frac, got }; SYNC.paintBar(); } });
         if (j.reset) { await SYNC.reset(); break; }
-        if ((j.ops || []).length) SYNC.apply(j.ops);
+        if ((j.ops || []).length) SYNC.apply(j.ops, j.seq, since);
         if (typeof j.seq === 'number') SYNC.seq = j.seq; SYNC.setMeta(); SYNC.setConflicts(j.conflicts);
         SYNC.seen(j, since);
         const was = SYNC.online; SYNC.good('pull'); if (was === false && SYNC.online) SYNC.kick();
@@ -144,27 +149,63 @@ const SYNC = {
   },
   behind: () => SYNC.more || (SYNC.head != null && SYNC.seq < SYNC.head),
   /** Someone else's changes. A record with a change of ours still waiting is left alone (the computer merges it); a component being typed in waits until you leave it. */
-  apply(ops) {
+  apply(ops, at, since, leaving) {
+    ED.flush();   // V4.172: what was just typed is written (and so waits in the outbox) before anything can go over it
     let n = 0, docs = false, profiles = false;
     const typing = () => { const a = document.activeElement, box = a && a.closest && a.closest('.box[data-id]'); return box && a.isContentEditable ? box.dataset.id : null; };
-    const busy = typing();
+    const here = typing(), busy = leaving ? null : here, was = here && M.block(here) && M.block(here).body.text;
     SYNC.applying = true; const rp = DB._replaying; DB._replaying = true;
     try {
       for (const o of ops) {
         if (!STORES[o.store] || SYNC.SKIP.has(o.store)) continue; const k = SYNC.K(o.store, o.id);
         if (SYNC.outbox.has(k)) continue;
-        if (busy && o.store === 'blocks' && o.id === busy) { SYNC.deferred.set(k, o); continue; }
+        // V4.172: an answer older than this device's own last change to the record: the hub has merged it into that one already
+        if (at != null && SYNC.acked.has(k)) { if (at < SYNC.acked.get(k)) continue; SYNC.acked.delete(k); }
+        if (SYNC.sameRec(DB.get(o.store, o.id), o.del ? undefined : o.rec)) { SYNC.deferred.delete(k); if (!o.del) SYNC.shadow.set(k, JSON.stringify(o.rec)); continue; }   // nothing differs: nothing to write or redraw
+        if (busy && o.store === 'blocks' && o.id === busy) { const h = SYNC.deferred.get(k); SYNC.deferred.set(k, Object.assign({}, o, { base: h ? h.base : o.base != null ? o.base : since != null ? since : SYNC.seq })); continue; }
+        SYNC.deferred.delete(k);
         if (o.del) { if (DB.get(o.store, o.id)) DB.del(o.store, o.id); SYNC.shadow.delete(k); }
-        else { DB.put(o.store, o.rec); SYNC.shadow.set(k, JSON.stringify(o.rec)); }
+        else { SYNC.take(o.store, o.id, o.rec); SYNC.shadow.set(k, JSON.stringify(o.rec)); }
         n++; if (o.store === 'documents') docs = true; if (o.store === 'profiles') profiles = true;
       }
     } finally { SYNC.applying = false; DB._replaying = rp; }
     if (!n) return;
     if (docs && typeof REGION !== 'undefined') REGION._idx = null;
     if (profiles && typeof loadProfiles === 'function') loadProfiles();
+    // the card being typed in got another device's words: its text is drawn now, the caret where it stood among them (the next letter is read with them)
+    const cb = here && M.block(here), el = document.activeElement;
+    if (cb && el && el._write && was != null && cb.body.text !== was) { const s = ED.selection(el); ED.render(el, cb); if (s) ED.setCaret(el, ED.movedPos(was, cb.body.text, s.from)); }
+    SYNC.redraw();
+  },
+  /** The same record, whatever the order of its fields. */
+  same(a, b) {
+    if (a === b) return true; if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+    const ks = o => Object.keys(o).filter(k => o[k] !== undefined), A = ks(a), B = ks(b); return A.length === B.length && A.every(k => SYNC.same(a[k], b[k]));
+  },
+  /** …apart from this page's own marks on it (`_scanned`). */
+  sameRec(a, b) { if (!a || !b) return a === b; const bare = r => Object.fromEntries(Object.entries(r).filter(([k]) => k[0] !== '_')); return SYNC.same(bare(a), bare(b)); },
+  /** Into the record object the page already holds, so a card drawn before it came never writes its older copy back. */
+  take(store, id, rec) { const cur = DB.get(store, id); if (!cur) return DB.put(store, rec); for (const k of Object.keys(cur)) if (!(k in rec) && k[0] !== '_') delete cur[k]; return DB.put(store, Object.assign(cur, JSON.parse(JSON.stringify(rec)))); },
+  /** A record changed here again while its last change was being sent: it stands on what the hub made of that one, with the
+   *  fields another device changed and this one has not touched since. */
+  rebase(e, sent, echo, seq) {
+    const got = echo ? echo.rec : sent; if (typeof seq === 'number') e.base = seq; e.prev = got ? JSON.parse(JSON.stringify(got)) : null;
+    if (!echo || !echo.rec || !sent || !e.rec) return;
+    const rec = Object.assign({}, e.rec); let n = 0;
+    for (const k of new Set([...Object.keys(sent), ...Object.keys(echo.rec)])) if (!SYNC.same(echo.rec[k], sent[k]) && SYNC.same(e.rec[k], sent[k])) { if (k in echo.rec) rec[k] = echo.rec[k]; else delete rec[k]; n++; }
+    if (!n) return; e.rec = rec; e.v++;
+    const rp = DB._replaying; SYNC.applying = true; DB._replaying = true; try { SYNC.take(e.store, e.id, rec); } finally { SYNC.applying = false; DB._replaying = rp; } SYNC.redraw();
+  },
+  /** V4.172: another device's changes are drawn at a pause in the typing, never between two letters. */
+  _lastKey: 0, _drawT: null, TYPING_MS: 1200,
+  redraw() {
+    clearTimeout(SYNC._drawT); const a = document.activeElement, field = a && /^(INPUT|TEXTAREA)$/.test(a.tagName), on = a && (a.isContentEditable || field);
+    // a card's own fields (its label, a table cell) and the note's title are written when they are left: the drawing waits for that
+    const wait = !on ? 0 : a.id === 'ttl' || (field && a.closest('.box[data-id]')) ? 600 : SYNC.TYPING_MS - (Date.now() - SYNC._lastKey) + 20;
+    if (wait > 0) { SYNC._drawT = setTimeout(SYNC.redraw, wait); return; }
     changed(); if (typeof MOBILE !== 'undefined' && MOBILE.on) MOBILE.refresh();
   },
-  flushDeferred() { if (!SYNC.deferred.size) return; const ops = [...SYNC.deferred.values()]; SYNC.deferred.clear(); SYNC.apply(ops); },
+  flushDeferred(leaving) { if (!SYNC.deferred.size) return; const ops = [...SYNC.deferred.values()]; SYNC.deferred.clear(); SYNC.apply(ops, null, null, leaving === true); },
 
   /* ---------- whole-record moves ---------- */
   /** The computer's record replaced what this device had seen (another notebook, a restore): send what's waiting, then load it. */
@@ -239,6 +280,8 @@ const SYNC = {
     if (SYNC.head != null && SYNC.seq >= SYNC.head) { SYNC.head = SYNC.seq; SYNC.caught = true; } else if (SYNC.head != null) SYNC.prog.pull0 = SYNC.seq;
     SYNC.buildShadow(); SYNC.on = true; SYNC.pullLoop(); if (SYNC.outbox.size) SYNC.kick();
     document.addEventListener('focusout', () => setTimeout(SYNC.flushDeferred, 600), true);
+    window.addEventListener('pagehide', () => { ED.flush(); SYNC.flushDeferred(true); if (SYNC.outbox.size) SYNC.kvSet('outbox', [...SYNC.outbox.values()]); });   // V4.172
+    document.addEventListener('input', () => { SYNC._lastKey = Date.now(); }, true);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) SYNC.kick(); });
     window.addEventListener('online', () => SYNC.kick());
     SYNC.paintDot();
