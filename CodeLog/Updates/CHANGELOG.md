@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 Format: [Keep a Changelog](https://keepachangelog.com/)
 
+## [V4.173] — 2026-12-28 — Scientia: a PDF that could not be opened offers to load it from RM, when it is a paper in RM's library
+
+Gabe, 28 Dec 2026: "When a PDF mentions that it could not be opened, offer to load the PDF if it is a paper from Library in RM."
+
+The app only (13zk, 17b, 23d). Plan: `CodeLog/ClaudesPlan/V4.173_load_the_pdf_from_rm.md`.
+
+### Added
+- **Load it from RM**, under "Could not open the PDF" and "The PDF is missing": on the card, maximised, beside a note, and in
+  the Library's reader. The paper is found by its card, its Library entry or its exact title, and is named above the button.
+- The PDF goes into the same file, so its highlights, snips and links stay, in every note that shows it.
+- When RM has the paper but no PDF of it, that is said instead of a button. A paper that is not in RM gets no offer.
+
+### Tests
+- `v173_t.mjs`, real clicks and the pen in writing mode: 10 / 10 on the lab desktop build and on the website build.
+
 ## [V4.172] — 2026-12-28 — Scientia: fix — a sentence just typed no longer goes back to its earlier text when you click out
 
 Gabe, 28 Dec 2026: "The desktop app constantly loads data or syncs, which creates some issues. For example, if I type a sentence, and click out of the component, the sentence sometimes reverses to a previous state than it was."
